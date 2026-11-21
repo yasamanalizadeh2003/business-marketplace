@@ -41,7 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-
+'users',
     'tailwind',
     'theme',
 ]
@@ -136,3 +136,5 @@ MAILERS = {
 }
 
 TAILWIND_APP_NAME = 'theme'
+
+AUTH_USER_MODEL = 'users.User'
