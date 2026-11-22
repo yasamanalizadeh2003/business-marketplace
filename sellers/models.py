@@ -1,0 +1,112 @@
+import re
+from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator,MinValueValidator, MaxValueValidator
+
+
+def validate_national_code(value):
+    """اعتبارسنجی الگوریتم کد ملی ایران"""
+
+    if not re.fullmatch(r'\d{10}', value):
+        raise ValidationError('کد ملی باید شامل ۱۰ رقم باشد.')
+
+    if len(set(value)) == 1:
+        raise ValidationError('کد ملی معتبر نیست.')
+
+    total = sum(
+        int(value[i]) * (10 - i)
+        for i in range(9)
+    )
+
+    remainder = total % 11
+    check_digit = remainder if remainder < 2 else 11 - remainder
+
+    if check_digit != int(value[9]):
+        raise ValidationError('کد ملی معتبر نیست.')
+
+
+phone_validator = RegexValidator(
+    regex=r'^09\d{9}$',
+    message='شماره تماس باید با 09 شروع شود و ۱۱ رقم باشد.'
+)
+
+
+class SellerProfile(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'در انتظار تأیید'
+        APPROVED = 'APPROVED', 'تأیید شده'
+        REJECTED = 'REJECTED', 'رد شده'
+        DEACTIVATED = 'DEACTIVATED', 'غیرفعال شده'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='seller_profile',
+        verbose_name='کاربر'
+    )
+
+    # اطلاعات فروشگاه
+    shop_name = models.CharField(max_length=150,verbose_name='نام فروشگاه'
+    )
+
+    slug = models.SlugField( max_length=150, unique=True, verbose_name='نامک',allow_unicode=True,
+    )
+
+    national_code = models.CharField(max_length=10,unique=True,validators=[validate_national_code],verbose_name='کد ملی'
+    )
+
+    description = models.TextField(blank=True,verbose_name='توضیحات فروشگاه'
+    )
+
+    city = models.ForeignKey('locations.City',on_delete=models.PROTECT,related_name='seller_profiles',verbose_name='شهر')
+
+    address = models.TextField(blank=True,verbose_name='آدرس')
+
+    contact_phone = models.CharField(max_length=11,unique=True,validators=[phone_validator],verbose_name='شماره تماس فروشگاه')
+
+    sample_photo=models.ImageField(upload_to='seller_samples/',blank=True,null=True,verbose_name='عکس نمونه محصول')
+    # وضعیت فروشنده
+    status = models.CharField(max_length=12,choices=Status.choices,default=Status.PENDING,verbose_name='وضعیت')
+
+    rejection_reason = models.TextField(blank=True,verbose_name='دلیل رد درخواست'
+    )
+
+    approved_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='تاریخ تأیید'
+    )
+
+    # تنظیمات فروشگاه
+    is_accepting_orders = models.BooleanField(
+    default=False,
+    verbose_name='پذیرش سفارش'
+    )
+
+    accepts_custom_orders = models.BooleanField(
+    default=False,
+    verbose_name='پذیرش سفارش اختصاصی'
+)
+
+    # امتیاز فروشگاه
+    rating_avg = models.DecimalField(max_digits=3,decimal_places=2,default=0,
+    validators=[MinValueValidator(0),MaxValueValidator(5)],verbose_name='میانگین امتیاز')
+
+    rating_count = models.PositiveIntegerField(default=0,verbose_name='تعداد نظرات')
+
+    # حذف منطقی
+    is_deleted = models.BooleanField(default=False,verbose_name='حذف شده'
+    )
+
+    deleted_at = models.DateTimeField(null=True,blank=True,verbose_name='تاریخ حذف'
+    )
+
+    class Meta:
+        verbose_name = 'فروشنده'
+        verbose_name_plural = 'فروشندگان'
+        ordering = ['-id']
+
+    def __str__(self):
+        return self.shop_name

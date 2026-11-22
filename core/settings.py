@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 'users',
 'locations',
+'sellers',
     'tailwind',
     'theme',
 ]
@@ -139,3 +140,6 @@ MAILERS = {
 TAILWIND_APP_NAME = 'theme'
 
 AUTH_USER_MODEL = 'users.User'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'

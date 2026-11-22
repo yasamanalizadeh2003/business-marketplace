@@ -11,7 +11,8 @@ class Province(models.Model):
     slug = models.SlugField(
         max_length=120,
         unique=True,
-        verbose_name='نامک'
+        verbose_name='نامک',
+        allow_unicode=True,
     )
 
     class Meta:
@@ -28,7 +29,8 @@ class City(models.Model):
         Province,
         on_delete=models.PROTECT,
         related_name='cities',
-        verbose_name='استان'
+        verbose_name='استان',
+        
     )
 
     name = models.CharField(
@@ -38,7 +40,8 @@ class City(models.Model):
 
     slug = models.SlugField(
         max_length=120,
-        verbose_name='نامک'
+        verbose_name='نامک',
+        allow_unicode=True,
     )
 
     class Meta:
