@@ -44,6 +44,7 @@ INSTALLED_APPS = [
 'users',
 'locations',
 'sellers',
+'products',
     'tailwind',
     'theme',
 ]

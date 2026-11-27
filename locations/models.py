@@ -1,4 +1,5 @@
 from django.db import models
+from core.utils.slug import generate_unique_slug
 
 
 class Province(models.Model):
@@ -13,12 +14,24 @@ class Province(models.Model):
         unique=True,
         verbose_name='نامک',
         allow_unicode=True,
+        blank=True,
+        null=True
     )
 
     class Meta:
         verbose_name = 'استان'
         verbose_name_plural = 'استان‌ها'
         ordering = ['name']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = generate_unique_slug(
+                Province,
+                self.name,
+                self
+            )
+
+        super().save(*args, **kwargs)    
 
     def __str__(self):
         return self.name
@@ -42,6 +55,8 @@ class City(models.Model):
         max_length=120,
         verbose_name='نامک',
         allow_unicode=True,
+        blank=True,
+        null=True
     )
 
     class Meta:
@@ -58,6 +73,16 @@ class City(models.Model):
                 name='unique_city_slug_per_province'
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = generate_unique_slug(
+                City,
+                self.name,
+                self
+            )
+
+        super().save(*args, **kwargs)    
 
     def __str__(self):
         return f'{self.name} - {self.province.name}'

@@ -3,6 +3,7 @@ from django.db import models
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator,MinValueValidator, MaxValueValidator
+from core.utils.slug import generate_unique_slug
 
 
 def validate_national_code(value):
@@ -52,7 +53,7 @@ class SellerProfile(models.Model):
     )
 
     slug = models.SlugField( max_length=150, unique=True, verbose_name='نامک',allow_unicode=True,
-    )
+                            blank=True,null=True)
 
     national_code = models.CharField(max_length=10,unique=True,validators=[validate_national_code],verbose_name='کد ملی'
     )
@@ -107,6 +108,16 @@ class SellerProfile(models.Model):
         verbose_name = 'فروشنده'
         verbose_name_plural = 'فروشندگان'
         ordering = ['-id']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = generate_unique_slug(
+                SellerProfile,
+                self.shop_name,
+                self
+            )
+
+        super().save(*args, **kwargs)    
 
     def __str__(self):
         return self.shop_name
