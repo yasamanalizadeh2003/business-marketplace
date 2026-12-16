@@ -1,0 +1,938 @@
+{% extends 'base.html' %}
+{% load widget_tweaks %}
+
+{% block content %}
+
+{% with input_cls="w-full rounded-full border-2 border-[#E8DCC8] bg-white px-5 py-4 text-base text-ink outline-none transition placeholder:text-muted/60 focus:border-primary group-[.is-invalid]:border-red-300" area_cls="w-full resize-none rounded-[28px] border-2 border-[#E8DCC8] bg-white px-5 py-4 text-base leading-8 text-ink outline-none transition placeholder:text-muted/60 focus:border-primary group-[.is-invalid]:border-red-300" bare_cls="min-w-0 flex-1 bg-transparent px-5 py-4 text-xl font-extrabold text-ink outline-none placeholder:text-base placeholder:font-normal placeholder:text-muted/60" chip_cls="flex items-center justify-center rounded-full border-2 border-[#E8DCC8] bg-white px-3 py-3.5 text-sm font-bold text-ink transition hover:border-primary/50 peer-checked:border-primary peer-checked:bg-[#FBF1EF] peer-checked:text-primary" mode_cls="block h-full rounded-[24px] border-2 border-[#E8DCC8] bg-white p-4 transition hover:border-primary/50 peer-checked:border-primary peer-checked:bg-[#FBF1EF] peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30" %}
+
+<div class="mx-auto max-w-2xl">
+
+    <!-- بالای صفحه -->
+    <div class="my-5 flex items-center justify-between gap-3">
+        <h1 class="text-2xl font-extrabold text-ink">افزودن محصول</h1>
+        <a href="{% url 'seller_products' %}"
+           class="text-sm font-bold text-muted transition hover:text-primary">انصراف و بازگشت</a>
+    </div>
+
+    <!-- نوار مراحل -->
+    <div id="wizard-top" class="sticky top-18 z-30 -mx-2 mb-5 scroll-mt-28 bg-cream/90 px-2 py-2 backdrop-blur">
+        <div class="flex items-center gap-3 rounded-[28px] border border-[#EFE5D6] bg-white px-5 py-3.5 shadow-sm">
+            <div class="flex items-center gap-2.5">
+                <span data-step-badge="1"></span>
+                <span data-step-label="1">معرفی محصول</span>
+            </div>
+            <span data-step-line="1" class="h-0.5 flex-1 rounded bg-[#E8DCC8]"></span>
+            <div class="flex items-center gap-2.5">
+                <span data-step-badge="2"></span>
+                <span data-step-label="2">قیمت و موجودی</span>
+            </div>
+            <span data-step-line="2" class="h-0.5 flex-1 rounded bg-[#E8DCC8]"></span>
+            <div class="flex items-center gap-2.5">
+                <span data-step-badge="3"></span>
+                <span data-step-label="3">تکمیل و ثبت</span>
+            </div>
+        </div>
+    </div>
+
+    <form id="product-form" method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div role="alert" class="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+                {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- مرحله ۱: معرفی محصول -->
+        <section data-step="1" class="space-y-7 rounded-[30px] border border-[#EFE5D6] bg-white p-6 shadow-sm sm:p-8">
+
+            <div>
+                <h2 class="text-xl font-extrabold text-ink">محصول شما چیست؟</h2>
+                <p class="mt-1 text-sm text-muted">یک عکس، یک اسم و یک دسته‌بندی کافی است.</p>
+            </div>
+
+            <!-- عکس -->
+            <div>
+                <p class="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
+                    عکس محصول
+                    <span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-normal text-muted">اختیاری، ولی فروش را بیشتر می‌کند</span>
+                </p>
+                <div id="photo-grid" class="grid grid-cols-3 gap-3 sm:grid-cols-4"></div>
+                <input id="images" name="images" type="file" accept="image/*" multiple class="sr-only">
+                <p data-error="images" role="alert" class="mt-2 text-xs font-bold text-red-600{% if not image_error %} hidden{% endif %}">{{ image_error }}</p>
+            </div>
+
+            <!-- اسم -->
+            <div class="group {% if form.title.errors %}is-invalid{% endif %}" data-field="title">
+                <label for="{{ form.title.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">اسم محصول</label>
+                {% render_field form.title class=input_cls placeholder="مثلاً: ترشی انبه خانگی" %}
+                {% include 'includes/field_error.html' with field=form.title %}
+            </div>
+
+            <!-- دسته‌بندی -->
+            <div class="group {% if form.category.errors %}is-invalid{% endif %}" data-field="category">
+                <p class="mb-3 text-sm font-extrabold text-ink">دسته‌بندی <span class="mr-1 text-xs font-normal text-muted">یکی را انتخاب کنید</span></p>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {% for radio in form.category %}{% if radio.data.value != "" %}
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}"
+                                   data-label="{{ radio.data.label }}"
+                                   {% if radio.data.selected %}checked{% endif %}
+                                   class="peer sr-only">
+                            <span class="{{ chip_cls }} group-[.is-invalid]:border-red-300">{{ radio.data.label }}</span>
+                        </label>
+                    {% endif %}{% endfor %}
+                </div>
+                {% include 'includes/field_error.html' with field=form.category %}
+            </div>
+
+        </section>
+
+        <!-- مرحله ۲: قیمت و موجودی -->
+        <section data-step="2" class="hidden space-y-7 rounded-[30px] border border-[#EFE5D6] bg-white p-6 shadow-sm sm:p-8">
+
+            <div>
+                <h2 class="text-xl font-extrabold text-ink">محصول را چطور می‌فروشید؟</h2>
+                <p class="mt-1 text-sm text-muted">یکی از سه گزینه را انتخاب کنید.</p>
+            </div>
+
+            <!-- انتخاب نوع فروش -->
+            <div>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="sale_mode" value="ready" class="peer sr-only"
+                               {% if request.POST.sale_mode == 'ready' %}checked{% endif %}>
+                        <span class="{{ mode_cls }}">
+                            <span class="block text-base font-extrabold text-ink">آماده دارم</span>
+                            <span class="mt-1 block text-xs leading-6 text-muted">محصول همین الان موجود است.</span>
+                        </span>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="sale_mode" value="custom" class="peer sr-only"
+                               {% if request.POST.sale_mode == 'custom' %}checked{% endif %}>
+                        <span class="{{ mode_cls }}">
+                            <span class="block text-base font-extrabold text-ink">سفارشی می‌سازم</span>
+                            <span class="mt-1 block text-xs leading-6 text-muted">بعد از سفارش آماده می‌کنم.</span>
+                        </span>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="sale_mode" value="both" class="peer sr-only"
+                               {% if request.POST.sale_mode == 'both' %}checked{% endif %}>
+                        <span class="{{ mode_cls }}">
+                            <span class="block text-base font-extrabold text-ink">هر دو</span>
+                            <span class="mt-1 block text-xs leading-6 text-muted">موجودی دارم و سفارش هم می‌گیرم.</span>
+                        </span>
+                    </label>
+                </div>
+                <p data-error="mode" role="alert" class="mt-2 hidden text-xs font-bold text-red-600"></p>
+                {% render_field form.made_to_order class="sr-only" tabindex="-1" %}
+            </div>
+
+            <!-- جزئیات -->
+            <div id="details" class="hidden space-y-7 border-t border-[#EFE5D6] pt-7">
+
+                <div id="both-note" class="hidden rounded-2xl border border-[#E8DCC8] bg-[#FBF1EF] px-4 py-3 text-sm leading-7 text-ink">
+                    مقداری <strong>آماده دارید</strong> و برای سفارش‌های بیشتر هم <strong>بعد از سفارش می‌سازید</strong>.
+                    پس هم موجودی آماده و هم اطلاعات ساخت را بنویسید.
+                </div>
+
+                <!-- واحد -->
+                <div class="group {% if form.unit.errors %}is-invalid{% endif %}" data-field="unit">
+                    <p class="mb-3 text-sm font-extrabold text-ink">محصول را با چه واحدی می‌فروشید؟</p>
+                    <div class="grid grid-cols-3 gap-3 sm:grid-cols-5">
+                        {% for radio in form.unit %}{% if radio.data.value != "" %}
+                            <label class="relative cursor-pointer">
+                                <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}"
+                                       data-label="{{ radio.data.label }}"
+                                       {% if radio.data.selected %}checked{% endif %}
+                                       class="peer sr-only">
+                                <span class="{{ chip_cls }}">{{ radio.data.label }}</span>
+                            </label>
+                        {% endif %}{% endfor %}
+                    </div>
+                    {% include 'includes/field_error.html' with field=form.unit %}
+                </div>
+
+                <!-- نوع قیمت: برای هر سه حالت فروش -->
+                <div data-negotiable-choice class="group {% if form.pricing_type.errors %}is-invalid{% endif %}" data-field="pricing_type">
+                    <p class="mb-3 text-sm font-extrabold text-ink">قیمت چطور باشد؟</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        {% for radio in form.pricing_type %}{% if radio.data.value != "" %}
+                            <label class="relative cursor-pointer">
+                                <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}"
+                                       {% if radio.data.selected %}checked{% endif %}
+                                       class="peer sr-only">
+                                <span class="{{ chip_cls }}">{{ radio.data.label }}</span>
+                            </label>
+                        {% endif %}{% endfor %}
+                    </div>
+                    {% include 'includes/field_error.html' with field=form.pricing_type %}
+                </div>
+
+                <!-- قیمت -->
+                <div id="price-block" class="group {% if form.price.errors %}is-invalid{% endif %}" data-field="price">
+                    <label for="{{ form.price.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">
+                        قیمت هر <span data-unit-word>واحد</span>
+                    </label>
+                    <div class="flex overflow-hidden rounded-full border-2 border-[#E8DCC8] bg-white transition focus-within:border-primary group-[.is-invalid]:border-red-300">
+                        {% render_field form.price class=bare_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۱۸۰۰۰۰" %}
+                        <span class="grid place-items-center border-r-2 border-[#E8DCC8] bg-cream px-5 text-sm text-muted">تومان</span>
+                    </div>
+                    <p id="price-words" class="mt-2 text-sm font-bold text-primary"></p>
+                    {% include 'includes/field_error.html' with field=form.price %}
+                </div>
+
+                <p id="negotiable-note" class="hidden rounded-2xl bg-cream px-4 py-3 text-sm leading-7 text-muted">
+                    قیمت توافقی: قیمتی نمایش داده نمی‌شود و مشتری برای قیمت با شما هماهنگ می‌کند.
+                </p>
+
+                <!-- موجودی -->
+                <div data-ready-only class="hidden group {% if form.stock.errors %}is-invalid{% endif %}" data-field="stock">
+                    <label for="{{ form.stock.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">
+                        الان چند <span data-unit-word>واحد</span> آماده دارید؟
+                    </label>
+                    {% render_field form.stock class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲۰" %}
+                    {% include 'includes/field_error.html' with field=form.stock %}
+                </div>
+
+                <!-- ساخت سفارشی -->
+                <div data-custom-only class="hidden space-y-7">
+
+                    <div class="group {% if form.preparation_days.errors %}is-invalid{% endif %}" data-field="preparation_days">
+                        <label for="{{ form.preparation_days.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">آماده‌سازی چند روز طول می‌کشد؟</label>
+                        {% render_field form.preparation_days class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۳" %}
+                        {% include 'includes/field_error.html' with field=form.preparation_days %}
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="group {% if form.min_order_qty.errors %}is-invalid{% endif %}" data-field="min_order_qty">
+                            <label for="{{ form.min_order_qty.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">حداقل تعداد (<span data-unit-word>واحد</span>)</label>
+                            {% render_field form.min_order_qty class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲" %}
+                            {% include 'includes/field_error.html' with field=form.min_order_qty %}
+                        </div>
+                        <div class="group {% if form.max_order_qty.errors %}is-invalid{% endif %}" data-field="max_order_qty">
+                            <label for="{{ form.max_order_qty.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">حداکثر تعداد (<span data-unit-word>واحد</span>)</label>
+                            {% render_field form.max_order_qty class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲۰" %}
+                            {% include 'includes/field_error.html' with field=form.max_order_qty %}
+                        </div>
+                    </div>
+
+                    <div class="group {% if form.daily_capacity.errors %}is-invalid{% endif %}" data-field="daily_capacity">
+                        <label for="{{ form.daily_capacity.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">
+                            در یک روز حداکثر چند <span data-unit-word>واحد</span> می‌توانید آماده کنید؟
+                        </label>
+                        {% render_field form.daily_capacity class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۱۰" %}
+                        {% include 'includes/field_error.html' with field=form.daily_capacity %}
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+                <!-- مرحله ۳: تکمیل و ثبت -->
+        <section data-step="3" class="hidden space-y-7 rounded-[30px] border border-[#EFE5D6] bg-white p-6 shadow-sm sm:p-8">
+
+            <div>
+                <h2 class="text-xl font-extrabold text-ink">تقریباً تمام شد</h2>
+                <p class="mt-1 text-sm text-muted">اگر می‌خواهید توضیحی بنویسید و یک بار همه‌چیز را ببینید.</p>
+            </div>
+
+            <!-- بسته‌بندی هدیه و سوغاتی -->
+            <div>
+                <label class="relative flex cursor-pointer items-center justify-between gap-4 rounded-[24px] border-2 border-[#E8DCC8] bg-cream px-5 py-4">
+                    <span class="flex items-center gap-3">
+                        <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#F8F0DF] text-[#A77B32]">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                <path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 7v14"/>
+                                <path d="M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5C10 6 12 7 12 7Z"/>
+                                <path d="M12 7h4.5A2.5 2.5 0 1 0 14 4.5C14 6 12 7 12 7Z"/>
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="block text-base font-extrabold text-ink">بسته‌بندی هدیه و سوغاتی دارم</span>
+                            <span class="mt-1 block text-xs leading-6 text-muted">اگر می‌توانید محصول را برای هدیه یا سوغات بسته‌بندی کنید، روشن کنید.</span>
+                        </span>
+                    </span>
+                    <span class="relative block h-8 w-14 shrink-0">
+                        {% render_field form.supports_gift_packaging class="peer sr-only" %}
+                        <span class="relative block h-8 w-14 rounded-full bg-[#D9CDBB] transition after:absolute after:right-1 after:top-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:bg-primary peer-checked:after:-translate-x-6"></span>
+                    </span>
+                </label>
+
+                <div id="gift-fields" class="group mt-4 hidden {% if form.gift_packaging_fee.errors %}is-invalid{% endif %}" data-field="gift_packaging_fee">
+                    <label for="{{ form.gift_packaging_fee.id_for_label }}" class="mb-2 block text-sm font-extrabold text-ink">هزینهٔ بسته‌بندی چقدر است؟</label>
+                    <div class="flex overflow-hidden rounded-full border-2 border-[#E8DCC8] bg-white transition focus-within:border-primary group-[.is-invalid]:border-red-300">
+                        {% render_field form.gift_packaging_fee class=bare_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲۰۰۰۰" %}
+                        <span class="grid place-items-center border-r-2 border-[#E8DCC8] bg-cream px-5 text-sm text-muted">تومان</span>
+                    </div>
+                    <p id="gift-words" class="mt-2 text-sm font-bold text-primary"></p>
+                    <p class="mt-2 text-xs text-muted">اگر بسته‌بندی رایگان است، ۰ بنویسید.</p>
+                    {% include 'includes/field_error.html' with field=form.gift_packaging_fee %}
+                </div>
+            </div>
+
+            <!-- توضیحات -->
+            <div class="group {% if form.description.errors %}is-invalid{% endif %}" data-field="description">
+                <label for="{{ form.description.id_for_label }}" class="mb-2 flex items-center gap-2 text-sm font-extrabold text-ink">
+                    توضیحات
+                    <span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-normal text-muted">اختیاری</span>
+                </label>
+                {% render_field form.description class=area_cls rows="4" placeholder="مثلاً: با انبه‌ی تازه و سرکه‌ی خانگی، بدون مواد نگهدارنده..." %}
+                {% include 'includes/field_error.html' with field=form.description %}
+
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <span>نمی‌دانید چه بنویسید؟</span>
+                    <button type="button" data-snippet="مواد اولیه: " class="rounded-full border border-[#E8DCC8] bg-white px-3 py-1.5 font-bold text-ink transition hover:border-primary">+ مواد اولیه</button>
+                    <button type="button" data-snippet="وزن یا اندازه: " class="rounded-full border border-[#E8DCC8] bg-white px-3 py-1.5 font-bold text-ink transition hover:border-primary">+ وزن یا اندازه</button>
+                </div>
+            </div>
+
+            <!-- مرور نهایی -->
+            <div>
+                <p class="mb-3 text-sm font-extrabold text-ink">مرور نهایی</p>
+                <div class="overflow-hidden rounded-3xl border border-[#EFE5D6] bg-cream/50">
+                    <div id="summary-photo" class="hidden h-40 bg-cover bg-center"></div>
+                    <div id="summary-rows" class="divide-y divide-[#EFE5D6] px-5"></div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- دکمه‌های پایین -->
+        <div class="sticky bottom-0 z-20 -mx-2 mt-5 flex gap-3 bg-cream/90 px-2 py-3 backdrop-blur">
+            <button type="button" id="btn-prev"
+                    class="hidden items-center justify-center gap-2 rounded-full border-2 border-[#E8DCC8] bg-white px-6 py-4 text-base font-extrabold text-ink transition hover:border-primary hover:text-primary">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                قبلی
+            </button>
+
+            <button type="button" id="btn-next"
+                    class="flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-extrabold text-white shadow-sm transition hover:bg-primary-dark">
+                ادامه
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-6-6 6 6 6"/></svg>
+            </button>
+
+            <button type="submit" id="btn-submit"
+                    class="hidden flex-1 items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-extrabold text-white shadow-sm transition hover:bg-primary-dark">
+                ثبت محصول
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></svg>
+            </button>
+        </div>
+
+    </form>
+</div>
+
+{% endwith %}
+
+<script>
+(function () {
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+    const form = $('#product-form');
+    const MAX = {{ max_images }};
+    const TOTAL = 3;
+
+    const fa = n => Number(n).toLocaleString('fa-IR');
+    const toLatin = s => String(s)
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const val = n => (form.elements[n] ? form.elements[n].value : '');
+    const num = n => toLatin(val(n)).replace(/\D/g, '');
+
+    let current = 1;
+    let custom = false;
+    let ready = false;
+    let files = [];
+
+    /* خطاها */
+    function setError(name, msg) {
+        const p = $('[data-error="' + name + '"]');
+        const wrap = $('[data-field="' + name + '"]');
+        if (p) { p.textContent = msg || ''; p.classList.toggle('hidden', !msg); }
+        if (wrap) wrap.classList.toggle('is-invalid', !!msg);
+    }
+
+    function scrollToError(name) {
+        const p = $('[data-error="' + name + '"]');
+        if (p) setTimeout(() => p.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+
+    const STEP_FIELDS = {
+        1: ['title', 'category'],
+        2: ['mode', 'unit', 'price', 'stock', 'preparation_days', 'min_order_qty', 'max_order_qty', 'daily_capacity'],
+        3: ['gift_packaging_fee']
+    };
+
+    function validateStep(n) {
+        const errs = {};
+
+        if (n === 1) {
+            if (!val('title').trim()) errs.title = 'اسم محصول را وارد کنید.';
+            if (!val('category')) errs.category = 'یک دسته‌بندی انتخاب کنید.';
+        }
+
+        if (n === 2) {
+            if (!ready && !custom) {
+                errs.mode = 'یکی از سه گزینه را انتخاب کنید.';
+            } else {
+                const pricing = val('pricing_type') || 'FIXED';
+                const price = num('price');
+
+                if (!val('unit')) errs.unit = 'واحد فروش را انتخاب کنید.';
+
+                if (pricing === 'FIXED' && !price) errs.price = 'قیمت را وارد کنید.';
+                else if (price && Number(price) <= 0) errs.price = 'قیمت باید بیشتر از صفر باشد.';
+
+                if (ready && !(Number(num('stock')) > 0)) {
+                    errs.stock = 'موجودی آماده باید بیشتر از ۰ باشد.';
+                }
+
+                if (custom) {
+                    const days = num('preparation_days'), min = num('min_order_qty'),
+                          max = num('max_order_qty'), cap = num('daily_capacity');
+                    if (!(Number(days) > 0)) errs.preparation_days = 'مدت آماده‌سازی را وارد کنید (حداقل ۱ روز).';
+                    if (!(Number(min) > 0)) errs.min_order_qty = 'حداقل تعداد را وارد کنید.';
+                    if (!(Number(max) > 0)) errs.max_order_qty = 'حداکثر تعداد را وارد کنید.';
+                    else if (Number(min) > Number(max)) errs.max_order_qty = 'حداکثر نباید از حداقل کمتر باشد.';
+                    if (!(Number(cap) > 0)) errs.daily_capacity = 'ظرفیت روزانه را وارد کنید.';
+                }
+            }
+        }
+
+        if (n === 3 && form.elements.supports_gift_packaging.checked && num('gift_packaging_fee') === '') {
+            errs.gift_packaging_fee = 'هزینهٔ بسته‌بندی را وارد کنید. اگر رایگان است، ۰ بنویسید.';
+        }
+
+        (STEP_FIELDS[n] || []).forEach(f => setError(f, errs[f] || ''));
+        return errs;
+    }
+
+    /* مراحل */
+    const CHECK = '<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></svg>';
+
+    function paintProgress() {
+        for (let n = 1; n <= TOTAL; n++) {
+            const done = n < current, active = n === current;
+            const b = $('[data-step-badge="' + n + '"]');
+            const l = $('[data-step-label="' + n + '"]');
+            const line = $('[data-step-line="' + n + '"]');
+            b.innerHTML = done ? CHECK : fa(n);
+            b.className = 'grid size-10 shrink-0 place-items-center rounded-full text-sm font-extrabold transition ' +
+                (done ? 'bg-green-700 text-white' : active ? 'bg-primary text-white' : 'bg-[#EFE5D6] text-muted');
+            l.className = 'text-sm font-extrabold ' +
+                (done ? 'hidden text-green-700 sm:inline' : active ? 'text-primary' : 'hidden text-muted sm:inline');
+            if (line) line.className = 'h-0.5 flex-1 rounded ' + (done ? 'bg-green-700' : 'bg-[#E8DCC8]');
+        }
+    }
+
+    function goTo(n, scroll) {
+        current = n;
+        $$('[data-step]').forEach(s => s.classList.toggle('hidden', Number(s.dataset.step) !== n));
+        $('#btn-prev').classList.toggle('hidden', n === 1);
+        $('#btn-prev').classList.toggle('flex', n !== 1);
+        $('#btn-next').classList.toggle('hidden', n === TOTAL);
+        $('#btn-next').classList.toggle('flex', n !== TOTAL);
+        $('#btn-submit').classList.toggle('hidden', n !== TOTAL);
+        $('#btn-submit').classList.toggle('flex', n === TOTAL);
+        paintProgress();
+        if (n === TOTAL) buildSummary();
+        if (scroll !== false) $('#wizard-top').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $('#btn-next').addEventListener('click', () => {
+        const keys = Object.keys(validateStep(current));
+        if (keys.length) { scrollToError(keys[0]); return; }
+        goTo(current + 1);
+    });
+    $('#btn-prev').addEventListener('click', () => goTo(current - 1));
+
+    form.addEventListener('submit', e => {
+        for (let n = 1; n <= TOTAL; n++) {
+            const keys = Object.keys(validateStep(n));
+            if (keys.length) { e.preventDefault(); goTo(n, false); scrollToError(keys[0]); return; }
+        }
+    });
+
+    // Enter نباید فرم را ناقص ارسال کند
+    form.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.type !== 'submit') {
+            e.preventDefault();
+            if (current < TOTAL) $('#btn-next').click();
+        }
+    });
+
+        /* نوع فروش */
+    function unitWord() {
+        const u = form.querySelector('input[name="unit"]:checked');
+        return u ? u.dataset.label : 'واحد';
+    }
+
+    function applyModes() {
+    const picked = form.querySelector('input[name="sale_mode"]:checked');
+    const mode = picked ? picked.value : '';
+
+    ready = mode === 'ready' || mode === 'both';
+    custom = mode === 'custom' || mode === 'both';
+
+    form.elements.made_to_order.checked = custom;
+
+    const pricingRadios = form.querySelectorAll(
+        'input[name="pricing_type"]'
+    );
+
+    // در حالت آماده دارم، قیمت همیشه ثابت است.
+    if (!custom) {
+        const fixed = form.querySelector(
+            'input[name="pricing_type"][value="FIXED"]'
+        );
+
+        if (fixed) fixed.checked = true;
+    } else {
+        // اگر نوع قیمت انتخاب نشده باشد، ثابت پیش‌فرض است.
+        const selected = form.querySelector(
+            'input[name="pricing_type"]:checked'
+        );
+
+        if (!selected) {
+            const fixed = form.querySelector(
+                'input[name="pricing_type"][value="FIXED"]'
+            );
+
+            if (fixed) fixed.checked = true;
+        }
+    }
+
+    if (mode && !ready) {
+        form.elements.stock.value = '0';
+    } else if (num('stock') === '0') {
+        form.elements.stock.value = '';
+    }
+
+    $('#details').classList.toggle('hidden', !mode);
+
+    $$('[data-ready-only]').forEach(el => {
+        el.classList.toggle('hidden', !ready);
+    });
+
+    $$('[data-custom-only]').forEach(el => {
+        el.classList.toggle('hidden', !custom);
+    });
+
+    // انتخاب قیمت فقط در حالت سفارشی و هر دو
+    $$('[data-negotiable-choice]').forEach(el => {
+        el.classList.toggle('hidden', !custom);
+    });
+
+    $('#both-note').classList.toggle('hidden', !(ready && custom));
+
+    setError('mode', '');
+    refresh();
+}
+
+    $$('input[name="sale_mode"]').forEach(r =>
+        r.addEventListener('change', () => {
+            setError('stock', '');
+            setError('price', '');
+            applyModes();
+        })
+    );
+
+    /* عدد به حروف */
+    function words(n) {
+        if (n === 0) return 'صفر';
+
+        const O = [
+            '', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت',
+            'هشت', 'نه', 'ده', 'یازده', 'دوازده', 'سیزده',
+            'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'
+        ];
+
+        const T = [
+            '', '', 'بیست', 'سی', 'چهل', 'پنجاه',
+            'شصت', 'هفتاد', 'هشتاد', 'نود'
+        ];
+
+        const H = [
+            '', 'صد', 'دویست', 'سیصد', 'چهارصد',
+            'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد'
+        ];
+
+        const S = ['', 'هزار', 'میلیون', 'میلیارد', 'تریلیون'];
+
+        const three = x => {
+            const p = [];
+
+            if (x >= 100) p.push(H[Math.floor(x / 100)]);
+
+            x %= 100;
+
+            if (x >= 20) {
+                p.push(T[Math.floor(x / 10)]);
+                if (x % 10) p.push(O[x % 10]);
+            } else if (x > 0) {
+                p.push(O[x]);
+            }
+
+            return p.join(' و ');
+        };
+
+        const parts = [];
+        let i = 0;
+
+        while (n > 0 && i < S.length) {
+            const chunk = n % 1000;
+
+            if (chunk) {
+                parts.unshift(
+                    (i === 1 && chunk === 1)
+                        ? 'هزار'
+                        : three(chunk) + (S[i] ? ' ' + S[i] : '')
+                );
+            }
+
+            n = Math.floor(n / 1000);
+            i++;
+        }
+
+        return parts.join(' و ');
+    }
+
+    function refresh() {
+        $$('[data-unit-word]').forEach(el => {
+            el.textContent = unitWord();
+        });
+
+        const gift = form.elements.supports_gift_packaging.checked;
+
+        $('#gift-fields').classList.toggle('hidden', !gift);
+
+        if (!gift) {
+            form.elements.gift_packaging_fee.value = '';
+        }
+
+        const fee = num('gift_packaging_fee');
+
+        $('#gift-words').textContent =
+            !gift || fee === ''
+                ? ''
+                : (
+                    Number(fee) === 0
+                        ? 'بسته‌بندی رایگان'
+                        : (
+                            fee.length <= 15
+                                ? words(Number(fee)) + ' تومان'
+                                : ''
+                        )
+                );
+
+        // قیمت توافقی برای هر سه حالت فروش
+        const negotiable = val('pricing_type') === 'NEGOTIABLE';
+
+        $('#price-block').classList.toggle('hidden', negotiable);
+        $('#negotiable-note').classList.toggle('hidden', !negotiable);
+
+        if (negotiable) {
+            form.elements.price.value = '';
+        }
+
+        const price = num('price');
+
+        $('#price-words').textContent =
+            (price && price.length <= 15)
+                ? words(Number(price)) + ' تومان'
+                : '';
+    }
+
+    /* مرور نهایی */
+    function buildSummary() {
+        const box = $('#summary-rows');
+        box.innerHTML = '';
+
+        const cat = form.querySelector('input[name="category"]:checked');
+        const unit = unitWord();
+        const price = num('price');
+
+        // نوع قیمت مستقل از نوع فروش بررسی می‌شود.
+        const pricing = val('pricing_type') || 'FIXED';
+
+        const kind =
+            (ready && custom)
+                ? 'هم آماده دارم، هم سفارشی می‌سازم'
+                : (
+                    custom
+                        ? 'سفارشی؛ بعد از سفارش آماده می‌کنم'
+                        : 'آماده دارم'
+                );
+
+        const rows = [
+            ['اسم محصول', val('title').trim(), 1],
+            ['دسته‌بندی', cat ? cat.dataset.label : '—', 1],
+            ['نوع فروش', kind, 2],
+            [
+                'قیمت',
+                price
+                    ? fa(price) + ' تومان / ' + unit
+                    : (
+                        pricing === 'NEGOTIABLE'
+                            ? 'توافقی'
+                            : '—'
+                    ),
+                2
+            ]
+        ];
+
+        if (ready) {
+            rows.push([
+                'موجودی آماده',
+                fa(num('stock') || 0) + ' ' + unit,
+                2
+            ]);
+        }
+
+        if (custom) {
+            rows.push([
+                'زمان آماده‌سازی',
+                fa(num('preparation_days') || 0) + ' روز',
+                2
+            ]);
+
+            rows.push([
+                'تعداد هر سفارش',
+                'از ' + fa(num('min_order_qty') || 0) +
+                ' تا ' + fa(num('max_order_qty') || 0) +
+                ' ' + unit,
+                2
+            ]);
+
+            rows.push([
+                'ظرفیت روزانه',
+                fa(num('daily_capacity') || 0) + ' ' + unit,
+                2
+            ]);
+        }
+
+        if (form.elements.supports_gift_packaging.checked) {
+            const fee = num('gift_packaging_fee');
+
+            rows.push([
+                'بسته‌بندی هدیه',
+                fee === ''
+                    ? 'دارم'
+                    : (
+                        Number(fee) === 0
+                            ? 'دارم؛ رایگان'
+                            : 'دارم؛ ' + fa(fee) + ' تومان'
+                    ),
+                TOTAL
+            ]);
+        } else {
+            rows.push(['بسته‌بندی هدیه', 'ندارم', TOTAL]);
+        }
+
+        rows.forEach(r => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-3 py-3';
+
+            const k = document.createElement('span');
+            k.className = 'w-28 shrink-0 text-xs text-muted';
+            k.textContent = r[0];
+
+            const v = document.createElement('span');
+            v.className = 'flex-1 text-sm font-bold text-ink';
+            v.textContent = r[1];
+
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'text-xs font-bold text-primary';
+            b.textContent = 'ویرایش';
+
+            b.addEventListener('click', () => goTo(r[2]));
+
+            if (r[2] === TOTAL) {
+                row.append(k, v);
+            } else {
+                row.append(k, v, b);
+            }
+
+            box.appendChild(row);
+        });
+
+        const ph = $('#summary-photo');
+
+        if (files[0]) {
+            ph.style.backgroundImage = 'url(' + urlOf(files[0]) + ')';
+            ph.classList.remove('hidden');
+        } else {
+            ph.classList.add('hidden');
+        }
+    }
+
+    /* ورودی‌های عددی و پیشنهاد متن */
+    $$('[data-numeric]').forEach(el => {
+        el.type = 'text';
+
+        // تا ارقام فارسی هم پذیرفته شوند
+        el.addEventListener('input', () => {
+            const v = toLatin(el.value).replace(/\D/g, '');
+
+            if (v !== el.value) {
+                el.value = v;
+            }
+        });
+    });
+
+    $$('[data-snippet]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ta = form.elements.description;
+
+            ta.value =
+                (ta.value ? ta.value.replace(/\s*$/, '') + '\n' : '') +
+                btn.dataset.snippet;
+
+            ta.focus();
+        });
+    });
+
+    /* عکس‌ها */
+    const input = $('#images');
+    const grid = $('#photo-grid');
+    const urls = new Map();
+
+    const urlOf = f => {
+        if (!urls.has(f)) {
+            urls.set(f, URL.createObjectURL(f));
+        }
+
+        return urls.get(f);
+    };
+
+    function syncInput() {
+        const dt = new DataTransfer();
+
+        files.forEach(f => dt.items.add(f));
+
+        input.files = dt.files;
+    }
+
+    function renderPhotos() {
+        let html = '';
+
+        if (!files.length) {
+            html =
+                '<button type="button" data-add class="col-span-full flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[#C98A97] bg-[#FBF1EF] py-10 text-primary">' +
+                '<span class="grid size-12 place-items-center rounded-full bg-white text-3xl leading-none">+</span>' +
+                '<span class="text-sm font-extrabold">افزودن عکس</span>' +
+                '<span class="text-xs text-muted">با گوشی عکس بگیرید یا از گالری انتخاب کنید</span></button>';
+        } else {
+            files.forEach((f, i) => {
+                html +=
+                    '<div class="relative aspect-square overflow-hidden rounded-2xl border-2 ' +
+                    (i === 0 ? 'border-primary' : 'border-transparent') +
+                    '">' +
+                    '<img src="' + urlOf(f) + '" alt="" class="h-full w-full object-cover">' +
+                    '<button type="button" data-remove="' + i +
+                    '" aria-label="حذف تصویر" class="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-white/95 text-ink shadow">' +
+                    '<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+                    (
+                        i === 0
+                            ? '<span class="absolute inset-x-0 bottom-0 bg-primary py-1 text-center text-[11px] font-bold text-white">عکس اصلی</span>'
+                            : ''
+                    ) +
+                    '</div>';
+            });
+
+            if (files.length < MAX) {
+                html +=
+                    '<button type="button" data-add class="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#C98A97] bg-[#FBF1EF] text-xs font-bold text-primary">' +
+                    '<span class="text-2xl leading-none">+</span>عکس دیگر</button>';
+            }
+        }
+
+        grid.innerHTML = html;
+    }
+
+    grid.addEventListener('click', e => {
+        const rm = e.target.closest('[data-remove]');
+
+        if (rm) {
+            files.splice(Number(rm.dataset.remove), 1);
+            setError('images', '');
+            syncInput();
+            renderPhotos();
+            return;
+        }
+
+        if (e.target.closest('[data-add]')) {
+            input.click();
+        }
+    });
+
+    input.addEventListener('change', () => {
+        const incoming = Array.from(input.files);
+        const room = Math.max(MAX - files.length, 0);
+
+        files = files.concat(incoming.slice(0, room));
+
+        setError(
+            'images',
+            incoming.length > room
+                ? 'حداکثر ' + fa(MAX) + ' تصویر مجاز است.'
+                : ''
+        );
+
+        syncInput();
+        renderPhotos();
+    });
+
+    /* رویدادهای کلی */
+    function onFieldEvent(e) {
+        const n = e.target.name;
+
+        if (!n || n === 'images') return;
+
+        setError(n, '');
+
+        if (['stock', 'pricing_type', 'unit'].includes(n)) {
+            setError('price', '');
+        }
+
+        if (n === 'min_order_qty') {
+            setError('max_order_qty', '');
+        }
+
+        if (n === 'supports_gift_packaging') {
+            setError('gift_packaging_fee', '');
+        }
+
+        refresh();
+
+        if (current === TOTAL) {
+            buildSummary();
+        }
+    }
+
+    form.addEventListener('input', onFieldEvent);
+    form.addEventListener('change', onFieldEvent);
+
+    /* شروع */
+    renderPhotos();
+    applyModes();
+
+    // اگر سرور خطا برگردانده، به اولین مرحله دارای خطا برو
+    const firstErr = $$('[data-error]').find(p =>
+        !p.classList.contains('hidden') && p.textContent.trim()
+    );
+
+    if (firstErr) {
+        const panel = firstErr.closest('[data-step]');
+
+        goTo(panel ? Number(panel.dataset.step) : 1, false);
+        scrollToError(firstErr.dataset.error);
+    } else {
+        goTo(1, false);
+    }
+
+})();
+</script>
+
+{% endblock %}

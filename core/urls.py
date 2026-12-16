@@ -25,6 +25,8 @@ urlpatterns = [
     path('',views.home,name='home'),
     path('sellers/',include('sellers.urls')),
     path('accounts/', include('users.urls')),
+    path('products/', include('products.urls')),
+
 
 ]
 

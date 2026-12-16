@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from core.utils.slug import generate_unique_slug
 from django.db.models import Q, F
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.urls import reverse
 
 
 class Category(models.Model):
@@ -354,6 +355,13 @@ class Product(models.Model):
             )
 
         super().save(*args, **kwargs)
+     
+
+    def get_absolute_url(self):
+        return reverse(
+            'products:product_detail',
+            kwargs={'pk': self.pk}
+        )   
 
 
 class ProductImage(models.Model):

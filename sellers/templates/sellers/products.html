@@ -1,0 +1,90 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags %}
+
+{% block page_title %}محصولات من{% endblock %}
+{% block page_subtitle %}محصولات فروشگاه خود را اضافه، ویرایش و مدیریت کنید.{% endblock %}
+
+{% block panel_content %}
+
+<div class="flex items-center justify-between">
+  <h2 class="text-xl font-extrabold text-ink">لیست محصولات</h2>
+  <a href="{% url 'seller_product_create' %}" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-primary-dark">+ افزودن محصول</a>
+</div>
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if products %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">محصول</th>
+            <th class="px-4 py-3 font-bold">دسته‌بندی</th>
+            <th class="px-4 py-3 font-bold">قیمت</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+            <th class="px-4 py-3 font-bold">عملیات</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for product in products %}
+          <tr class="transition hover:bg-cream/50">
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-3">
+                <div class="size-12 shrink-0 overflow-hidden rounded-xl bg-[#F5EFE5]">
+                  {% with image=product.all_images.0 %}
+                    {% if image %}<img src="{{ image.image.url }}" alt="{{ product.title }}" class="h-full w-full object-cover">{% endif %}
+                  {% endwith %}
+                </div>
+                <span class="line-clamp-2 font-bold text-ink">{{ product.title }}</span>
+              </div>
+            </td>
+            <td class="px-4 py-3 text-muted">{{ product.category|default:"—" }}</td>
+            <td class="px-4 py-3 font-bold text-primary">
+              {% if product.price %}{{ product.price|price }} <span class="text-xs font-normal text-muted">تومان</span>{% else %}توافقی{% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">{{ product.get_status_display }}</span>
+            </td>
+            <td class="px-4 py-3">
+  <div class="flex items-center gap-3">
+
+    <!-- ویرایش -->
+   <a
+  href="{% url 'seller_product_edit' product.pk %}"
+  class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline"
+>
+  ویرایش
+</a>
+
+    <!-- حذف -->
+    <form
+      method="POST"
+      action="{% url 'seller_product_delete' product.pk %}"
+      onsubmit="return confirm('آیا از حذف این محصول مطمئن هستید؟');"
+    >
+      {% csrf_token %}
+
+      <button
+        type="submit"
+        class="text-xs font-bold text-red-600 transition hover:text-red-800 hover:underline"
+      >
+        حذف
+      </button>
+    </form>
+
+  </div>
+</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="px-4 py-14 text-center">
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-cream text-2xl text-primary">✦</div>
+      <p class="font-bold text-ink">هنوز محصولی ثبت نکرده‌اید.</p>
+      <p class="mt-2 text-sm text-muted">اولین محصول فروشگاه خود را اضافه کنید.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

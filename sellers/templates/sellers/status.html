@@ -1,0 +1,157 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div dir="rtl" class="min-h-[calc(100vh-70px)] bg-cream/40 px-4 pt-6">
+
+  <div class="mx-auto max-w-2xl">
+
+    <div class="rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-10">
+
+      <!-- Header -->
+      <div class="mb-8 text-center">
+       
+        <h1 class="text-2xl font-extrabold text-ink">
+          وضعیت درخواست فروشندگی
+        </h1>
+
+      </div>
+
+      {% if seller.status == 'PENDING' %}
+
+        <!-- Pending -->
+        <div class="rounded-2xl  bg-cream p-6 text-center shadow-sm shadow-primary-dark">
+        
+          <h2 class="text-lg font-bold text-primary-dark">
+            درخواست شما در انتظار بررسی است
+          </h2>
+
+          <p class="mt-3 text-sm leading-7 text-primary-dark">
+            درخواست فروشندگی شما با موفقیت ثبت شده است.
+            کارشناسان ما اطلاعات شما را بررسی می‌کنند.
+            پس از بررسی، نتیجه از طریق حساب کاربری به شما اطلاع داده خواهد شد.
+          </p>
+        </div>
+
+      {% elif seller.status == 'APPROVED' %}
+
+        <!-- Approved -->
+        <div class="rounded-2xl border border-green-200 bg-green-50 p-6 text-center">
+        
+          <h2 class="text-lg font-bold text-green-800">
+            درخواست شما تأیید شد!
+          </h2>
+
+          <p class="mt-3 text-sm leading-7 text-green-700">
+            تبریک می‌گوییم! فروشگاه شما تأیید شده است.
+            اکنون می‌توانید فعالیت فروشندگی خود را آغاز کنید.
+          </p>
+        </div>
+
+      {% elif seller.status == 'REJECTED' %}
+
+        <!-- Rejected -->
+        <div class="rounded-2xl shadow-sm shadow-primary-dark bg-cream p-6 text-center">
+
+          <h2 class="text-lg font-bold text-primary-dark">
+            درخواست شما تأیید نشد
+          </h2>
+
+          <p class="mt-3 text-sm leading-7 text-primary-dark">
+            متأسفانه درخواست فروشندگی شما در این مرحله تأیید نشده است.
+          </p>
+
+          {% if seller.rejection_reason %}
+            <div class="mt-5 rounded-xl bg-white p-4 text-right">
+              <p class="mb-2 text-sm font-bold text-ink">
+                دلیل رد درخواست:
+              </p>
+              <p class="text-sm leading-7 text-muted">
+                {{ seller.rejection_reason }}
+              </p>
+            </div>
+          {% endif %}
+        </div>
+
+      {% elif seller.status == 'DEACTIVATED' %}
+
+        <!-- Deactivated -->
+        <div class="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-center">
+          <div class="mb-3 text-4xl">🔒</div>
+
+          <h2 class="text-lg font-bold text-ink">
+            حساب فروشندگی غیرفعال است
+          </h2>
+
+          <p class="mt-3 text-sm leading-7 text-muted">
+            در حال حاضر امکان فعالیت فروشندگی برای حساب شما وجود ندارد.
+            برای پیگیری با پشتیبانی تماس بگیرید.
+          </p>
+        </div>
+
+      {% endif %}
+
+      <!-- Shop Information -->
+      <div class="mt-8 rounded-2xl border border-line p-5">
+
+        <h3 class="mb-4 font-bold text-ink">
+          اطلاعات فروشگاه
+        </h3>
+
+        <div class="space-y-4 text-sm">
+
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-muted">نام فروشگاه</span>
+            <span class="font-semibold text-ink">
+              {{ seller.shop_name }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-muted">وضعیت درخواست</span>
+            <span class="font-semibold text-ink">
+              {{ seller.get_status_display }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-muted">تاریخ تأیید</span>
+            <span class="font-semibold text-ink">
+              {% if seller.approved_at %}
+                {{ seller.approved_at|date:"Y/m/d" }}
+              {% else %}
+                هنوز تأیید نشده
+              {% endif %}
+            </span>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Actions -->
+      <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+
+        <a
+          href="{% url 'home' %}"
+          class="flex-1 rounded-xl border border-line py-3 text-center text-sm font-semibold text-ink transition hover:shadow-sm hover:shadow-primary-dark hover:text-primary"
+        >
+          بازگشت به صفحه اصلی
+        </a>
+
+        {% if seller.status == 'APPROVED' %}
+          <a
+            href="{% url 'seller_dashboard' %}"
+            class="flex-1 rounded-xl bg-primary py-3 text-center text-sm font-bold text-white transition hover:bg-primary-dark"
+          >
+            ورود به پنل فروشنده
+          </a>
+        {% endif %}
+
+      </div>
+
+    </div>
+
+  </div>
+</div>
+{% endblock %}

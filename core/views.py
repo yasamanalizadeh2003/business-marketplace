@@ -65,12 +65,12 @@ def home(request):
         .filter(VISIBLE_PRODUCTS)
         .select_related('seller__city')
         .prefetch_related(
-            Prefetch(
-                'images',
-                queryset=ProductImage.objects.filter(is_primary=True),
-                to_attr='primary_images',
-            )
-        )
+    Prefetch(
+        'images',
+        queryset=ProductImage.objects.order_by('-is_primary', 'id'),
+        to_attr='all_images',
+    )
+)
     )
 
     # جستجو بر اساس محصول یا فروشنده
@@ -124,21 +124,39 @@ def home(request):
     # فروشنده‌های برگزیده
     featured_sellers = visible_sellers().order_by('-products_count', '-approved_at')[:3]
 
+    # آمار نمایش داده‌شده در هیرو
+
+    # تعداد محصولات قابل نمایش
+    total_products = Product.objects.filter(VISIBLE_PRODUCTS).count()
+
+    # تعداد فروشگاه‌های تأییدشده دارای محصول قابل نمایش
+    total_sellers = SellerProfile.objects.filter(
+    status=SellerProfile.Status.APPROVED,
+    is_deleted=False).count()
+
     # پروفایل فروشندگی کاربر فعلی (برای نمایش بخش مناسب در انتهای صفحه)
     seller_profile = getattr(request.user, 'seller_profile', None)
+    stores = SellerProfile.objects.filter(is_deleted=False,status='APPROVED')
 
     return render(request, 'home.html', {
-        'products': page_obj,
-        'categories': categories,
-        'cities': cities,
-        'featured_sellers': featured_sellers,
-        'matched_sellers': matched_sellers,
-        'seller_profile': seller_profile,
-        'q': q,
-        'by': by,
-        'selected_category': selected_category,
-        'selected_category_obj': selected_category_obj,
-        'active_parent_id': active_parent_id,
-        'selected_city': selected_city,
-        'sort': sort,
-    })
+    'products': page_obj,
+    'categories': categories,
+    'cities': cities,
+    'featured_sellers': featured_sellers,
+    'matched_sellers': matched_sellers,
+    'seller_profile': seller_profile,
+
+    'q': q,
+    'by': by,
+    'selected_category': selected_category,
+    'selected_category_obj': selected_category_obj,
+    'active_parent_id': active_parent_id,
+    'selected_city': selected_city,
+    'sort': sort,
+
+    'stores': stores,
+
+    # آمار هیرو
+    'total_products': total_products,
+    'total_sellers': total_sellers,
+})

@@ -1,0 +1,103 @@
+<section dir="rtl" class="mx-auto my-12 max-w-6xl px-4">
+  <div class="auth-gradient relative overflow-hidden rounded-3xl p-8 text-white shadow-xl shadow-primary/10 sm:p-12">
+
+    <div class="pointer-events-none absolute inset-0 opacity-15 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:28px_28px]"></div>
+
+    <div class="relative flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
+
+      {% if user.is_authenticated and user.is_seller %}
+        {% with profile=user.seller_profile %}
+
+          {% if profile.status == 'APPROVED' %}
+            {# ───── فروشنده‌ی تأییدشده ───── #}
+            <div>
+              <span class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+                فروشنده تأییدشده
+              </span>
+              <h2 class="mt-4 text-2xl font-extrabold text-gold sm:text-3xl">
+                فروشگاه «{{ profile.shop_name }}» فعال است
+              </h2>
+              <p class="mt-3 leading-8 text-white/80">
+                محصولات و اطلاعات فروشگاه‌تان را از پنل شخصی مدیریت کنید.
+              </p>
+            </div>
+            <a href="{% url 'seller_dashboard' %}"
+               class="btn shrink-0 bg-gold px-8 py-3.5 text-primary-dark hover:bg-gold-soft">
+              ورود به پنل فروشنده
+            </a>
+
+          {% elif profile.status == 'PENDING' %}
+            {# ───── در انتظار تأیید ───── #}
+            <div>
+              <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-gold">
+                <span class="h-2 w-2 animate-pulse rounded-full bg-gold"></span>
+                در انتظار تأیید
+              </span>
+              <h2 class="mt-4 text-2xl font-extrabold text-gold sm:text-3xl">
+                درخواست فروشندگی شما در حال بررسی است
+              </h2>
+              <p class="mt-3 leading-8 text-white/80">
+                نتیجه‌ی بررسی را از صفحه‌ی وضعیت دنبال کنید.
+              </p>
+            </div>
+            <a href="{% url 'seller_status' %}"
+               class="btn shrink-0 bg-gold px-8 py-3.5 text-primary-dark hover:bg-gold-soft">
+              پیگیری وضعیت درخواست
+            </a>
+
+          {% elif profile.status == 'REJECTED' %}
+            {# ───── ردشده ───── #}
+            <div>
+              <span class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-gold">
+                رد شده
+              </span>
+              <h2 class="mt-4 text-2xl font-extrabold text-gold sm:text-3xl">
+                درخواست فروشندگی شما تأیید نشد
+              </h2>
+              <p class="mt-3 leading-8 text-white/80">
+                دلیل رد را ببینید و در صورت تمایل اطلاعات را اصلاح و دوباره ارسال کنید.
+              </p>
+            </div>
+            <a href="{% url 'seller_status' %}"
+               class="btn shrink-0 bg-gold px-8 py-3.5 text-primary-dark hover:bg-gold-soft">
+              مشاهده دلیل و ارسال مجدد
+            </a>
+
+          {% else %}
+            {# ───── غیرفعال‌شده یا هر وضعیت دیگر ───── #}
+            <div>
+              <h2 class="text-2xl font-extrabold text-gold sm:text-3xl">
+                حساب فروشندگی شما غیرفعال است
+              </h2>
+              <p class="mt-3 leading-8 text-white/80">
+                برای اطلاعات بیشتر وضعیت حساب را ببینید.
+              </p>
+            </div>
+            <a href="{% url 'seller_status' %}"
+               class="btn shrink-0 bg-gold px-8 py-3.5 text-primary-dark hover:bg-gold-soft">
+              مشاهده وضعیت
+            </a>
+          {% endif %}
+
+        {% endwith %}
+
+      {% else %}
+        {# ───── مهمان یا کاربر غیرفروشنده ───── #}
+        <div>
+          <h2 class="text-2xl font-extrabold text-gold sm:text-3xl">
+            کسب‌وکار خانگی دارید؟ فروشنده شوید
+          </h2>
+          <p class="mt-3 leading-8 text-white/80">
+            بدون نیاز به مغازه، محصولاتتان را به مشتری‌های واقعی معرفی کنید.
+          </p>
+        </div>
+        <a href="{% url 'seller_signup' %}"
+           class="btn shrink-0 bg-gold px-8 py-3.5 text-primary-dark hover:bg-gold-soft">
+          فروشنده شوید
+        </a>
+      {% endif %}
+
+    </div>
+  </div>
+</section>

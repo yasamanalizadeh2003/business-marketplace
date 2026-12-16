@@ -1,0 +1,38 @@
+{% load widget_tweaks %}
+
+<div class="group {% if field.errors %}is-invalid{% endif %}">
+
+    <label for="{{ field.id_for_label }}"
+           class="mb-2 block text-sm font-extrabold text-ink">
+        {{ field.label }}
+    </label>
+
+    {% if field.widget_type == 'select' %}
+
+        <div class="relative">
+            {% render_field field class="w-full appearance-none rounded-full border-2 border-[#E8DCC8] bg-white py-3 pl-12 pr-5 text-sm text-ink outline-none transition focus:border-primary group-[.is-invalid]:border-red-300" %}
+            <svg class="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+            </svg>
+        </div>
+
+    {% elif field.widget_type == 'textarea' %}
+
+        {% render_field field rows="5" placeholder=placeholder class="w-full resize-none rounded-[28px] border-2 border-[#E8DCC8] bg-white px-5 py-4 text-sm leading-7 text-ink outline-none transition placeholder:text-muted/70 focus:border-primary group-[.is-invalid]:border-red-300" %}
+
+    {% else %}
+
+        {% render_field field placeholder=placeholder class="w-full rounded-full border-2 border-[#E8DCC8] bg-white px-5 py-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-primary group-[.is-invalid]:border-red-300" %}
+
+    {% endif %}
+
+    {% if hint %}
+        <p class="mt-2 text-xs text-muted">{{ hint }}</p>
+    {% endif %}
+
+    {% for error in field.errors %}
+        <p class="mt-2 text-xs font-bold text-red-600">{{ error }}</p>
+    {% endfor %}
+
+</div>

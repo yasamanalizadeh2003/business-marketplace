@@ -121,3 +121,6 @@ class SellerProfile(models.Model):
 
     def __str__(self):
         return self.shop_name
+    @property
+    def is_approved(self):
+        return self.status == self.Status.APPROVED and not self.is_deleted
