@@ -1,0 +1,208 @@
+"""
+گردش وضعیت سفارش فروشنده بعد از پرداخت.
+
+فروشنده: در انتظار بررسی → پذیرفته/رد → در حال آماده‌سازی → آماده ارسال → ارسال‌شده
+خریدار: ارسال‌شده → تحویل‌شده (تأیید دریافت)
+"""
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from orders.models import (
+    InventoryReservation,
+    Order,
+    ProductionReservation,
+    SellerOrder,
+    SellerOrderStatusHistory,
+)
+from products.models import Inventory, InventoryMovement, ProductionCapacity
+
+
+S = SellerOrder.Status
+
+SELLER = 'seller'
+BUYER = 'buyer'
+
+TRANSITIONS = {
+    SELLER: {
+        S.PENDING: (S.ACCEPTED, S.REJECTED),
+        S.ACCEPTED: (S.PROCESSING, S.READY, S.SHIPPED),
+        S.PROCESSING: (S.READY, S.SHIPPED),
+        S.READY: (S.SHIPPED,),
+    },
+    BUYER: {
+        S.SHIPPED: (S.COMPLETED,),
+    },
+}
+
+FINAL_STATUSES = (S.COMPLETED, S.REJECTED, S.CANCELLED)
+
+# برچسب دکمه‌ها در پنل فروشنده و صفحه سفارش خریدار
+ACTION_LABELS = {
+    S.ACCEPTED: 'پذیرش سفارش',
+    S.REJECTED: 'رد سفارش',
+    S.PROCESSING: 'شروع آماده‌سازی',
+    S.READY: 'آماده ارسال',
+    S.SHIPPED: 'ثبت ارسال',
+    S.COMPLETED: 'سفارش را تحویل گرفتم',
+}
+
+# سفارش‌های فروشنده‌ای که پرداخت شده‌اند ولی رد شده‌اند و باید مبلغشان برگردد
+NEEDS_REFUND_SELLER_STATUSES = (S.REJECTED,)
+
+
+def allowed_transitions(seller_order, role):
+    if seller_order.order.payment_status != Order.PaymentStatus.PAID:
+        return ()
+
+    return TRANSITIONS[role].get(seller_order.status, ())
+
+
+def change_seller_order_status(
+    *,
+    seller_order_id,
+    to_status,
+    actor,
+    role,
+    note='',
+    tracking_code='',
+):
+    """
+    تغییر وضعیت سفارش فروشنده با بررسی مجاز بودن و ثبت تاریخچه.
+
+    فروشنده فقط سفارش‌های خودش و خریدار فقط سفارش‌های خودش را می‌تواند تغییر دهد؛
+    اگر سفارش متعلق به او نباشد SellerOrder.DoesNotExist برمی‌گردد.
+    """
+
+    if role not in TRANSITIONS:
+        raise ValueError(f'نقش نامعتبر: {role}')
+
+    note = (note or '').strip()
+    tracking_code = (tracking_code or '').strip()
+
+    with transaction.atomic():
+        queryset = SellerOrder.objects.select_for_update().select_related('order')
+
+        if role == SELLER:
+            queryset = queryset.filter(seller__user=actor)
+        else:
+            queryset = queryset.filter(order__user=actor)
+
+        seller_order = queryset.get(pk=seller_order_id)
+
+        if to_status not in allowed_transitions(seller_order, role):
+            raise ValidationError('این تغییر وضعیت برای این سفارش مجاز نیست.')
+
+        now = timezone.now()
+        from_status = seller_order.status
+        update_fields = ['status', 'updated_at']
+
+        if to_status == S.REJECTED:
+            if not note:
+                raise ValidationError('دلیل رد سفارش را بنویسید.')
+
+            seller_order.rejection_reason = note
+            update_fields.append('rejection_reason')
+            _return_goods(seller_order, now)
+
+        elif to_status == S.SHIPPED:
+            seller_order.shipped_at = now
+            seller_order.tracking_code = tracking_code[:50]
+            update_fields += ['shipped_at', 'tracking_code']
+
+        elif to_status == S.COMPLETED:
+            seller_order.delivered_at = now
+            update_fields.append('delivered_at')
+
+        seller_order.status = to_status
+        seller_order.save(update_fields=update_fields)
+
+        SellerOrderStatusHistory.objects.create(
+            seller_order=seller_order,
+            from_status=from_status,
+            to_status=to_status,
+            changed_by=actor,
+            note=note or (f'کد رهگیری: {tracking_code}' if tracking_code else ''),
+        )
+
+        _sync_order_status(seller_order.order)
+
+    return seller_order
+
+
+def _return_goods(seller_order, now):
+    """سفارش ردشده: موجودی آماده به انبار و ظرفیت پیش‌سفارش به روز تولید برمی‌گردد."""
+
+    reservations = list(
+        InventoryReservation.objects
+        .select_for_update()
+        .filter(
+            order_item__seller_order=seller_order,
+            status=InventoryReservation.Status.CONSUMED,
+        )
+        .order_by('inventory_id', 'id')
+    )
+
+    for reservation in reservations:
+        inventory = Inventory.objects.select_for_update().get(
+            pk=reservation.inventory_id
+        )
+        stock_before = inventory.stock_quantity
+
+        inventory.stock_quantity = stock_before + reservation.quantity
+        inventory.save(update_fields=['stock_quantity', 'updated_at'])
+
+        InventoryMovement.objects.create(
+            inventory=inventory,
+            movement_type=InventoryMovement.MovementType.RETURN,
+            stock_delta=reservation.quantity,
+            reserved_delta=0,
+            stock_before=stock_before,
+            stock_after=inventory.stock_quantity,
+            reserved_before=inventory.reserved_quantity,
+            reserved_after=inventory.reserved_quantity,
+            reason=f'برگشت موجودی سفارش ردشده #{seller_order.order_id}',
+        )
+
+    production_reservations = list(
+        ProductionReservation.objects
+        .select_for_update()
+        .filter(
+            order_item__seller_order=seller_order,
+            status=ProductionReservation.Status.CONSUMED,
+        )
+        .order_by('production_capacity_id', 'id')
+    )
+
+    for reservation in production_reservations:
+        capacity = ProductionCapacity.objects.select_for_update().get(
+            pk=reservation.production_capacity_id
+        )
+        capacity.reserved_quantity = max(
+            0, capacity.reserved_quantity - reservation.quantity
+        )
+        capacity.save(update_fields=['reserved_quantity', 'updated_at'])
+
+        reservation.status = ProductionReservation.Status.RELEASED
+        reservation.released_at = now
+        reservation.save(update_fields=['status', 'released_at'])
+
+
+def _sync_order_status(order):
+    """وقتی همه سفارش‌های فروشندگان بسته شدند، وضعیت سفارش اصلی هم بسته می‌شود."""
+
+    statuses = set(order.seller_orders.values_list('status', flat=True))
+
+    if not statuses or not statuses.issubset(FINAL_STATUSES):
+        return
+
+    new_status = (
+        Order.Status.COMPLETED
+        if S.COMPLETED in statuses
+        else Order.Status.CANCELLED
+    )
+
+    if order.status != new_status:
+        order.status = new_status
+        order.save(update_fields=['status', 'updated_at'])

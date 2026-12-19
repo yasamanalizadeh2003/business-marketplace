@@ -1,11 +1,26 @@
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Count, F, Prefetch, Sum
+from django.http import Http404
 from django.shortcuts import redirect, render,get_object_or_404
 from django.views.decorators.http import require_POST
+from orders.models import (
+    OPEN_SELLER_ORDER_STATUSES,
+    Order,
+    OrderItem,
+    SellerOrder,
+    SellerOrderStatusHistory,
+)
+from orders.workflow import (
+    ACTION_LABELS,
+    SELLER,
+    allowed_transitions,
+    change_seller_order_status,
+)
 from products.forms import (
     ProductForm,
     ProductVariantForm,
@@ -14,10 +29,38 @@ from products.forms import (
 from products.models import Product, ProductImage, ProductVariant
 from products.services import create_product, update_product
 from .decorators import seller_required
-from .forms import SellerRegistrationForm
-from .models import SellerProfile
+from .forms import SellerRegistrationForm, ShippingMethodForm
+from .models import SellerProfile, ShippingMethod
 
 MAX_IMAGES = 5
+
+
+def _attach_service_error(exc, main_form, *other_forms):
+    """
+    خطای اعتبارسنجی سرویس‌ها را به فیلد درست در فرم مربوط وصل می‌کند.
+
+    خطاهای بدون فیلد، یا فیلدی که در هیچ فرمی نیست، به‌صورت خطای کلی
+    فرم اصلی نمایش داده می‌شوند تا هیچ خطایی بی‌صدا گم نشود.
+    """
+    if hasattr(exc, 'error_dict'):
+        items = exc.error_dict.items()
+    else:
+        items = [(NON_FIELD_ERRORS, exc.error_list)]
+
+    for field, errors in items:
+        target = None
+
+        if field != NON_FIELD_ERRORS:
+            for candidate in (main_form, *other_forms):
+                if field in candidate.fields:
+                    target = candidate
+                    break
+
+        if target is None:
+            main_form.add_error(None, errors)
+        else:
+            target.add_error(field, errors)
+
 
 @login_required
 def seller_signup(request):
@@ -113,23 +156,51 @@ def seller_dashboard(request):
     if seller.status != SellerProfile.Status.APPROVED:
         return redirect('seller_status')
 
+    paid_orders = _paid_seller_orders(seller)
+
+    total_sales = (
+        paid_orders
+        .exclude(status__in=[SellerOrder.Status.REJECTED, SellerOrder.Status.CANCELLED])
+        .aggregate(total=Sum(F('total_price') - F('shipping_cost')))['total']
+    )
+
     return render(request, 'sellers/dashboard.html', {
         'seller': seller,
         'products_count': seller.products.filter(is_deleted=False).count(),
+        'new_orders_count': paid_orders.filter(status=SellerOrder.Status.PENDING).count(),
+        'total_sales': total_sales or 0,
     })
 
 @seller_required
 @require_POST
 def seller_product_delete(request, pk):
-    product = get_object_or_404(
-        Product,
-        pk=pk,
-        seller__user=request.user
-    )
+    with transaction.atomic():
+        # قفل محصول تا ثبت سفارش هم‌زمان با حذف تداخل نکند.
+        product = get_object_or_404(
+            Product.objects.select_for_update(),
+            pk=pk,
+            seller=request.seller,
+            is_deleted=False,
+        )
 
-    product.is_deleted = True
-    product.save(update_fields=['is_deleted'])
+        has_open_orders = OrderItem.objects.filter(
+            variant__product=product,
+            seller_order__status__in=OPEN_SELLER_ORDER_STATUSES,
+        ).exists()
 
+        if has_open_orders:
+            messages.error(
+                request,
+                f'محصول «{product.title}» سفارش باز دارد و تا تکمیل یا لغو '
+                'آن سفارش‌ها قابل حذف نیست.'
+            )
+            return redirect('seller_products')
+
+        # حذف منطقی؛ زمان حذف در save مدل ثبت می‌شود.
+        product.is_deleted = True
+        product.save(update_fields=['is_deleted'])
+
+    messages.success(request, f'محصول «{product.title}» حذف شد.')
     return redirect('seller_products')
 
 
@@ -146,7 +217,16 @@ def seller_products(request):
                 'images',
                 queryset=ProductImage.objects.order_by('-is_primary', 'id'),
                 to_attr='all_images',
-            )
+            ),
+            # قیمت از تنوع پیش‌فرض خوانده می‌شود.
+            Prefetch(
+                'variants',
+                queryset=ProductVariant.objects.filter(
+                    is_default=True,
+                    is_deleted=False,
+                ),
+                to_attr='default_variants',
+            ),
         )
         .order_by('-id')
     )
@@ -268,7 +348,7 @@ def seller_product_create(request):
                 ])
 
         except ValidationError as exc:
-            attribute_form.add_error(None, exc)
+            _attach_service_error(exc, form, variant_form, attribute_form)
         except IntegrityError:
             form.add_error(
                 None,
@@ -404,7 +484,7 @@ def seller_product_edit(request, pk):
                 ])
 
         except ValidationError as exc:
-            attribute_form.add_error(None, exc)
+            _attach_service_error(exc, form, variant_form, attribute_form)
         except IntegrityError:
             form.add_error(
                 None,
@@ -427,3 +507,224 @@ def seller_product_edit(request, pk):
         'max_images': max(0, MAX_IMAGES - existing_count),
         'image_error': image_error,
     })
+
+
+# --------------------------------------------------
+# سفارش‌های فروشنده
+# --------------------------------------------------
+
+SELLER_ORDER_FILTERS = {
+    'new': ('جدید', [SellerOrder.Status.PENDING]),
+    'active': ('در جریان', [
+        SellerOrder.Status.ACCEPTED,
+        SellerOrder.Status.PROCESSING,
+        SellerOrder.Status.READY,
+    ]),
+    'shipped': ('ارسال‌شده', [SellerOrder.Status.SHIPPED]),
+    'done': ('تحویل‌شده', [SellerOrder.Status.COMPLETED]),
+    'rejected': ('ردشده', [SellerOrder.Status.REJECTED, SellerOrder.Status.CANCELLED]),
+}
+
+
+def _paid_seller_orders(seller):
+    """فروشنده فقط سفارش‌های پرداخت‌شده را می‌بیند (طبق داکیومنت)."""
+    return SellerOrder.objects.filter(
+        seller=seller,
+        order__payment_status=Order.PaymentStatus.PAID,
+    )
+
+
+@seller_required
+def seller_orders(request):
+    current = request.GET.get('status', '')
+
+    orders = (
+        _paid_seller_orders(request.seller)
+        .select_related('order', 'order__user')
+        .annotate(items_count=Count('items'))
+        .order_by('-order__paid_at', '-id')
+    )
+
+    if current in SELLER_ORDER_FILTERS:
+        orders = orders.filter(status__in=SELLER_ORDER_FILTERS[current][1])
+    else:
+        current = ''
+
+    page_obj = Paginator(orders, 15).get_page(request.GET.get('page'))
+
+    return render(request, 'sellers/orders.html', {
+        'seller': request.seller,
+        'orders': page_obj,
+        'filters': [(key, label) for key, (label, _) in SELLER_ORDER_FILTERS.items()],
+        'current': current,
+        'new_orders_count': (
+            _paid_seller_orders(request.seller)
+            .filter(status=SellerOrder.Status.PENDING)
+            .count()
+        ),
+    })
+
+
+@seller_required
+def seller_order_detail(request, pk):
+    seller_order = get_object_or_404(
+        _paid_seller_orders(request.seller)
+        .select_related('order', 'order__user', 'shipping_method')
+        .prefetch_related(
+            Prefetch('items', queryset=OrderItem.objects.order_by('id')),
+            Prefetch(
+                'status_history',
+                queryset=(
+                    SellerOrderStatusHistory.objects
+                    .select_related('changed_by')
+                    .order_by('created_at', 'id')
+                ),
+            ),
+        ),
+        pk=pk,
+    )
+
+    actions = [
+        (status, ACTION_LABELS[status])
+        for status in allowed_transitions(seller_order, SELLER)
+    ]
+
+    return render(request, 'sellers/order_detail.html', {
+        'seller': request.seller,
+        'seller_order': seller_order,
+        'order': seller_order.order,
+        'actions': actions,
+        'items_total': seller_order.total_price - seller_order.shipping_cost,
+    })
+
+
+@seller_required
+@require_POST
+def seller_order_transition(request, pk):
+    to_status = request.POST.get('to_status', '')
+
+    try:
+        change_seller_order_status(
+            seller_order_id=pk,
+            to_status=to_status,
+            actor=request.user,
+            role=SELLER,
+            note=request.POST.get('note', ''),
+            tracking_code=request.POST.get('tracking_code', ''),
+        )
+    except SellerOrder.DoesNotExist:
+        raise Http404
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+    else:
+        label = SellerOrder.Status(to_status).label
+        messages.success(request, f'وضعیت سفارش به «{label}» تغییر کرد.')
+
+    return redirect('seller_order_detail', pk=pk)
+
+
+# --------------------------------------------------
+# اطلاعات فروشگاه، پذیرش سفارش و روش‌های ارسال
+# --------------------------------------------------
+
+def _render_profile(request, form=None):
+    seller = request.seller
+
+    return render(request, 'sellers/profile.html', {
+        'seller': seller,
+        'methods': seller.shipping_methods.order_by('-is_active', 'id'),
+        'has_active_method': seller.shipping_methods.filter(is_active=True).exists(),
+        'form': form or ShippingMethodForm(seller=seller),
+    })
+
+
+@seller_required
+def seller_profile(request):
+    return _render_profile(request)
+
+
+@seller_required
+@require_POST
+def seller_toggle_accepting(request):
+    seller = request.seller
+    turn_on = request.POST.get('accepting') == '1'
+
+    if turn_on and not seller.shipping_methods.filter(is_active=True).exists():
+        messages.error(
+            request,
+            'برای پذیرش سفارش، اول حداقل یک روش ارسال فعال تعریف کنید.',
+        )
+        return redirect('seller_profile')
+
+    seller.is_accepting_orders = turn_on
+    seller.save(update_fields=['is_accepting_orders'])
+
+    messages.success(
+        request,
+        'فروشگاه شما سفارش می‌پذیرد.' if turn_on else 'پذیرش سفارش متوقف شد.',
+    )
+    return redirect('seller_profile')
+
+
+@seller_required
+@require_POST
+def seller_shipping_create(request):
+    form = ShippingMethodForm(request.POST, seller=request.seller)
+
+    if not form.is_valid():
+        return _render_profile(request, form=form)
+
+    method = form.save(commit=False)
+    method.seller = request.seller
+    method.save()
+
+    messages.success(request, f'روش ارسال «{method.name}» اضافه شد.')
+    return redirect('seller_profile')
+
+
+@seller_required
+@require_POST
+def seller_shipping_update(request, pk):
+    method = get_object_or_404(ShippingMethod, pk=pk, seller=request.seller)
+    form = ShippingMethodForm(request.POST, instance=method, seller=request.seller)
+
+    if form.is_valid():
+        form.save()
+        messages.success(request, f'روش ارسال «{method.name}» ویرایش شد.')
+    else:
+        errors = ' '.join(
+            str(error) for field_errors in form.errors.values() for error in field_errors
+        )
+        messages.error(request, errors)
+
+    return redirect('seller_profile')
+
+
+@seller_required
+@require_POST
+def seller_shipping_toggle(request, pk):
+    seller = request.seller
+    method = get_object_or_404(ShippingMethod, pk=pk, seller=seller)
+
+    method.is_active = not method.is_active
+    method.save(update_fields=['is_active', 'updated_at'])
+
+    if method.is_active:
+        messages.success(request, f'روش ارسال «{method.name}» فعال شد.')
+        return redirect('seller_profile')
+
+    messages.success(request, f'روش ارسال «{method.name}» غیرفعال شد.')
+
+    # بدون روش ارسال فعال، مشتری نمی‌تواند سفارش ثبت کند.
+    if (
+        seller.is_accepting_orders
+        and not seller.shipping_methods.filter(is_active=True).exists()
+    ):
+        seller.is_accepting_orders = False
+        seller.save(update_fields=['is_accepting_orders'])
+        messages.warning(
+            request,
+            'چون روش ارسال فعالی نمانده، پذیرش سفارش خاموش شد.',
+        )
+
+    return redirect('seller_profile')

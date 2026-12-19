@@ -1,15 +1,33 @@
 
 from collections import defaultdict
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Prefetch
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from cart.models import Cart
-from orders.models import Order
+from orders.models import (
+    Order,
+    OrderItem,
+    Payment,
+    SellerOrder,
+    SellerOrderStatusHistory,
+)
+from orders.payment_services import order_is_payable, process_callback, start_payment
 from orders.services import create_order
+from orders.workflow import (
+    ACTION_LABELS,
+    BUYER,
+    allowed_transitions,
+    change_seller_order_status,
+)
 from sellers.models import ShippingMethod
 from users.models import CustomerAddress
 
@@ -123,4 +141,163 @@ def checkout_success(request, order_id):
 
     return render(request, 'orders/checkout_success.html', {
         'order': order,
+        'is_payable': order_is_payable(order),
     })
+
+
+def _order_queryset(user):
+    return (
+        Order.objects
+        .filter(user=user)
+        .prefetch_related(
+            Prefetch(
+                'seller_orders',
+                queryset=SellerOrder.objects.order_by('id').prefetch_related(
+                    Prefetch('items', queryset=OrderItem.objects.order_by('id')),
+                    Prefetch(
+                        'status_history',
+                        queryset=SellerOrderStatusHistory.objects.order_by('created_at', 'id'),
+                    ),
+                ),
+            ),
+        )
+    )
+
+
+@login_required
+def order_list(request):
+    orders = _order_queryset(request.user).order_by('-created_at', '-id')
+    page_obj = Paginator(orders, 10).get_page(request.GET.get('page'))
+
+    for order in page_obj:
+        order.is_payable = order_is_payable(order)
+
+    return render(request, 'orders/order_list.html', {
+        'orders': page_obj,
+    })
+
+
+@login_required
+def order_detail(request, order_id):
+    order = get_object_or_404(_order_queryset(request.user), pk=order_id)
+
+    seller_orders = list(order.seller_orders.all())
+
+    for seller_order in seller_orders:
+        seller_order.buyer_actions = [
+            (status, ACTION_LABELS[status])
+            for status in allowed_transitions(seller_order, BUYER)
+        ]
+
+    last_payment = order.payments.order_by('-created_at', '-id').first()
+
+    return render(request, 'orders/order_detail.html', {
+        'order': order,
+        'seller_orders': seller_orders,
+        'is_payable': order_is_payable(order),
+        'last_payment': last_payment,
+        'needs_refund_statuses': Payment.NEEDS_REFUND_STATUSES,
+    })
+
+
+@login_required
+@require_POST
+def payment_start(request, order_id):
+    try:
+        redirect_url = start_payment(
+            order_id=order_id,
+            user=request.user,
+            callback_url=request.build_absolute_uri(
+                reverse('orders:payment_callback')
+            ),
+        )
+    except Order.DoesNotExist:
+        raise Http404
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('orders:order_detail', order_id=order_id)
+
+    return redirect(redirect_url)
+
+
+@require_GET
+def payment_callback(request):
+    """بازگشت از درگاه؛ نام پارامترها طبق زرین‌پال: Authority و Status."""
+
+    authority = request.GET.get('Authority', '').strip()
+    status = request.GET.get('Status', '').strip()
+
+    try:
+        payment = process_callback(authority=authority, status=status)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('orders:order_list')
+
+    if payment.status == Payment.Status.SUCCESS:
+        messages.success(
+            request,
+            f'پرداخت با موفقیت انجام شد. کد پیگیری: {payment.gateway_reference}',
+        )
+    elif payment.status in Payment.NEEDS_REFUND_STATUSES:
+        messages.warning(
+            request,
+            'مبلغ پرداخت شد ولی سفارش قابل ثبت نبود (مهلت تمام شده یا سفارش قبلاً پرداخت شده). '
+            'مبلغ به حساب شما برگردانده می‌شود.',
+        )
+    else:
+        messages.error(
+            request,
+            payment.failure_reason or 'پرداخت ناموفق بود.',
+        )
+
+    return redirect('orders:order_detail', order_id=payment.order_id)
+
+
+@require_GET
+def fake_gateway(request, authority):
+    """صفحه درگاه آزمایشی؛ فقط در حالت DEBUG."""
+
+    if not settings.DEBUG:
+        raise Http404
+
+    payment = get_object_or_404(
+        Payment.objects.select_related('order'),
+        gateway='fake',
+        gateway_token=authority,
+    )
+
+    callback_url = reverse('orders:payment_callback')
+
+    return render(request, 'orders/fake_gateway.html', {
+        'payment': payment,
+        'success_url': f'{callback_url}?Authority={authority}&Status=OK',
+        'cancel_url': f'{callback_url}?Authority={authority}&Status=NOK',
+    })
+
+
+@login_required
+@require_POST
+def confirm_delivery(request, seller_order_id):
+    try:
+        seller_order = change_seller_order_status(
+            seller_order_id=seller_order_id,
+            to_status=SellerOrder.Status.COMPLETED,
+            actor=request.user,
+            role=BUYER,
+        )
+    except SellerOrder.DoesNotExist:
+        raise Http404
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        order_id = (
+            SellerOrder.objects
+            .filter(pk=seller_order_id, order__user=request.user)
+            .values_list('order_id', flat=True)
+            .first()
+        )
+        if order_id is None:
+            raise Http404
+        return redirect('orders:order_detail', order_id=order_id)
+
+    messages.success(request, 'دریافت سفارش ثبت شد. ممنون از خرید شما.')
+    return redirect('orders:order_detail', order_id=seller_order.order_id)

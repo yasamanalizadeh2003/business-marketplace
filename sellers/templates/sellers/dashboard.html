@@ -26,7 +26,7 @@
     </a>
 
     <!-- سفارش‌های جدید -->
-    <a href="#"
+    <a href="{% url 'seller_orders' %}?status=new"
        class="group flex flex-col gap-5 rounded-[26px] border border-line bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-6">
         <div class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -74,7 +74,7 @@
             افزودن محصول جدید
         </a>
 
-        <a href="#"
+        <a href="{% url 'seller_orders' %}"
            class="inline-flex items-center justify-center gap-2 rounded-full border-2 border-line bg-white px-6 py-3 text-sm font-bold text-ink transition duration-300 hover:border-primary hover:text-primary sm:text-base">
             مشاهده سفارش‌ها
         </a>

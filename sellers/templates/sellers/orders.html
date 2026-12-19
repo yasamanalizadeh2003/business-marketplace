@@ -1,0 +1,85 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags %}
+
+{% block page_title %}سفارش‌ها{% endblock %}
+{% block page_subtitle %}سفارش‌های پرداخت‌شده‌ی فروشگاه را بررسی کنید و وضعیتشان را به‌روز نگه دارید.{% endblock %}
+
+{% block panel_content %}
+
+<div class="flex flex-wrap items-center gap-2">
+  <a href="{% url 'seller_orders' %}"
+     class="rounded-full px-4 py-2 text-sm font-semibold transition {% if not current %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
+    همه
+  </a>
+
+  {% for key, label in filters %}
+    <a href="?status={{ key }}"
+       class="rounded-full px-4 py-2 text-sm font-semibold transition {% if current == key %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
+      {{ label }}{% if key == 'new' and new_orders_count %} ({{ new_orders_count }}){% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if orders %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">سفارش</th>
+            <th class="px-4 py-3 font-bold">مشتری</th>
+            <th class="px-4 py-3 font-bold">اقلام</th>
+            <th class="px-4 py-3 font-bold">مبلغ</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+            <th class="px-4 py-3 font-bold">عملیات</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for seller_order in orders %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <p class="font-bold text-ink">#{{ seller_order.order_id }}</p>
+                <p class="mt-1 text-xs text-muted">{{ seller_order.order.paid_at|date:"Y/m/d H:i" }}</p>
+              </td>
+              <td class="px-4 py-3 text-muted">{{ seller_order.order.user.get_full_name|default:seller_order.order.user.phone_number }}</td>
+              <td class="px-4 py-3 text-muted">{{ seller_order.items_count }}</td>
+              <td class="px-4 py-3 font-bold text-primary">
+                {{ seller_order.total_price|price }} <span class="text-xs font-normal text-muted">تومان</span>
+              </td>
+              <td class="px-4 py-3">
+                {% include 'orders/partials/seller_order_status_badge.html' with seller_order=seller_order %}
+              </td>
+              <td class="px-4 py-3">
+                <a href="{% url 'seller_order_detail' seller_order.pk %}"
+                   class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline">
+                  جزئیات
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if orders.has_other_pages %}
+      <div class="flex items-center justify-center gap-3 border-t border-line px-4 py-3 text-sm">
+        {% if orders.has_previous %}
+          <a href="?{% if current %}status={{ current }}&{% endif %}page={{ orders.previous_page_number }}" class="font-semibold text-primary hover:underline">قبلی</a>
+        {% endif %}
+        <span class="text-muted">صفحه {{ orders.number }} از {{ orders.paginator.num_pages }}</span>
+        {% if orders.has_next %}
+          <a href="?{% if current %}status={{ current }}&{% endif %}page={{ orders.next_page_number }}" class="font-semibold text-primary hover:underline">بعدی</a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+  {% else %}
+    <div class="px-4 py-14 text-center">
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-cream text-2xl text-primary">✦</div>
+      <p class="font-bold text-ink">سفارشی در این بخش نیست.</p>
+      <p class="mt-2 text-sm text-muted">سفارش‌ها بعد از پرداخت موفق مشتری اینجا نمایش داده می‌شوند.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

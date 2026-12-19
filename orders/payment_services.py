@@ -1,0 +1,259 @@
+"""
+پرداخت سفارش (مراحل ۴ تا ۷ جریان خرید در داکیومنت).
+
+ترتیب قفل‌ها همه‌جا یکسان است: اول سفارش، بعد پرداخت، بعد موجودی و ظرفیت.
+این ترتیب با انقضای سفارش‌ها هم یکی است تا بن‌بست (deadlock) پیش نیاید.
+"""
+
+import logging
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from orders.gateways import GatewayError, get_gateway
+from orders.models import (
+    InventoryReservation,
+    Order,
+    Payment,
+    ProductionReservation,
+    SellerOrder,
+    SellerOrderStatusHistory,
+)
+from products.models import Inventory, InventoryMovement
+
+
+logger = logging.getLogger(__name__)
+
+# پرداخت‌هایی که دیگر نباید دوباره پردازش شوند
+PROCESSED_PAYMENT_STATUSES = (
+    Payment.Status.SUCCESS,
+    Payment.Status.LATE_SUCCESS,
+    Payment.Status.REFUND_REQUIRED,
+    Payment.Status.REFUNDED,
+)
+
+
+def order_is_payable(order, now=None):
+    now = now or timezone.now()
+
+    return (
+        order.status == Order.Status.PENDING_PAYMENT
+        and order.payment_status == Order.PaymentStatus.UNPAID
+        and order.payment_expires_at is not None
+        and now < order.payment_expires_at
+    )
+
+
+def start_payment(*, order_id, user, callback_url):
+    """
+    ساخت رکورد پرداخت و گرفتن آدرس درگاه.
+    خروجی: آدرسی که کاربر باید به آن هدایت شود.
+    """
+
+    gateway = get_gateway()
+
+    with transaction.atomic():
+        order = (
+            Order.objects
+            .select_for_update()
+            .get(pk=order_id, user=user)
+        )
+
+        if not order_is_payable(order):
+            raise ValidationError(
+                'این سفارش قابل پرداخت نیست یا مهلت پرداخت آن تمام شده است.'
+            )
+
+        payment = Payment.objects.create(
+            order=order,
+            amount=order.total_price,
+            gateway=gateway.name,
+            status=Payment.Status.CREATED,
+        )
+
+    # ارتباط با درگاه بیرون از تراکنش انجام می‌شود تا قفل سفارش طولانی نشود.
+    try:
+        result = gateway.start(
+            payment,
+            callback_url=callback_url,
+            description=f'پرداخت سفارش #{order.pk} در چارسو',
+            mobile=getattr(user, 'phone_number', ''),
+        )
+    except GatewayError as exc:
+        payment.status = Payment.Status.FAILED
+        payment.failure_reason = str(exc)
+        payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
+        raise ValidationError(str(exc))
+
+    payment.gateway_token = result.authority
+    payment.status = Payment.Status.PENDING
+    payment.save(update_fields=['gateway_token', 'status', 'updated_at'])
+
+    return result.redirect_url
+
+
+def process_callback(*, authority, status):
+    """
+    پردازش بازگشت از درگاه: تأیید سمت سرور و نهایی‌کردن سفارش.
+    چند بار صدا زدن آن (مثلاً رفرش صفحه) نتیجه را تغییر نمی‌دهد.
+    """
+
+    reference = (
+        Payment.objects
+        .filter(gateway_token=authority)
+        .values('pk', 'order_id')
+        .first()
+    )
+
+    if not authority or reference is None:
+        raise ValidationError('تراکنش پرداخت پیدا نشد.')
+
+    now = timezone.now()
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=reference['order_id'])
+        payment = Payment.objects.select_for_update().get(pk=reference['pk'])
+
+        if payment.status in PROCESSED_PAYMENT_STATUSES:
+            return payment
+
+        result = get_gateway(payment.gateway).verify(
+            payment,
+            status=status,
+            authority=authority,
+        )
+
+        if not result.success:
+            payment.status = Payment.Status.FAILED
+            payment.failure_reason = result.message
+            payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
+            return payment
+
+        payment.gateway_reference = result.ref_id
+        payment.card_pan = result.card_pan
+        payment.verified_at = now
+
+        if (
+            order.status == Order.Status.PENDING_PAYMENT
+            and order.payment_status == Order.PaymentStatus.UNPAID
+        ):
+            try:
+                with transaction.atomic():
+                    _finalize_paid_order(order, payment, now)
+            except ValidationError as exc:
+                logger.exception('Finalizing paid order #%s failed', order.pk)
+                payment.status = Payment.Status.REFUND_REQUIRED
+                payment.failure_reason = (
+                    'پول دریافت شد ولی ثبت نهایی سفارش انجام نشد: '
+                    + ' '.join(exc.messages)
+                )
+            else:
+                payment.status = Payment.Status.SUCCESS
+
+        elif order.payment_status == Order.PaymentStatus.PAID:
+            payment.status = Payment.Status.REFUND_REQUIRED
+            payment.failure_reason = 'این سفارش قبلاً با پرداخت دیگری تسویه شده بود.'
+
+        else:
+            payment.status = Payment.Status.LATE_SUCCESS
+            payment.failure_reason = 'پرداخت بعد از منقضی‌شدن سفارش انجام شد.'
+
+        payment.save()
+
+    return payment
+
+
+def _finalize_paid_order(order, payment, now):
+    """
+    پرداخت موفق: سفارش «پرداخت‌شده»، سفارش فروشندگان «در انتظار بررسی فروشنده»
+    (قابل مشاهده برای فروشنده) و رزروها «مصرف‌شده» می‌شوند.
+    """
+
+    order.status = Order.Status.PAID
+    order.payment_status = Order.PaymentStatus.PAID
+    order.paid_at = now
+    order.save(update_fields=['status', 'payment_status', 'paid_at', 'updated_at'])
+
+    seller_orders = list(
+        SellerOrder.objects
+        .select_for_update()
+        .filter(order=order, status=SellerOrder.Status.PENDING_PAYMENT)
+        .order_by('id')
+    )
+
+    for seller_order in seller_orders:
+        seller_order.status = SellerOrder.Status.PENDING
+        seller_order.save(update_fields=['status', 'updated_at'])
+
+        SellerOrderStatusHistory.objects.create(
+            seller_order=seller_order,
+            from_status=SellerOrder.Status.PENDING_PAYMENT,
+            to_status=SellerOrder.Status.PENDING,
+            note='پرداخت موفق',
+        )
+
+    reservations = list(
+        InventoryReservation.objects
+        .select_for_update()
+        .filter(
+            order_item__seller_order__order=order,
+            status=InventoryReservation.Status.ACTIVE,
+        )
+        .order_by('inventory_id', 'id')
+    )
+
+    for reservation in reservations:
+        inventory = Inventory.objects.select_for_update().get(
+            pk=reservation.inventory_id
+        )
+        quantity = reservation.quantity
+
+        if (
+            inventory.reserved_quantity < quantity
+            or inventory.stock_quantity < quantity
+        ):
+            raise ValidationError(
+                f'رزرو موجودی سفارش #{order.pk} با موجودی انبار مغایرت دارد.'
+            )
+
+        stock_before = inventory.stock_quantity
+        reserved_before = inventory.reserved_quantity
+
+        inventory.stock_quantity = stock_before - quantity
+        inventory.reserved_quantity = reserved_before - quantity
+        inventory.save(update_fields=['stock_quantity', 'reserved_quantity', 'updated_at'])
+
+        InventoryMovement.objects.create(
+            inventory=inventory,
+            movement_type=InventoryMovement.MovementType.SALE,
+            stock_delta=-quantity,
+            reserved_delta=-quantity,
+            stock_before=stock_before,
+            stock_after=inventory.stock_quantity,
+            reserved_before=reserved_before,
+            reserved_after=inventory.reserved_quantity,
+            reason=f'فروش سفارش #{order.pk}',
+        )
+
+        reservation.status = InventoryReservation.Status.CONSUMED
+        reservation.consumed_at = now
+        reservation.save(update_fields=['status', 'consumed_at'])
+
+    # ظرفیت تولید همان روز مصرف می‌شود و رزرو آن ثابت می‌ماند.
+    ProductionReservation.objects.filter(
+        order_item__seller_order__order=order,
+        status=ProductionReservation.Status.ACTIVE,
+    ).update(
+        status=ProductionReservation.Status.CONSUMED,
+        consumed_at=now,
+    )
+
+    # پرداخت‌های نیمه‌کاره‌ی دیگر همین سفارش دیگر لازم نیستند.
+    order.payments.filter(
+        status__in=[Payment.Status.CREATED, Payment.Status.PENDING],
+    ).exclude(pk=payment.pk).update(
+        status=Payment.Status.FAILED,
+        failure_reason='سفارش با پرداخت دیگری تسویه شد.',
+        updated_at=now,
+    )

@@ -1,6 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from core.utils.slug import generate_unique_slug
+from core.utils.soft_delete import sync_soft_delete_timestamp
 from django.db.models import Q, F
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.urls import reverse
@@ -252,17 +253,6 @@ class AttributeOption(models.Model):
 
 class Product(models.Model):
 
-    class Unit(models.TextChoices):
-        GRAM = 'GRAM', 'گرم'
-        KILOGRAM = 'KILOGRAM', 'کیلوگرم'
-        PACKAGE = 'PACKAGE', 'بسته'
-        PAIR = 'PAIR', 'جفت'
-        PIECE = 'PIECE', 'عدد'
-
-    class PricingType(models.TextChoices):
-        FIXED = 'FIXED', 'قیمت ثابت'
-        NEGOTIABLE = 'NEGOTIABLE', 'قیمت توافقی'
-
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'در انتظار تأیید'
         APPROVED = 'APPROVED', 'تأیید شده'
@@ -299,55 +289,12 @@ class Product(models.Model):
     )
 
     description = models.TextField(
+        blank=True,
         verbose_name='توضیحات'
     )
 
-    # قیمت‌گذاری
-    pricing_type = models.CharField(
-        max_length=12,
-        choices=PricingType.choices,
-        default=PricingType.FIXED,
-        verbose_name='نوع قیمت‌گذاری'
-    )
-
-    price = models.BigIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1)],
-        verbose_name='قیمت'
-    )
-
-    unit = models.CharField(
-        max_length=15,
-        choices=Unit.choices,
-        default=Unit.PIECE,
-        verbose_name='واحد'
-    )
-
-   
-    # موجودی محصول آماده
-    stock = models.PositiveIntegerField(
-        default=0,
-        verbose_name='موجودی'
-    )
-
-    reserved_quantity = models.PositiveIntegerField(
-        default=0,
-        verbose_name='موجودی رزروشده'
-    )
-
-    # محدودیت تعداد سفارش
-    min_order_qty = models.PositiveIntegerField(
-        default=1,
-        validators=[MinValueValidator(1)],
-        verbose_name='حداقل تعداد سفارش'
-    )
-
-    max_order_qty = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        verbose_name='حداکثر تعداد سفارش'
-    )
+    # قیمت، واحد فروش، موجودی و محدودیت تعداد سفارش روی تنوع محصول
+    # (ProductVariant) و موجودی (Inventory) نگهداری می‌شوند.
 
     # بسته‌بندی سوغاتی
     supports_gift_packaging = models.BooleanField(
@@ -422,35 +369,12 @@ class Product(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    Q(max_order_qty__isnull=True) |
-                    Q(min_order_qty__lte=F('max_order_qty'))
-                ),
-                name='product_min_qty_lte_max_qty'
-            ),
-            models.CheckConstraint(
-                condition=Q(reserved_quantity__lte=F('stock')),
-                name='product_reserved_lte_stock'
-            ),
-           
-            
-            models.CheckConstraint(
-                condition=(
                     Q(rating_avg__gte=0) &
                     Q(rating_avg__lte=5)
                 ),
                 name='product_rating_between_0_5'
             ),
         ]
-
-    # موجودی قابل سفارش
-    @property
-    def available_stock(self):
-        return self.stock - self.reserved_quantity
-
-    # آیا محصول موجودی آماده دارد؟
-    @property
-    def ready(self):
-        return self.available_stock > 0
 
     def __str__(self):
         return self.title
@@ -462,14 +386,15 @@ class Product(models.Model):
                 self.title,
                 self
             )
+
+        sync_soft_delete_timestamp(self, kwargs)
         super().save(*args, **kwargs)
-        
 
     def get_absolute_url(self):
         return reverse(
             'products:product_detail',
             kwargs={'pk': self.pk}
-        )   
+        )
 
 
 

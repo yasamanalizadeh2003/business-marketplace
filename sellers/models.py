@@ -3,7 +3,9 @@ from django.db import models
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator,MinValueValidator, MaxValueValidator
+from django.utils import timezone
 from core.utils.slug import generate_unique_slug
+from core.utils.soft_delete import sync_soft_delete_timestamp
 
 
 def validate_national_code(value):
@@ -117,7 +119,26 @@ class SellerProfile(models.Model):
                 self
             )
 
-        super().save(*args, **kwargs)    
+        # زمان تأیید، هر جا که وضعیت تأیید شود (ادمین یا کد)، ثبت می‌شود
+        # و اگر درخواست به «در انتظار» یا «رد شده» برگردد، پاک می‌شود.
+        approved_at_changed = False
+
+        if self.status == self.Status.APPROVED:
+            if self.approved_at is None:
+                self.approved_at = timezone.now()
+                approved_at_changed = True
+
+        elif self.status in (self.Status.PENDING, self.Status.REJECTED):
+            if self.approved_at is not None:
+                self.approved_at = None
+                approved_at_changed = True
+
+        update_fields = kwargs.get('update_fields')
+        if approved_at_changed and update_fields is not None:
+            kwargs['update_fields'] = {*update_fields, 'approved_at'}
+
+        sync_soft_delete_timestamp(self, kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.shop_name

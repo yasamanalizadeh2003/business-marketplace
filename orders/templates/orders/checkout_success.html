@@ -126,23 +126,28 @@
             </div>
 
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a
-                    href="{% url 'home' %}"
-                    class="flex-1 rounded-full bg-[#790F29] px-6 py-3 text-center font-bold text-white transition hover:bg-[#570817]"
-                >
-                    بازگشت به صفحه اصلی
-                </a>
+                {% if is_payable %}
+                    <form method="post" action="{% url 'orders:payment_start' order.pk %}" class="flex-1">
+                        {% csrf_token %}
+                        <button
+                            type="submit"
+                            class="w-full rounded-full bg-[#790F29] px-6 py-3 text-center font-bold text-white transition hover:bg-[#570817]"
+                        >
+                            پرداخت آنلاین
+                        </button>
+                    </form>
+                {% endif %}
 
                 <a
-                    href="{% url 'cart:detail' %}"
-                    class="flex-1 rounded-full border border-[#ECE3D8] px-6 py-3 text-center font-bold text-[#2B2622] transition hover:bg-[#FFFCF8]"
+                    href="{% url 'orders:order_detail' order.pk %}"
+                    class="flex-1 rounded-full border border-[#ECE3D8] px-6 py-3 text-center font-bold text-[#2B2622] transition hover:border-primary hover:text-primary"
                 >
-                    مشاهده سبد خرید
+                    جزئیات سفارش
                 </a>
             </div>
 
             <p class="mt-5 text-center text-xs leading-6 text-[#8A817A]">
-                پرداخت آنلاین هنوز فعال نشده است. سفارش تا زمان پرداخت در وضعیت انتظار باقی می‌ماند.
+                بعد از پرداخت موفق، سفارش برای فروشنده ارسال می‌شود. اگر پرداخت در مهلت انجام نشود، سفارش لغو و موجودی آزاد می‌شود.
             </p>
 
         </div>

@@ -190,10 +190,16 @@ def add_database_item(user, variant, supply_type, quantity=1):
 
 @transaction.atomic
 def merge_session_cart(request, user):
+    """
+    انتقال سبد مهمان به سبد کاربر بعد از ورود.
+
+    سبد Session در هر حال پاک می‌شود تا ادغام دوباره در همین Session
+    تعداد اقلام را دو برابر نکند. تعداد اقلامی که منتقل نشدند برگردانده می‌شود.
+    """
     session_cart = get_session_cart(request)
 
     if not session_cart:
-        return
+        return 0
 
     cart, _ = Cart.objects.get_or_create(user=user)
 
@@ -254,11 +260,7 @@ def merge_session_cart(request, user):
         ):
             invalid_items.append(key)
 
-    for key in invalid_items:
-        session_cart.pop(key, None)
+    request.session.pop(SESSION_CART_KEY, None)
+    request.session.modified = True
 
-    if session_cart:
-        save_session_cart(request, session_cart)
-    else:
-        request.session.pop(SESSION_CART_KEY, None)
-        request.session.modified = True
+    return len(invalid_items)

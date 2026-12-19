@@ -131,7 +131,7 @@
                                 {{ variant.get_unit_display }}
                             </p>
 
-                            {% if product.seller.is_accepting_orders and variant.inventory.available_quantity >= product.min_order_qty %}
+                            {% if product.seller.is_accepting_orders and variant.inventory.available_quantity > 0 %}
                                 <form
                                     method="post"
                                     action="{% url 'cart:add' variant.id %}"
@@ -148,8 +148,8 @@
                                         <input
                                             type="number"
                                             name="quantity"
-                                            value="{{ product.min_order_qty }}"
-                                            min="{{ product.min_order_qty }}"
+                                            value="1"
+                                            min="1"
                                             max="{{ variant.inventory.available_quantity }}"
                                             required
                                             class="w-full rounded-full border border-[#E8DCC8] bg-white px-5 py-3 text-[#2B2622] outline-none focus:border-[#790F29]"
@@ -169,7 +169,7 @@
                                 </p>
                             {% else %}
                                 <p class="mt-4 text-sm text-red-600">
-                                    موجودی برای حداقل تعداد سفارش کافی نیست.
+                                    موجودی آماده تمام شده است.
                                 </p>
                             {% endif %}
 
@@ -237,14 +237,10 @@
                                             <input
                                                 type="number"
                                                 name="quantity"
-                                                value="{% if variant.preorder_min_qty > product.min_order_qty %}{{ variant.preorder_min_qty }}{% else %}{{ product.min_order_qty }}{% endif %}"
-                                                min="{% if variant.preorder_min_qty > product.min_order_qty %}{{ variant.preorder_min_qty }}{% else %}{{ product.min_order_qty }}{% endif %}"
-                                                {% if variant.preorder_max_qty and product.max_order_qty %}
-                                                    max="{% if variant.preorder_max_qty < product.max_order_qty %}{{ variant.preorder_max_qty }}{% else %}{{ product.max_order_qty }}{% endif %}"
-                                                {% elif variant.preorder_max_qty %}
+                                                value="{{ variant.preorder_min_qty|default:1 }}"
+                                                min="{{ variant.preorder_min_qty|default:1 }}"
+                                                {% if variant.preorder_max_qty %}
                                                     max="{{ variant.preorder_max_qty }}"
-                                                {% elif product.max_order_qty %}
-                                                    max="{{ product.max_order_qty }}"
                                                 {% endif %}
                                                 required
                                                 class="w-full rounded-full border border-[#E8DCC8] bg-white px-5 py-3 text-[#2B2622] outline-none focus:border-[#790F29]"

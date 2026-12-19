@@ -19,7 +19,7 @@ from products import views
 app_name = 'products'
 urlpatterns = [
    
-    path('<str:pk>/', views.product_detail, name='product_detail')
+    path('<int:pk>/', views.product_detail, name='product_detail')
    
 
 ]

@@ -1,7 +1,7 @@
 
 from django import forms
 
-from .models import SellerProfile
+from .models import SellerProfile, ShippingMethod
 
 
 DIGITS = str.maketrans(
@@ -77,3 +77,56 @@ class SellerRegistrationForm(forms.ModelForm):
             )
 
         return national_code
+
+
+class ShippingMethodForm(forms.ModelForm):
+
+    cost = forms.CharField(
+        label='هزینه ارسال (تومان)',
+        error_messages={'required': 'هزینه ارسال را وارد کنید (برای رایگان ۰ بنویسید).'},
+        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
+    )
+
+    class Meta:
+        model = ShippingMethod
+        fields = ['name', 'cost', 'description']
+        labels = {
+            'name': 'نام روش ارسال',
+            'description': 'توضیحات (اختیاری)',
+        }
+        widgets = {
+            'name': forms.TextInput(attrs={'placeholder': 'مثلاً: پیک درون‌شهری'}),
+            'description': forms.TextInput(attrs={'placeholder': 'مثلاً: تحویل ۱ تا ۲ روزه'}),
+        }
+
+    def __init__(self, *args, seller=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.seller = seller
+        self.fields['name'].error_messages['required'] = 'نام روش ارسال را وارد کنید.'
+
+    def clean_cost(self):
+        raw = str(self.cleaned_data['cost']).strip().replace(',', '').translate(DIGITS)
+
+        try:
+            cost = int(raw)
+        except ValueError:
+            raise forms.ValidationError('هزینه را به‌صورت عدد وارد کنید.')
+
+        if cost < 0:
+            raise forms.ValidationError('هزینه ارسال نمی‌تواند منفی باشد.')
+
+        return cost
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        seller = self.seller or getattr(self.instance, 'seller', None)
+
+        if seller and (
+            ShippingMethod.objects
+            .filter(seller=seller, name=name)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise forms.ValidationError('روش ارسالی با همین نام دارید.')
+
+        return name

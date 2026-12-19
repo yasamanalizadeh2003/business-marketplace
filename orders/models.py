@@ -147,13 +147,101 @@ class Payment(models.Model):
         verbose_name='زمان تأیید درگاه',
     )
 
+    card_pan = models.CharField(
+        max_length=32,
+        blank=True,
+        verbose_name='شماره کارت (ماسک‌شده)',
+    )
+
+    # پرداخت‌هایی که پول دریافت شده ولی سفارش قابل تحویل نیست
+    NEEDS_REFUND_STATUSES = (
+        Status.LATE_SUCCESS,
+        Status.REFUND_REQUIRED,
+    )
+
     class Meta:
         verbose_name = 'پرداخت'
         verbose_name_plural = 'پرداخت‌ها'
         ordering = ['-created_at', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['gateway', 'gateway_token'],
+                condition=~Q(gateway_token=''),
+                name='unique_payment_gateway_token',
+            ),
+        ]
 
     def __str__(self):
         return f'پرداخت سفارش #{self.order_id} - {self.amount}'
+
+
+class PaymentGatewayLog(models.Model):
+    """
+    ثبت هر درخواست به درگاه پرداخت و پاسخ آن، برای پیگیری مشکلات تراکنش.
+    """
+
+    class Action(models.TextChoices):
+        REQUEST = 'REQUEST', 'درخواست پرداخت'
+        VERIFY = 'VERIFY', 'تأیید پرداخت'
+
+    payment = models.ForeignKey(
+        Payment,
+        on_delete=models.PROTECT,
+        related_name='gateway_logs',
+        verbose_name='پرداخت',
+    )
+
+    action = models.CharField(
+        max_length=10,
+        choices=Action.choices,
+        verbose_name='عملیات',
+    )
+
+    endpoint = models.CharField(
+        max_length=300,
+        blank=True,
+        verbose_name='آدرس',
+    )
+
+    request_data = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name='داده ارسالی',
+    )
+
+    response_data = models.JSONField(
+        null=True,
+        blank=True,
+        verbose_name='پاسخ درگاه',
+    )
+
+    is_success = models.BooleanField(
+        default=False,
+        verbose_name='موفق',
+    )
+
+    error = models.TextField(
+        blank=True,
+        verbose_name='خطا',
+    )
+
+    duration_ms = models.PositiveIntegerField(
+        default=0,
+        verbose_name='مدت پاسخ (میلی‌ثانیه)',
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='زمان',
+    )
+
+    class Meta:
+        verbose_name = 'لاگ درگاه پرداخت'
+        verbose_name_plural = 'لاگ‌های درگاه پرداخت'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.get_action_display()} - پرداخت #{self.payment_id}'
 
 
 class SellerOrder(models.Model):
@@ -232,6 +320,17 @@ class SellerOrder(models.Model):
 
     seller_note = models.TextField(blank=True, verbose_name='توضیحات فروشنده')
 
+    rejection_reason = models.TextField(blank=True, verbose_name='دلیل رد سفارش')
+
+    tracking_code = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name='کد رهگیری مرسوله',
+    )
+
+    shipped_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان ارسال')
+    delivered_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان تحویل')
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخرین به‌روزرسانی')
 
@@ -248,6 +347,64 @@ class SellerOrder(models.Model):
 
     def __str__(self):
         return f'سفارش فروشنده #{self.pk} - {self.shop_name}'
+
+
+# وضعیت‌هایی که سفارش فروشنده هنوز بسته نشده است
+# (تحویل، لغو یا رد نشده). مثلاً حذف محصول در این حالت مجاز نیست.
+OPEN_SELLER_ORDER_STATUSES = (
+    SellerOrder.Status.PENDING_PAYMENT,
+    SellerOrder.Status.PENDING,
+    SellerOrder.Status.ACCEPTED,
+    SellerOrder.Status.PROCESSING,
+    SellerOrder.Status.READY,
+    SellerOrder.Status.SHIPPED,
+)
+
+
+class SellerOrderStatusHistory(models.Model):
+    """
+    تاریخچه تغییر وضعیت سفارش فروشنده (چه کسی، چه زمانی، از چه وضعیتی به چه وضعیتی).
+    """
+
+    seller_order = models.ForeignKey(
+        SellerOrder,
+        on_delete=models.PROTECT,
+        related_name='status_history',
+        verbose_name='سفارش فروشنده',
+    )
+
+    from_status = models.CharField(
+        max_length=15,
+        choices=SellerOrder.Status.choices,
+        verbose_name='وضعیت قبلی',
+    )
+
+    to_status = models.CharField(
+        max_length=15,
+        choices=SellerOrder.Status.choices,
+        verbose_name='وضعیت جدید',
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='seller_order_status_changes',
+        verbose_name='تغییردهنده',
+    )
+
+    note = models.TextField(blank=True, verbose_name='توضیح')
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان')
+
+    class Meta:
+        verbose_name = 'تاریخچه وضعیت سفارش فروشنده'
+        verbose_name_plural = 'تاریخچه وضعیت سفارش‌های فروشندگان'
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.seller_order_id}: {self.from_status} → {self.to_status}'
 
 
 class OrderItem(models.Model):

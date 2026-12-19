@@ -156,3 +156,10 @@ LOGOUT_REDIRECT_URL = 'home'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# پرداخت
+# PAYMENT_GATEWAY: fake (درگاه آزمایشی داخلی، فقط با DEBUG=True) یا zarinpal
+PAYMENT_GATEWAY = os.getenv('PAYMENT_GATEWAY', 'fake' if DEBUG else 'zarinpal')
+ZARINPAL_MERCHANT_ID = os.getenv('ZARINPAL_MERCHANT_ID', '')
+# پیش‌فرض: در حالت توسعه sandbox و در حالت واقعی درگاه اصلی
+ZARINPAL_SANDBOX = os.getenv('ZARINPAL_SANDBOX', str(DEBUG)) == 'True'

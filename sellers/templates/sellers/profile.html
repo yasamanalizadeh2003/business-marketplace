@@ -1,0 +1,162 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags %}
+
+{% block page_title %}اطلاعات فروشگاه{% endblock %}
+{% block page_subtitle %}پذیرش سفارش و روش‌های ارسال فروشگاه را مدیریت کنید.{% endblock %}
+
+{% block panel_content %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+
+  <!-- مشخصات -->
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">مشخصات فروشگاه</h2>
+    <div class="mt-4 space-y-2 text-sm">
+      <p class="text-muted">نام فروشگاه: <span class="font-bold text-ink">{{ seller.shop_name }}</span></p>
+      <p class="text-muted">شهر: <span class="font-bold text-ink">{{ seller.city }}</span></p>
+      <p class="text-muted">تلفن: <span class="font-bold text-ink">{{ seller.contact_phone }}</span></p>
+      {% if seller.description %}
+        <p class="leading-7 text-muted">{{ seller.description }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- پذیرش سفارش -->
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-lg font-extrabold text-ink">پذیرش سفارش</h2>
+      {% if seller.is_accepting_orders %}
+        <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">فعال</span>
+      {% else %}
+        <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">متوقف</span>
+      {% endif %}
+    </div>
+
+    <p class="mt-3 text-sm leading-7 text-muted">
+      {% if seller.is_accepting_orders %}
+        مشتری‌ها می‌توانند محصولات شما را به سبد اضافه کنند و سفارش بدهند.
+      {% else %}
+        تا وقتی پذیرش سفارش خاموش است، محصولات دیده می‌شوند ولی قابل خرید نیستند.
+      {% endif %}
+    </p>
+
+    {% if not has_active_method %}
+      <p class="mt-3 rounded-2xl bg-amber-50 p-3 text-xs leading-6 text-amber-700">
+        برای روشن کردن پذیرش سفارش، اول حداقل یک روش ارسال فعال اضافه کنید.
+      </p>
+    {% endif %}
+
+    <form method="post" action="{% url 'seller_toggle_accepting' %}" class="mt-4">
+      {% csrf_token %}
+      {% if seller.is_accepting_orders %}
+        <input type="hidden" name="accepting" value="0">
+        <button type="submit"
+                class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">
+          توقف پذیرش سفارش
+        </button>
+      {% else %}
+        <input type="hidden" name="accepting" value="1">
+        <button type="submit"
+                class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">
+          شروع پذیرش سفارش
+        </button>
+      {% endif %}
+    </form>
+  </section>
+</div>
+
+<!-- روش‌های ارسال -->
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">روش‌های ارسال</h2>
+  <p class="mt-1 text-sm text-muted">مشتری هنگام ثبت سفارش یکی از روش‌های فعال را انتخاب می‌کند و هزینه‌اش به سفارش اضافه می‌شود.</p>
+
+  {% if methods %}
+    <div class="mt-5 divide-y divide-line">
+      {% for method in methods %}
+        <div class="py-4" x-data="{ editing: false }">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="font-bold text-ink">
+                {{ method.name }}
+                {% if not method.is_active %}<span class="text-xs font-normal text-muted">(غیرفعال)</span>{% endif %}
+              </p>
+              <p class="mt-1 text-xs text-muted">
+                {% if method.cost %}{{ method.cost|price }} تومان{% else %}رایگان{% endif %}{% if method.description %} · {{ method.description }}{% endif %}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button type="button" @click="editing = !editing"
+                      class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline">
+                ویرایش
+              </button>
+
+              <form method="post" action="{% url 'seller_shipping_toggle' method.pk %}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="text-xs font-bold {% if method.is_active %}text-red-600 hover:text-red-800{% else %}text-primary hover:text-primary-dark{% endif %} transition hover:underline">
+                  {% if method.is_active %}غیرفعال‌کردن{% else %}فعال‌کردن{% endif %}
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <form method="post" action="{% url 'seller_shipping_update' method.pk %}"
+                x-show="editing" x-cloak
+                class="mt-4 space-y-3">
+            {% csrf_token %}
+            <div class="grid gap-3 sm:grid-cols-3">
+            <input type="text" name="name" value="{{ method.name }}" required maxlength="100"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            <input type="text" name="cost" value="{{ method.cost }}" required inputmode="numeric"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            <input type="text" name="description" value="{{ method.description }}"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            </div>
+            <button type="submit"
+                    class="rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">
+              ذخیره تغییرات
+            </button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="mt-5 text-sm text-muted">هنوز روش ارسالی تعریف نکرده‌اید.</p>
+  {% endif %}
+
+  <!-- افزودن روش ارسال -->
+  <form method="post" action="{% url 'seller_shipping_create' %}" class="mt-6 border-t border-line pt-6" novalidate>
+    {% csrf_token %}
+    <h3 class="font-bold text-ink">افزودن روش ارسال</h3>
+
+    {% if form.non_field_errors %}
+      <div class="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-bold text-ink">{{ field.label }}</label>
+          <input type="text" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                 value="{{ field.value|default_if_none:'' }}"
+                 {% if field.field.widget.attrs.placeholder %}placeholder="{{ field.field.widget.attrs.placeholder }}"{% endif %}
+                 {% if field.name == 'cost' %}inputmode="numeric"{% endif %}
+                 class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+          {% for error in field.errors %}
+            <p class="mt-1 text-xs font-medium text-red-600">{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <button type="submit"
+            class="mt-4 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">
+      + افزودن روش ارسال
+    </button>
+  </form>
+</section>
+
+{% endblock %}

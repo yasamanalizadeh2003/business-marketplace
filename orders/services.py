@@ -1,16 +1,20 @@
 
+import logging
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from cart.models import Cart, CartItem
 from core.models import PlatformSetting
 from orders.models import (
     Order,
+    Payment,
     SellerOrder,
     OrderItem,
     InventoryReservation,
@@ -27,7 +31,13 @@ from sellers.models import SellerProfile, ShippingMethod
 from users.models import CustomerAddress
 
 
+logger = logging.getLogger(__name__)
+
 PAYMENT_TIMEOUT_MINUTES = 15
+
+# سفارشی که کاربرش همین حالا در درگاه است، تا این مدت از شروع پرداخت منقضی نمی‌شود
+# تا پرداخت در حال انجام بی‌دلیل به «پرداخت دیرهنگام» تبدیل نشود.
+PAYMENT_GATEWAY_GRACE_MINUTES = 15
 
 
 def calculate_commission(subtotal, rate):
@@ -433,107 +443,169 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
 
     return order
 
-@transaction.atomic
-def release_expired_orders():
-    """
-    انقضای سفارش‌های پرداخت‌نشده و آزادسازی رزروهای فعال.
-    """
+@dataclass
+class ExpiryResult:
+    released: int = 0
+    failed: list = field(default_factory=list)  # [(order_id, message), ...]
 
-    now = timezone.now()
-    expired_orders = list(
-        Order.objects
-        .select_for_update()
-        .filter(
-            status=Order.Status.PENDING_PAYMENT,
-            payment_status=Order.PaymentStatus.UNPAID,
-            payment_expires_at__lte=now,
-        )
-        .order_by('id')
+
+def _error_text(exc):
+    if isinstance(exc, ValidationError):
+        return ' '.join(exc.messages)
+    return str(exc)
+
+
+def _expirable_orders(now):
+    in_flight_payment = Payment.objects.filter(
+        order=OuterRef('pk'),
+        status=Payment.Status.PENDING,
+        created_at__gt=now - timedelta(minutes=PAYMENT_GATEWAY_GRACE_MINUTES),
     )
 
-    released_count = 0
+    return Order.objects.filter(
+        status=Order.Status.PENDING_PAYMENT,
+        payment_status=Order.PaymentStatus.UNPAID,
+        payment_expires_at__lte=now,
+    ).exclude(Exists(in_flight_payment))
 
-    for order in expired_orders:
-        inventory_reservations = list(
-            InventoryReservation.objects
+
+def _expire_order(order_id, now):
+    """
+    انقضای یک سفارش و آزادسازی رزروهای فعال آن.
+    باید داخل یک تراکنش صدا زده شود. اگر سفارش در این فاصله پرداخت یا
+    پردازش شده باشد، کاری انجام نمی‌دهد و False برمی‌گرداند.
+    """
+
+    order = (
+        _expirable_orders(now)
+        .select_for_update()
+        .filter(pk=order_id)
+        .first()
+    )
+
+    if order is None:
+        return False
+
+    inventory_reservations = list(
+        InventoryReservation.objects
+        .select_for_update()
+        .filter(
+            order_item__seller_order__order=order,
+            status=InventoryReservation.Status.ACTIVE,
+        )
+        .order_by('inventory_id', 'id')
+    )
+
+    production_reservations = list(
+        ProductionReservation.objects
+        .select_for_update()
+        .filter(
+            order_item__seller_order__order=order,
+            status=ProductionReservation.Status.ACTIVE,
+        )
+        .order_by('production_capacity_id', 'id')
+    )
+
+    for reservation in inventory_reservations:
+        inventory = (
+            Inventory.objects
             .select_for_update()
-            .filter(
-                order_item__seller_order__order=order,
-                status=InventoryReservation.Status.ACTIVE,
-            )
-            .order_by('inventory_id', 'id')
+            .get(pk=reservation.inventory_id)
         )
 
-        production_reservations = list(
-            ProductionReservation.objects
-            .select_for_update()
-            .filter(
-                order_item__seller_order__order=order,
-                status=ProductionReservation.Status.ACTIVE,
+        if inventory.reserved_quantity < reservation.quantity:
+            raise ValidationError(
+                f'رزرو موجودی سفارش #{order.pk} با موجودی رزروشده مغایرت دارد.'
             )
-            .order_by('production_capacity_id', 'id')
+
+        before = inventory.reserved_quantity
+        after = before - reservation.quantity
+
+        inventory.reserved_quantity = after
+        inventory.save(update_fields=['reserved_quantity', 'updated_at'])
+
+        InventoryMovement.objects.create(
+            inventory=inventory,
+            movement_type=InventoryMovement.MovementType.RELEASE,
+            stock_delta=0,
+            reserved_delta=-reservation.quantity,
+            stock_before=inventory.stock_quantity,
+            stock_after=inventory.stock_quantity,
+            reserved_before=before,
+            reserved_after=after,
+            reason=f'آزادسازی رزرو سفارش منقضی‌شده #{order.pk}',
         )
 
-        for reservation in inventory_reservations:
-            inventory = (
-                Inventory.objects
-                .select_for_update()
-                .get(pk=reservation.inventory_id)
+        reservation.status = InventoryReservation.Status.RELEASED
+        reservation.released_at = now
+        reservation.save(update_fields=['status', 'released_at'])
+
+    for reservation in production_reservations:
+        capacity = (
+            ProductionCapacity.objects
+            .select_for_update()
+            .get(pk=reservation.production_capacity_id)
+        )
+
+        if capacity.reserved_quantity < reservation.quantity:
+            raise ValidationError(
+                f'رزرو ظرفیت سفارش #{order.pk} با ظرفیت رزروشده مغایرت دارد.'
             )
 
-            if inventory.reserved_quantity < reservation.quantity:
-                raise ValidationError(
-                    f'رزرو موجودی سفارش #{order.pk} با موجودی رزروشده مغایرت دارد.'
-                )
+        capacity.reserved_quantity -= reservation.quantity
+        capacity.save(update_fields=['reserved_quantity', 'updated_at'])
 
-            before = inventory.reserved_quantity
-            after = before - reservation.quantity
+        reservation.status = ProductionReservation.Status.RELEASED
+        reservation.released_at = now
+        reservation.save(update_fields=['status', 'released_at'])
 
-            inventory.reserved_quantity = after
-            inventory.save(update_fields=['reserved_quantity', 'updated_at'])
+    order.status = Order.Status.EXPIRED
+    order.save(update_fields=['status', 'updated_at'])
 
-            InventoryMovement.objects.create(
-                inventory=inventory,
-                movement_type=InventoryMovement.MovementType.RELEASE,
-                stock_delta=0,
-                reserved_delta=-reservation.quantity,
-                stock_before=inventory.stock_quantity,
-                stock_after=inventory.stock_quantity,
-                reserved_before=before,
-                reserved_after=after,
-                reason=f'آزادسازی رزرو سفارش منقضی‌شده #{order.pk}',
-            )
+    order.seller_orders.filter(
+        status=SellerOrder.Status.PENDING_PAYMENT
+    ).update(status=SellerOrder.Status.CANCELLED)
 
-            reservation.status = InventoryReservation.Status.RELEASED
-            reservation.released_at = now
-            reservation.save(update_fields=['status', 'released_at'])
+    order.payments.filter(
+        status__in=[Payment.Status.CREATED, Payment.Status.PENDING],
+    ).update(
+        status=Payment.Status.FAILED,
+        failure_reason='مهلت پرداخت سفارش تمام شد.',
+        updated_at=now,
+    )
 
-        for reservation in production_reservations:
-            capacity = (
-                ProductionCapacity.objects
-                .select_for_update()
-                .get(pk=reservation.production_capacity_id)
-            )
+    return True
 
-            if capacity.reserved_quantity < reservation.quantity:
-                raise ValidationError(
-                    f'رزرو ظرفیت سفارش #{order.pk} با ظرفیت رزروشده مغایرت دارد.'
-                )
 
-            capacity.reserved_quantity -= reservation.quantity
-            capacity.save(update_fields=['reserved_quantity', 'updated_at'])
+def release_expired_orders(now=None):
+    """
+    انقضای سفارش‌های پرداخت‌نشده و آزادسازی رزروهای فعال.
 
-            reservation.status = ProductionReservation.Status.RELEASED
-            reservation.released_at = now
-            reservation.save(update_fields=['status', 'released_at'])
+    هر سفارش در تراکنش جداگانه پردازش می‌شود تا ناسازگاری یک سفارش
+    جلوی انقضای بقیه را نگیرد. سفارش‌های ناموفق در نتیجه برگردانده
+    و در لاگ ثبت می‌شوند.
+    """
 
-        order.status = Order.Status.EXPIRED
-        order.save(update_fields=['status', 'updated_at'])
+    now = now or timezone.now()
 
-        order.seller_orders.filter(
-            status=SellerOrder.Status.PENDING_PAYMENT
-        ).update(status=SellerOrder.Status.CANCELLED)
+    order_ids = list(
+        _expirable_orders(now)
+        .order_by('id')
+        .values_list('id', flat=True)
+    )
 
-        released_count += 1
+    result = ExpiryResult()
 
-    return released_count
+    for order_id in order_ids:
+        try:
+            with transaction.atomic():
+                expired = _expire_order(order_id, now)
+        except Exception as exc:  # یک سفارش خراب نباید کل اجرا را متوقف کند
+            logger.exception('Expiring order #%s failed', order_id)
+            result.failed.append((order_id, _error_text(exc)))
+            continue
+
+        if expired:
+            result.released += 1
+
+    return result

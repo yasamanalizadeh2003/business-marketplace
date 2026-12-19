@@ -39,7 +39,17 @@
             </td>
             <td class="px-4 py-3 text-muted">{{ product.category|default:"—" }}</td>
             <td class="px-4 py-3 font-bold text-primary">
-              {% if product.price %}{{ product.price|price }} <span class="text-xs font-normal text-muted">تومان</span>{% else %}توافقی{% endif %}
+              {% with variant=product.default_variants.0 %}
+                {% if variant.has_stock and variant.stock_price %}
+                  {{ variant.stock_price|price }} <span class="text-xs font-normal text-muted">تومان</span>
+                {% elif variant.accepts_preorders and variant.preorder_price %}
+                  {{ variant.preorder_price|price }} <span class="text-xs font-normal text-muted">تومان</span>
+                {% elif variant.accepts_preorders %}
+                  توافقی
+                {% else %}
+                  —
+                {% endif %}
+              {% endwith %}
             </td>
             <td class="px-4 py-3">
               <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">{{ product.get_status_display }}</span>

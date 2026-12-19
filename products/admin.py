@@ -1,5 +1,6 @@
 
 from django.contrib import admin
+from django.db.models import Prefetch
 
 from .models import (
     Category,
@@ -260,17 +261,15 @@ class ProductAdmin(admin.ModelAdmin):
         'title',
         'seller',
         'category',
-        'pricing_type',
-        'price',
-        'available_stock',
-        'ready',
+        'default_price',
+        'sale_methods',
+        'available_quantity',
         'status',
         'is_deleted',
     )
 
     list_filter = (
         'status',
-        'pricing_type',
         'category',
         'is_deleted',
     )
@@ -284,9 +283,6 @@ class ProductAdmin(admin.ModelAdmin):
 
     readonly_fields = (
         'slug',
-        'reserved_quantity',
-        'available_stock',
-        'ready',
         'rating_avg',
         'rating_count',
         'deleted_at',
@@ -300,27 +296,6 @@ class ProductAdmin(admin.ModelAdmin):
                 'title',
                 'slug',
                 'description',
-            )
-        }),
-        ('قیمت‌گذاری', {
-            'fields': (
-                'pricing_type',
-                'price',
-                'unit',
-            )
-        }),
-        ('تولید و موجودی قدیمی محصول', {
-            'fields': (
-                'stock',
-                'reserved_quantity',
-                'available_stock',
-                'ready',
-            )
-        }),
-        ('محدودیت سفارش', {
-            'fields': (
-                'min_order_qty',
-                'max_order_qty',
             )
         }),
         ('بسته‌بندی سوغاتی', {
@@ -352,6 +327,79 @@ class ProductAdmin(admin.ModelAdmin):
     ordering = ('-id',)
     list_per_page = 25
     list_select_related = ('seller', 'category')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related(
+            Prefetch(
+                'variants',
+                queryset=(
+                    ProductVariant.objects
+                    .filter(is_default=True, is_deleted=False)
+                    .select_related('inventory')
+                ),
+                to_attr='admin_default_variants',
+            )
+        )
+
+    # قیمت و موجودی از تنوع پیش‌فرض خوانده می‌شود، نه از خود محصول.
+    def _default_variant(self, obj):
+        variants = getattr(obj, 'admin_default_variants', None)
+
+        if variants is None:
+            return (
+                obj.variants
+                .filter(is_default=True, is_deleted=False)
+                .select_related('inventory')
+                .first()
+            )
+
+        return variants[0] if variants else None
+
+    @admin.display(description='قیمت (تومان)')
+    def default_price(self, obj):
+        variant = self._default_variant(obj)
+
+        if variant is None:
+            return '—'
+
+        if variant.has_stock and variant.stock_price:
+            return f'{variant.stock_price:,}'
+
+        if variant.accepts_preorders:
+            if variant.preorder_price:
+                return f'{variant.preorder_price:,}'
+            return 'توافقی'
+
+        return '—'
+
+    @admin.display(description='روش فروش')
+    def sale_methods(self, obj):
+        variant = self._default_variant(obj)
+
+        if variant is None:
+            return '—'
+
+        methods = []
+
+        if variant.has_stock:
+            methods.append('آماده')
+
+        if variant.accepts_preorders:
+            methods.append('پیش‌سفارش')
+
+        return '، '.join(methods) or '—'
+
+    @admin.display(description='موجودی قابل فروش')
+    def available_quantity(self, obj):
+        variant = self._default_variant(obj)
+
+        if variant is None or not variant.has_stock:
+            return '—'
+
+        try:
+            return variant.inventory.available_quantity
+        except Inventory.DoesNotExist:
+            return 0
 
 
 # --------------------------------------------------

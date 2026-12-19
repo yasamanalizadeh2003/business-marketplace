@@ -35,6 +35,18 @@ urlpatterns = [
     path('products/<int:pk>/delete/',views.seller_product_delete,name='seller_product_delete'),
     path('products/<int:pk>/edit/',views.seller_product_edit,name='seller_product_edit'),
 
+    # سفارش‌ها
+    path('panel/orders/', views.seller_orders, name='seller_orders'),
+    path('panel/orders/<int:pk>/', views.seller_order_detail, name='seller_order_detail'),
+    path('panel/orders/<int:pk>/status/', views.seller_order_transition, name='seller_order_transition'),
+
+    # اطلاعات فروشگاه و روش‌های ارسال
+    path('panel/shop/', views.seller_profile, name='seller_profile'),
+    path('panel/shop/accepting/', views.seller_toggle_accepting, name='seller_toggle_accepting'),
+    path('panel/shop/shipping/add/', views.seller_shipping_create, name='seller_shipping_create'),
+    path('panel/shop/shipping/<int:pk>/edit/', views.seller_shipping_update, name='seller_shipping_update'),
+    path('panel/shop/shipping/<int:pk>/toggle/', views.seller_shipping_toggle, name='seller_shipping_toggle'),
+
 
 ]
 if settings.DEBUG:

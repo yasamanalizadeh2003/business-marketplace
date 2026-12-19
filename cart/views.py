@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from cart.models import Cart, CartItem
@@ -13,6 +14,48 @@ from cart.services import (
     save_session_cart,
     validate_variant,
 )
+
+
+PERSIAN_DIGITS = str.maketrans(
+    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+    '01234567890123456789',
+)
+
+
+def error_text(error):
+    """متن خوانای خطا برای کاربر؛ بدون قالب ['...'] لیست پایتون."""
+    if isinstance(error, ValidationError):
+        return ' '.join(error.messages)
+    return 'درخواست نامعتبر است.'
+
+
+def parse_quantity(raw_value, *, allow_zero=False):
+    try:
+        quantity = int(str(raw_value).strip().translate(PERSIAN_DIGITS))
+    except (TypeError, ValueError):
+        raise ValidationError('تعداد واردشده معتبر نیست.')
+
+    if allow_zero and quantity < 0:
+        raise ValidationError('تعداد نمی‌تواند منفی باشد.')
+
+    if not allow_zero and quantity < 1:
+        raise ValidationError('تعداد باید حداقل یک باشد.')
+
+    return quantity
+
+
+def safe_next_url(request, fallback='cart:detail'):
+    """فقط آدرس‌های داخل همین سایت برای بازگشت پذیرفته می‌شوند."""
+    next_url = request.POST.get('next')
+
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+
+    return fallback
 
 
 def cart_detail(request):
@@ -157,7 +200,7 @@ def add_to_cart(request, variant_id):
     is_ajax = wants_json(request)
 
     try:
-        quantity = int(request.POST.get('quantity', 1))
+        quantity = parse_quantity(request.POST.get('quantity', 1))
 
         add_item(
             request,
@@ -183,7 +226,7 @@ def add_to_cart(request, variant_id):
         if is_ajax:
             return JsonResponse({
                 'success': False,
-                'message': str(error),
+                'message': error_text(error),
                 'quantity': current_quantity(
                     request,
                     variant_id,
@@ -191,9 +234,9 @@ def add_to_cart(request, variant_id):
                 ),
             }, status=400)
 
-        messages.error(request, str(error))
+        messages.error(request, error_text(error))
 
-    return redirect(request.POST.get('next') or 'cart:detail')
+    return redirect(safe_next_url(request))
 
 
 @require_POST
@@ -201,10 +244,10 @@ def update_cart_item(request, variant_id, supply_type):
     is_ajax = wants_json(request)
 
     try:
-        quantity = int(request.POST.get('quantity', 1))
-
-        if quantity < 0:
-            raise ValidationError('تعداد نمی‌تواند منفی باشد.')
+        quantity = parse_quantity(
+            request.POST.get('quantity', 1),
+            allow_zero=True,
+        )
 
         variant = get_variant(variant_id)
 
@@ -276,7 +319,7 @@ def update_cart_item(request, variant_id, supply_type):
         if is_ajax:
             return JsonResponse({
                 'success': False,
-                'message': str(error),
+                'message': error_text(error),
                 'quantity': current_quantity(
                     request,
                     variant_id,
@@ -284,7 +327,7 @@ def update_cart_item(request, variant_id, supply_type):
                 ),
             }, status=400)
 
-        messages.error(request, str(error))
+        messages.error(request, error_text(error))
 
     return redirect('cart:detail')
 

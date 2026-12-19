@@ -45,6 +45,18 @@ class RegisterForm(UserCreationForm):
             }),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # طبق داکیومنت، نام و نام خانوادگی در ثبت‌نام الزامی است.
+        for name, label in (
+            ('first_name', 'نام'),
+            ('last_name', 'نام خانوادگی'),
+        ):
+            field = self.fields[name]
+            field.required = True
+            field.error_messages['required'] = f'{label} را وارد کنید.'
+
     def clean_phone_number(self):
         phone = self.cleaned_data['phone_number'].translate(DIGITS)
 

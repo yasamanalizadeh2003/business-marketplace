@@ -460,6 +460,11 @@ class ProductVariantForm(forms.ModelForm):
             min_qty = cleaned.get('preorder_min_qty')
             max_qty = cleaned.get('preorder_max_qty')
 
+            # قید دیتابیس وقتی حداکثر تعیین شده، حداقل را هم لازم دارد.
+            if max_qty is not None and min_qty is None:
+                min_qty = 1
+                cleaned['preorder_min_qty'] = 1
+
             if (
                 min_qty is not None
                 and max_qty is not None
