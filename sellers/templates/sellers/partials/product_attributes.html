@@ -1,0 +1,32 @@
+{% for field in attribute_form %}
+    <div class="space-y-2"
+         data-attribute-field="{{ field.name }}">
+
+        <label for="{{ field.id_for_label }}"
+               class="block text-sm font-bold text-ink">
+            {{ field.label }}
+
+            {% if field.field.required %}
+                <span class="text-primary">*</span>
+            {% endif %}
+        </label>
+
+        {{ field }}
+
+        {% if field.help_text %}
+            <p class="text-xs text-muted">
+                {{ field.help_text }}
+            </p>
+        {% endif %}
+
+        {% for error in field.errors %}
+            <p class="text-xs font-medium text-red-600">
+                {{ error }}
+            </p>
+        {% endfor %}
+    </div>
+{% empty %}
+    <p class="text-sm text-muted">
+        برای این دسته‌بندی هنوز ویژگی‌ای تعریف نشده است.
+    </p>
+{% endfor %}

@@ -1,9 +1,51 @@
+
 from django.contrib import admin
-from .models import Category,Product,ProductImage
+
+from .models import (
+    Category,
+    Product,
+    ProductImage,
+    ProductAttribute,
+    CategoryAttribute,
+    AttributeOption,
+    ProductVariant,
+    Inventory,
+    InventoryMovement,
+    ProductAttributeValue,
+    VariantAttributeValue,
+    ProductionCapacity,
+)
+
+
+# --------------------------------------------------
+# ویژگی‌های دسته‌بندی و گزینه‌ها
+# --------------------------------------------------
+
+class CategoryAttributeInline(admin.TabularInline):
+    model = CategoryAttribute
+    extra = 1
+    fields = (
+        'attribute',
+        'is_variant',
+        'is_required',
+        'sort_order',
+    )
+    ordering = ('sort_order',)
+
+
+class AttributeOptionInline(admin.TabularInline):
+    model = AttributeOption
+    extra = 1
+    fields = (
+        'value',
+        'sort_order',
+        'is_active',
+    )
+    ordering = ('sort_order',)
+
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-
     list_display = (
         'name',
         'parent',
@@ -12,34 +54,29 @@ class CategoryAdmin(admin.ModelAdmin):
         'is_active',
         'is_deleted',
     )
-
     list_filter = (
         'is_active',
         'is_deleted',
         'parent',
     )
-
     search_fields = (
         'name',
         'slug',
     )
-
     readonly_fields = (
         'slug',
         'deleted_at',
     )
-
     list_editable = (
         'sort_order',
         'is_active',
     )
-
     ordering = (
         'sort_order',
         'name',
     )
-
     list_per_page = 25
+    inlines = [CategoryAttributeInline]
 
     fieldsets = (
         ('اطلاعات دسته‌بندی', {
@@ -64,6 +101,85 @@ class CategoryAdmin(admin.ModelAdmin):
     )
 
 
+@admin.register(ProductAttribute)
+class ProductAttributeAdmin(admin.ModelAdmin):
+    list_display = (
+        'name',
+        'slug',
+        'data_type',
+        'is_active',
+        'created_at',
+    )
+    list_filter = (
+        'data_type',
+        'is_active',
+    )
+    search_fields = (
+        'name',
+        'slug',
+    )
+    readonly_fields = (
+        'slug',
+        'created_at',
+    )
+    list_editable = ('is_active',)
+    ordering = ('name',)
+
+
+@admin.register(CategoryAttribute)
+class CategoryAttributeAdmin(admin.ModelAdmin):
+    list_display = (
+        'category',
+        'attribute',
+        'is_variant',
+        'is_required',
+        'sort_order',
+    )
+    list_filter = (
+        'category',
+        'is_variant',
+        'is_required',
+    )
+    search_fields = (
+        'category__name',
+        'attribute__name',
+    )
+    list_editable = (
+        'is_variant',
+        'is_required',
+        'sort_order',
+    )
+    autocomplete_fields = (
+        'category',
+        'attribute',
+    )
+    inlines = [AttributeOptionInline]
+
+
+@admin.register(AttributeOption)
+class AttributeOptionAdmin(admin.ModelAdmin):
+    list_display = (
+        'value',
+        'category_attribute',
+        'sort_order',
+        'is_active',
+    )
+    list_filter = (
+        'is_active',
+        'category_attribute__category',
+    )
+    search_fields = (
+        'value',
+        'category_attribute__attribute__name',
+        'category_attribute__category__name',
+    )
+    autocomplete_fields = ('category_attribute',)
+
+
+# --------------------------------------------------
+# تصاویر محصول
+# --------------------------------------------------
+
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
     extra = 1
@@ -76,10 +192,70 @@ class ProductImageInline(admin.TabularInline):
     ordering = ('sort_order',)
 
 
+# --------------------------------------------------
+# تنوع‌های محصول
+# --------------------------------------------------
+
+class ProductVariantInline(admin.TabularInline):
+    model = ProductVariant
+    extra = 1
+    show_change_link = True
+   
+   
+    fields = (
+        'title',
+        'sku',
+        'unit',
+        'has_stock',
+        'stock_price',
+        'accepts_preorders',
+        'preorder_pricing_type',
+        'preorder_price',
+        'preparation_days',
+        'daily_preorder_capacity',
+        'is_default',
+        'is_active',
+        'is_deleted',
+    )
+   
+    
+
+
+# --------------------------------------------------
+# ویژگی‌های توصیفی محصول
+# --------------------------------------------------
+
+class ProductAttributeValueInline(admin.TabularInline):
+    model = ProductAttributeValue
+    extra = 1
+
+    fields = (
+        'category_attribute',
+        'value_text',
+        'value_integer',
+        'value_decimal',
+        'value_boolean',
+        'option',
+    )
+
+    autocomplete_fields = (
+        'category_attribute',
+        'option',
+    )
+
+
+# --------------------------------------------------
+# مدیریت محصول
+# --------------------------------------------------
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    inlines = [ProductImageInline]
-    # ستون‌های فهرست محصولات
+    inlines = [
+        ProductImageInline,
+        ProductVariantInline,
+        ProductAttributeValueInline,
+    ]
+
     list_display = (
         'title',
         'seller',
@@ -92,16 +268,13 @@ class ProductAdmin(admin.ModelAdmin):
         'is_deleted',
     )
 
-    # فیلترها
     list_filter = (
         'status',
         'pricing_type',
         'category',
-        'made_to_order',
         'is_deleted',
     )
 
-    # جست‌وجو
     search_fields = (
         'title',
         'slug',
@@ -109,7 +282,6 @@ class ProductAdmin(admin.ModelAdmin):
         'category__name',
     )
 
-    # فیلدهای فقط خواندنی
     readonly_fields = (
         'slug',
         'reserved_quantity',
@@ -120,9 +292,7 @@ class ProductAdmin(admin.ModelAdmin):
         'deleted_at',
     )
 
-    # گروه‌بندی فیلدها در فرم
     fieldsets = (
-
         ('اطلاعات اصلی محصول', {
             'fields': (
                 'seller',
@@ -132,7 +302,6 @@ class ProductAdmin(admin.ModelAdmin):
                 'description',
             )
         }),
-
         ('قیمت‌گذاری', {
             'fields': (
                 'pricing_type',
@@ -140,47 +309,38 @@ class ProductAdmin(admin.ModelAdmin):
                 'unit',
             )
         }),
-
-        ('تولید و موجودی', {
+        ('تولید و موجودی قدیمی محصول', {
             'fields': (
-                'made_to_order',
-                'preparation_days',
-                'daily_capacity',
                 'stock',
                 'reserved_quantity',
                 'available_stock',
                 'ready',
             )
         }),
-
         ('محدودیت سفارش', {
             'fields': (
                 'min_order_qty',
                 'max_order_qty',
             )
         }),
-
         ('بسته‌بندی سوغاتی', {
             'fields': (
                 'supports_gift_packaging',
                 'gift_packaging_fee',
             )
         }),
-
         ('وضعیت تأیید', {
             'fields': (
                 'status',
                 'rejection_reason',
             )
         }),
-
         ('امتیاز محصول', {
             'fields': (
                 'rating_avg',
                 'rating_count',
             )
         }),
-
         ('حذف منطقی', {
             'fields': (
                 'is_deleted',
@@ -189,7 +349,268 @@ class ProductAdmin(admin.ModelAdmin):
         }),
     )
 
-    # تنظیمات نمایش
     ordering = ('-id',)
     list_per_page = 25
     list_select_related = ('seller', 'category')
+
+
+# --------------------------------------------------
+# مدیریت مستقیم تنوع محصول
+# --------------------------------------------------
+
+class VariantAttributeValueInline(admin.TabularInline):
+    model = VariantAttributeValue
+    extra = 0
+
+    fields = (
+        'category_attribute',
+        'value_text',
+        'value_integer',
+        'value_decimal',
+        'value_boolean',
+        'option',
+    )
+
+    autocomplete_fields = (
+        'category_attribute',
+        'option',
+    )
+
+
+class InventoryInline(admin.StackedInline):
+    model = Inventory
+    extra = 0
+    can_delete = False
+    max_num = 1
+
+    fields = (
+        'stock_quantity',
+        'reserved_quantity',
+        'available_quantity',
+        'updated_at',
+    )
+
+    readonly_fields = (
+        'stock_quantity',
+        'reserved_quantity',
+        'available_quantity',
+        'updated_at',
+    )
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ProductVariant)
+class ProductVariantAdmin(admin.ModelAdmin):
+    list_display = (
+        'title',
+        'product',
+        'sku',
+        'unit',
+        'has_stock',
+        'stock_price',
+        'accepts_preorders',
+        'is_default',
+        'is_active',
+        'is_deleted',
+    )
+
+    list_filter = (
+        'unit',
+        'has_stock',
+        'accepts_preorders',
+        'is_default',
+        'is_active',
+        'is_deleted',
+    )
+
+    search_fields = (
+        'title',
+        'sku',
+        'product__title',
+    )
+
+    readonly_fields = ('created_at',)
+
+    autocomplete_fields = ('product',)
+
+    inlines = [
+        InventoryInline,
+        VariantAttributeValueInline,
+    ]
+
+    ordering = ('product', 'id')
+    list_per_page = 25
+
+
+# --------------------------------------------------
+# انبار
+# --------------------------------------------------
+
+@admin.register(Inventory)
+class InventoryAdmin(admin.ModelAdmin):
+    list_display = (
+        'variant',
+        'stock_quantity',
+        'reserved_quantity',
+        'available_quantity',
+        'updated_at',
+    )
+
+    search_fields = (
+        'variant__title',
+        'variant__sku',
+        'variant__product__title',
+    )
+
+    readonly_fields = (
+        'variant',
+        'stock_quantity',
+        'reserved_quantity',
+        'updated_at',
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# --------------------------------------------------
+# تاریخچه تغییرات انبار
+# --------------------------------------------------
+
+@admin.register(InventoryMovement)
+class InventoryMovementAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'inventory',
+        'movement_type',
+        'stock_delta',
+        'reserved_delta',
+        'stock_before',
+        'stock_after',
+        'reserved_before',
+        'reserved_after',
+        'created_by',
+        'created_at',
+    )
+
+    list_filter = (
+        'movement_type',
+        'created_at',
+    )
+
+    search_fields = (
+        'inventory__variant__product__title',
+        'inventory__variant__title',
+        'reason',
+    )
+
+    readonly_fields = (
+        'inventory',
+        'movement_type',
+        'stock_delta',
+        'reserved_delta',
+        'stock_before',
+        'stock_after',
+        'reserved_before',
+        'reserved_after',
+        'reason',
+        'created_by',
+        'created_at',
+    )
+
+    ordering = ('-created_at',)
+    list_per_page = 50
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# --------------------------------------------------
+# ظرفیت تولید
+# --------------------------------------------------
+
+@admin.register(ProductionCapacity)
+class ProductionCapacityAdmin(admin.ModelAdmin):
+    list_display = (
+        'variant',
+        'date',
+        'reserved_quantity',
+        'available_quantity',
+        'created_at',
+        'updated_at',
+    )
+
+    list_filter = ('date',)
+
+    search_fields = (
+        'variant__title',
+        'variant__product__title',
+    )
+
+    readonly_fields = (
+        'variant',
+        'date',
+        'reserved_quantity',
+        'available_quantity',
+        'created_at',
+        'updated_at',
+    )
+
+    ordering = ('date', 'variant')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# --------------------------------------------------
+# مقادیر ویژگی تنوع
+# --------------------------------------------------
+
+@admin.register(VariantAttributeValue)
+class VariantAttributeValueAdmin(admin.ModelAdmin):
+    list_display = (
+        'variant',
+        'category_attribute',
+        'value_text',
+        'value_integer',
+        'value_decimal',
+        'value_boolean',
+        'option',
+    )
+
+    list_filter = (
+        'category_attribute__category',
+        'category_attribute__attribute',
+    )
+
+    search_fields = (
+        'variant__product__title',
+        'variant__title',
+        'category_attribute__attribute__name',
+    )
+
+    autocomplete_fields = (
+        'variant',
+        'category_attribute',
+        'option',
+    )

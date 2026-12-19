@@ -1,9 +1,13 @@
+
 from django import forms
 
 from .models import SellerProfile
 
-# تبدیل ارقام فارسی و عربی به انگلیسی
-DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+
+DIGITS = str.maketrans(
+    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+    '01234567890123456789'
+)
 
 
 class SellerRegistrationForm(forms.ModelForm):
@@ -17,7 +21,6 @@ class SellerRegistrationForm(forms.ModelForm):
             'description',
             'city',
             'address',
-            'contact_phone',
             'sample_photo',
             'accepts_custom_orders',
         ]
@@ -46,12 +49,6 @@ class SellerRegistrationForm(forms.ModelForm):
                 'rows': 3,
                 'placeholder': 'آدرس محل فعالیت',
             }),
-            'contact_phone': forms.TextInput(attrs={
-                'class': 'form-input',
-                'placeholder': '09123456789',
-                'maxlength': '11',
-                'inputmode': 'numeric',
-            }),
             'sample_photo': forms.ClearableFileInput(attrs={
                 'class': 'form-input',
                 'accept': 'image/*',
@@ -62,7 +59,6 @@ class SellerRegistrationForm(forms.ModelForm):
         }
 
     def _is_taken(self, **lookup):
-        # رکورد خودِ کاربر (ارسال دوباره بعد از رد شدن) تکراری حساب نمی‌شود
         return (
             SellerProfile.objects
             .filter(is_deleted=False, **lookup)
@@ -71,7 +67,9 @@ class SellerRegistrationForm(forms.ModelForm):
         )
 
     def clean_national_code(self):
-        national_code = str(self.cleaned_data['national_code']).translate(DIGITS)
+        national_code = str(
+            self.cleaned_data['national_code']
+        ).translate(DIGITS)
 
         if self._is_taken(national_code=national_code):
             raise forms.ValidationError(
@@ -79,13 +77,3 @@ class SellerRegistrationForm(forms.ModelForm):
             )
 
         return national_code
-
-    def clean_contact_phone(self):
-        phone = str(self.cleaned_data['contact_phone']).translate(DIGITS)
-
-        if self._is_taken(contact_phone=phone):
-            raise forms.ValidationError(
-                'این شماره تماس قبلاً ثبت شده است.'
-            )
-
-        return phone

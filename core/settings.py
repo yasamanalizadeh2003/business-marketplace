@@ -46,6 +46,9 @@ INSTALLED_APPS = [
 'locations',
 'sellers',
 'products',
+'cart',
+  'orders',
+
     'tailwind',
     'theme',
     'widget_tweaks',
@@ -147,7 +150,7 @@ AUTHENTICATION_BACKENDS = [
     'users.backends.PhoneNumberBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
-LOGIN_URL = 'login'
+LOGIN_URL = 'users:login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
 

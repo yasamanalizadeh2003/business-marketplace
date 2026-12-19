@@ -1,0 +1,106 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+
+    <div class="mb-7">
+        <a href="{% url 'users:address_list' %}"
+           class="mb-5 inline-flex items-center gap-2 text-sm text-muted transition hover:text-primary">
+            <span>→</span>
+            بازگشت به آدرس‌های من
+        </a>
+
+        <h1 class="text-2xl font-bold text-ink">
+            {{ page_title }}
+        </h1>
+
+        <p class="mt-2 text-sm text-muted">
+            اطلاعات محل دریافت سفارش را وارد کن.
+        </p>
+    </div>
+
+    <div class="card p-5 sm:p-8">
+
+        <form method="post" class="space-y-5">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+                {% if field.name != 'is_default' %}
+
+                    <div>
+                        <label for="{{ field.id_for_label }}"
+                               class="mb-2 block text-sm font-semibold text-ink">
+                            {{ field.label }}
+                            {% if field.field.required %}
+                                <span class="text-red-500">*</span>
+                            {% endif %}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <p class="mt-1 text-xs text-muted">
+                                {{ field.help_text }}
+                            </p>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <p class="mt-1 text-xs text-red-600">
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    </div>
+
+                {% endif %}
+            {% endfor %}
+
+            <div class="rounded-xl border border-line bg-cream/60 p-4">
+                <label for="{{ form.is_default.id_for_label }}"
+                       class="flex cursor-pointer items-center gap-3">
+
+                    {{ form.is_default }}
+
+                    <span>
+                        <span class="block text-sm font-semibold text-ink">
+                            {{ form.is_default.label }}
+                        </span>
+
+                        <span class="mt-1 block text-xs text-muted">
+                            این آدرس به‌صورت پیش‌فرض برای سفارش‌ها انتخاب می‌شود.
+                        </span>
+                    </span>
+                </label>
+
+                {% for error in form.is_default.errors %}
+                    <p class="mt-2 text-xs text-red-600">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
+
+                <a href="{% url 'users:address_list' %}"
+                   class="btn btn-ghost">
+                    انصراف
+                </a>
+
+                <button type="submit" class="btn btn-primary">
+                    ذخیره آدرس
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</section>
+{% endblock %}

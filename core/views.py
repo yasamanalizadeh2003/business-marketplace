@@ -1,20 +1,47 @@
+
 from django.shortcuts import render
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import (
+    Count,
+    F,
+    Prefetch,
+    Q,
+    OuterRef,
+    Subquery,
+)
+from django.db.models.functions import Coalesce
 
 from locations.models import City
-from products.models import Product, ProductImage, Category
+from products.models import Product, ProductImage, ProductVariant, Category
 from sellers.models import SellerProfile
+from cart.models import Cart, CartItem
+
+# قیمت قابل استفاده برای مرتب‌سازی:
+# ابتدا قیمت محصول آماده و در صورت نبود آن، قیمت ثابت پیش‌سفارش
+VARIANT_PRICE = (
+    ProductVariant.objects
+    .filter(
+        product=OuterRef('pk'),
+        is_default=True,
+        is_active=True,
+        is_deleted=False,
+    )
+    .annotate(
+        effective_price=Coalesce('stock_price', 'preorder_price')
+    )
+    .values('effective_price')[:1]
+)
 
 
-# گزینه‌های مرتب‌سازی محصولات
 SORT_ORDERS = {
     'new': ['-id'],
-    'cheap': [F('price').asc(nulls_last=True), '-id'],
-    'expensive': [F('price').desc(nulls_last=True), '-id'],
+    'cheap': [F('effective_price').asc(nulls_last=True), '-id'],
+    'expensive': [F('effective_price').desc(nulls_last=True), '-id'],
 }
 
-# فقط محصولات تأییدشده و حذف‌نشده از فروشنده‌های تأییدشده و دسته‌بندی‌های فعال نمایش داده می‌شوند
+
+# فقط محصولات تأییدشده و حذف‌نشده از فروشنده‌های تأییدشده
+# و دسته‌بندی‌های فعال نمایش داده می‌شوند.
 VISIBLE_PRODUCTS = Q(
     status=Product.Status.APPROVED,
     is_deleted=False,
@@ -26,10 +53,12 @@ VISIBLE_PRODUCTS = Q(
 
 
 def visible_sellers():
-    # فروشنده‌های تأییدشده به همراه تعداد محصولات قابل نمایش‌شان
     return (
         SellerProfile.objects
-        .filter(status=SellerProfile.Status.APPROVED, is_deleted=False)
+        .filter(
+            status=SellerProfile.Status.APPROVED,
+            is_deleted=False,
+        )
         .select_related('city')
         .annotate(
             products_count=Count(
@@ -48,115 +77,226 @@ def visible_sellers():
 
 def home(request):
 
-    # دریافت پارامترهای جستجو و فیلتر از URL
+    # پارامترهای جستجو و فیلتر
     q = request.GET.get('q', '').strip()
     by = 'seller' if request.GET.get('by') == 'seller' else 'product'
     selected_category = request.GET.get('category', '')
     selected_city = request.GET.get('city', '')
+
     if not selected_city.isdigit():
         selected_city = ''
+
     sort = request.GET.get('sort', 'new')
+
     if sort not in SORT_ORDERS:
         sort = 'new'
 
-    # دریافت محصولات قابل نمایش
+    # محصولات قابل نمایش همراه با اطلاعات تنوع پیش‌فرض و موجودی
     products = (
         Product.objects
         .filter(VISIBLE_PRODUCTS)
-        .select_related('seller__city')
+        .annotate(
+            effective_price=Subquery(VARIANT_PRICE)
+        )
+        .select_related(
+            'seller',
+            'seller__city',
+            'category',
+        )
         .prefetch_related(
-    Prefetch(
-        'images',
-        queryset=ProductImage.objects.order_by('-is_primary', 'id'),
-        to_attr='all_images',
-    )
-)
+            Prefetch(
+                'images',
+                queryset=ProductImage.objects.order_by(
+                    '-is_primary',
+                    'sort_order',
+                    'id',
+                ),
+                to_attr='all_images',
+            ),
+            Prefetch(
+                'variants',
+                queryset=(
+                    ProductVariant.objects
+                    .filter(
+                        is_default=True,
+                        is_active=True,
+                        is_deleted=False,
+                    )
+                    .select_related('inventory')
+                ),
+            ),
+        )
     )
 
-    # جستجو بر اساس محصول یا فروشنده
+    # جستجو
     matched_sellers = []
+
     if q:
         if by == 'seller':
-            products = products.filter(seller__shop_name__icontains=q)
-            matched_sellers = visible_sellers().filter(
-                shop_name__icontains=q
-            ).order_by('-products_count')[:6]
-        else:
             products = products.filter(
-                Q(title__icontains=q) | Q(description__icontains=q)
+                seller__shop_name__icontains=q
             )
 
-    # فیلتر بر اساس دسته‌بندی (شامل زیردسته‌ها)
+            matched_sellers = (
+                visible_sellers()
+                .filter(shop_name__icontains=q)
+                .order_by('-products_count')[:6]
+            )
+        else:
+            products = products.filter(
+                Q(title__icontains=q)
+                | Q(description__icontains=q)
+            )
+
+    # فیلتر دسته‌بندی و زیردسته‌ها
     selected_category_obj = None
+
     if selected_category:
-        selected_category_obj = Category.objects.filter(slug=selected_category).first()
+        selected_category_obj = Category.objects.filter(
+            slug=selected_category,
+            is_active=True,
+            is_deleted=False,
+        ).first()
+
         products = products.filter(
-            Q(category__slug=selected_category) |
-            Q(category__parent__slug=selected_category)
+            Q(category__slug=selected_category)
+            | Q(category__parent__slug=selected_category)
         )
 
-    # فیلتر بر اساس شهر فروشنده
+    # فیلتر شهر
     if selected_city:
-        products = products.filter(seller__city_id=selected_city)
+        products = products.filter(
+            seller__city_id=selected_city
+        )
 
+    # مرتب‌سازی
     products = products.order_by(*SORT_ORDERS[sort])
 
-    # صفحه‌بندی بعد از اعمال فیلترها
+    # صفحه‌بندی
     paginator = Paginator(products, 12)
     page_obj = paginator.get_page(request.GET.get('page'))
+        # تعداد موجود در سبد خرید برای هر تنوع پیش‌فرض
+    cart_quantities = {}
 
-    # دسته‌بندی‌های والد فعال به همراه زیردسته‌های فعال‌شان (برای کشوی دسته‌بندی)
-    active_categories = Category.objects.filter(is_active=True, is_deleted=False)
-    categories = active_categories.filter(parent__isnull=True).prefetch_related(
-        Prefetch('children', queryset=active_categories, to_attr='active_children')
+    if request.user.is_authenticated:
+        cart_quantities = dict(
+            CartItem.objects.filter(
+                cart__user=request.user,
+                supply_type=CartItem.SupplyType.STOCK,
+            ).values_list(
+                'variant_id',
+                'quantity',
+            )
+        )
+    else:
+        session_cart = request.session.get('cart', {})
+
+        for key, item in session_cart.items():
+            if key.endswith(':STOCK'):
+                try:
+                    variant_id = int(item['variant_id'])
+                    cart_quantities[variant_id] = int(item['quantity'])
+                except (KeyError, ValueError, TypeError):
+                    continue
+
+    for product in page_obj:
+        for variant in product.variants.all():
+            variant.cart_quantity = cart_quantities.get(
+                variant.id,
+                0,
+            )
+
+    # دسته‌بندی‌های فعال
+    active_categories = Category.objects.filter(
+        is_active=True,
+        is_deleted=False,
     )
 
-    # والدی که هنگام باز شدن کشو باید انتخاب‌شده باشد
-    active_parent_id = None
-    if selected_category_obj:
-        active_parent_id = selected_category_obj.parent_id or selected_category_obj.id
+    categories = (
+        active_categories
+        .filter(parent__isnull=True)
+        .prefetch_related(
+            Prefetch(
+                'children',
+                queryset=active_categories,
+                to_attr='active_children',
+            )
+        )
+    )
 
-    # شهرهایی که محصول قابل نمایش دارند
-    cities = City.objects.filter(
-        id__in=Product.objects.filter(VISIBLE_PRODUCTS).values('seller__city_id')
-    ).order_by('name')
+    # شناسه دسته‌بندی والد انتخاب‌شده
+    active_parent_id = None
+
+    if selected_category_obj:
+        active_parent_id = (
+            selected_category_obj.parent_id
+            or selected_category_obj.id
+        )
+
+    # شهرهای دارای محصول قابل نمایش
+    cities = (
+        City.objects
+        .filter(
+            id__in=Product.objects
+            .filter(VISIBLE_PRODUCTS)
+            .values('seller__city_id')
+        )
+        .order_by('name')
+    )
 
     # فروشنده‌های برگزیده
-    featured_sellers = visible_sellers().order_by('-products_count', '-approved_at')[:3]
+    featured_sellers = (
+        visible_sellers()
+        .order_by('-products_count', '-approved_at')[:3]
+    )
 
-    # آمار نمایش داده‌شده در هیرو
+    # آمار صفحه اصلی
+    total_products = Product.objects.filter(
+        VISIBLE_PRODUCTS
+    ).count()
 
-    # تعداد محصولات قابل نمایش
-    total_products = Product.objects.filter(VISIBLE_PRODUCTS).count()
-
-    # تعداد فروشگاه‌های تأییدشده دارای محصول قابل نمایش
     total_sellers = SellerProfile.objects.filter(
-    status=SellerProfile.Status.APPROVED,
-    is_deleted=False).count()
+        status=SellerProfile.Status.APPROVED,
+        is_deleted=False,
+    ).count()
 
-    # پروفایل فروشندگی کاربر فعلی (برای نمایش بخش مناسب در انتهای صفحه)
-    seller_profile = getattr(request.user, 'seller_profile', None)
-    stores = SellerProfile.objects.filter(is_deleted=False,status='APPROVED')
+    # پروفایل فروشندگی کاربر فعلی
+    seller_profile = None
 
-    return render(request, 'home.html', {
-    'products': page_obj,
-    'categories': categories,
-    'cities': cities,
-    'featured_sellers': featured_sellers,
-    'matched_sellers': matched_sellers,
-    'seller_profile': seller_profile,
+    if request.user.is_authenticated:
+        seller_profile = getattr(
+            request.user,
+            'seller_profile',
+            None,
+        )
 
-    'q': q,
-    'by': by,
-    'selected_category': selected_category,
-    'selected_category_obj': selected_category_obj,
-    'active_parent_id': active_parent_id,
-    'selected_city': selected_city,
-    'sort': sort,
+    stores = SellerProfile.objects.filter(
+        is_deleted=False,
+        status=SellerProfile.Status.APPROVED,
+    )
 
-    'stores': stores,
+    return render(
+        request,
+        'home.html',
+        {
+            'products': page_obj,
+            'categories': categories,
+            'cities': cities,
+            'featured_sellers': featured_sellers,
+            'matched_sellers': matched_sellers,
+            'seller_profile': seller_profile,
 
-    # آمار هیرو
-    'total_products': total_products,
-    'total_sellers': total_sellers,
-})
+            'q': q,
+            'by': by,
+            'selected_category': selected_category,
+            'selected_category_obj': selected_category_obj,
+            'active_parent_id': active_parent_id,
+            'selected_city': selected_city,
+            'sort': sort,
+
+            'stores': stores,
+
+            'total_products': total_products,
+            'total_sellers': total_sellers,
+        },
+    )

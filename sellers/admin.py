@@ -1,11 +1,9 @@
 from django.contrib import admin
-from .models import SellerProfile
+from .models import SellerProfile, ShippingMethod
 
 
 @admin.register(SellerProfile)
 class SellerProfileAdmin(admin.ModelAdmin):
-
-    # ستون‌های نمایش داده‌شده در لیست فروشندگان
     list_display = (
         'shop_name',
         'user',
@@ -17,7 +15,6 @@ class SellerProfileAdmin(admin.ModelAdmin):
         'approved_at',
     )
 
-    # فیلترهای کناری
     list_filter = (
         'status',
         'city__province',
@@ -26,7 +23,6 @@ class SellerProfileAdmin(admin.ModelAdmin):
         'is_deleted',
     )
 
-    # جست‌وجو
     search_fields = (
         'shop_name',
         'national_code',
@@ -36,64 +32,56 @@ class SellerProfileAdmin(admin.ModelAdmin):
         'user__last_name',
     )
 
-    # فیلدهایی که مدیر اجازه ویرایش مستقیم آن‌ها را ندارد
     readonly_fields = (
         'approved_at',
         'rating_avg',
         'rating_count',
     )
 
-    # گروه‌بندی فیلدها در صفحه ویرایش
     fieldsets = (
         ('اطلاعات حساب کاربری', {
             'fields': ('user',)
         }),
-
         ('اطلاعات فروشگاه', {
             'fields': (
-                'shop_name',
-                'slug',
-                'national_code',
-                'description',
-                'city',
-                'address',
-                'contact_phone',
-                'sample_photo',
+                'shop_name', 'slug', 'national_code',
+                'description', 'city', 'address',
+                'contact_phone', 'sample_photo',
             )
         }),
-
         ('وضعیت درخواست', {
             'fields': (
-                'status',
-                'rejection_reason',
-                'approved_at',
+                'status', 'rejection_reason', 'approved_at',
             )
         }),
-
         ('تنظیمات فروشگاه', {
             'fields': (
-                'is_accepting_orders',
-                'accepts_custom_orders',
+                'is_accepting_orders', 'accepts_custom_orders',
             )
         }),
-
         ('امتیاز فروشگاه', {
-            'fields': (
-                'rating_avg',
-                'rating_count',
-            )
+            'fields': ('rating_avg', 'rating_count')
         }),
-
         ('حذف منطقی', {
-            'fields': (
-                'is_deleted',
-                'deleted_at',
-            )
+            'fields': ('is_deleted', 'deleted_at')
         }),
     )
 
     ordering = ('-id',)
-
-    # تعداد فروشندگان در هر صفحه
     list_per_page = 25
 
+
+@admin.register(ShippingMethod)
+class ShippingMethodAdmin(admin.ModelAdmin):
+    list_display = (
+        'name',
+        'seller',
+        'cost',
+        'is_active',
+        'created_at',
+    )
+
+    list_filter = ('is_active',)
+    search_fields = ('name', 'seller__shop_name')
+    list_select_related = ('seller',)
+    ordering = ('seller', 'name')

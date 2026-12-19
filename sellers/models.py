@@ -124,3 +124,54 @@ class SellerProfile(models.Model):
     @property
     def is_approved(self):
         return self.status == self.Status.APPROVED and not self.is_deleted
+
+class ShippingMethod(models.Model):
+    seller = models.ForeignKey(
+        SellerProfile,
+        on_delete=models.PROTECT,
+        related_name='shipping_methods',
+        verbose_name='فروشنده'
+    )
+
+    name = models.CharField(
+        max_length=100,
+        verbose_name='نام روش ارسال'
+    )
+
+    description = models.TextField(
+        blank=True,
+        verbose_name='توضیحات'
+    )
+
+    cost = models.PositiveIntegerField(
+        verbose_name='هزینه ارسال (تومان)'
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name='فعال'
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='تاریخ ایجاد'
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name='آخرین ویرایش'
+    )
+
+    class Meta:
+        verbose_name = 'روش ارسال'
+        verbose_name_plural = 'روش‌های ارسال'
+        ordering = ['seller', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['seller', 'name'],
+                name='unique_shipping_method_per_seller'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.seller.shop_name} - {self.name}'

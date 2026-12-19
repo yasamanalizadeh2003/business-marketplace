@@ -1,0 +1,256 @@
+
+{% extends 'base.html' %}
+
+{% block title %}تکمیل سفارش{% endblock %}
+
+{% block content %}
+<section class="min-h-screen bg-[#FBF6EE] py-10" dir="rtl">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold text-[#2B2622] sm:text-3xl">
+                تکمیل سفارش
+            </h1>
+            <p class="mt-2 text-sm text-[#8A817A]">
+                آدرس و روش ارسال سفارش خود را انتخاب کنید.
+            </p>
+        </div>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+
+                <div class="space-y-7 lg:col-span-2">
+
+                    <!-- آدرس تحویل -->
+                    <section class="rounded-3xl border border-[#ECE3D8] bg-white p-5 shadow-sm sm:p-6">
+                        <h2 class="text-lg font-bold text-[#2B2622]">
+                            ۱. آدرس تحویل سفارش
+                        </h2>
+
+                        <div class="mt-5 space-y-3">
+                            {% for address in addresses %}
+                            <label class="flex cursor-pointer gap-3 rounded-2xl border border-[#ECE3D8] p-4 transition hover:border-[#790F29]">
+                                <input
+                                    type="radio"
+                                    name="address_id"
+                                    value="{{ address.pk }}"
+                                    {% if address.is_default or forloop.first and not addresses|length == 1 %}checked{% elif forloop.first %}checked{% endif %}
+                                    required
+                                    class="mt-1 h-4 w-4 accent-[#790F29]"
+                                >
+
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex flex-wrap items-center gap-2 font-bold text-[#2B2622]">
+                                        {{ address.title }}
+
+                                        {% if address.is_default %}
+                                        <span class="rounded-full bg-[#F8EFE8] px-2 py-1 text-xs font-medium text-[#790F29]">
+                                            پیش‌فرض
+                                        </span>
+                                        {% endif %}
+                                    </span>
+
+                                    <span class="mt-2 block text-sm leading-7 text-[#8A817A]">
+                                        {{ address.city.province.name }}،
+                                        {{ address.city.name }}،
+                                        {{ address.address }}
+                                    </span>
+
+                                    <span class="mt-1 block text-xs text-[#8A817A]">
+                                        پلاک: {{ address.plaque|default:"—" }}
+                                        {% if address.unit %}
+                                            | واحد: {{ address.unit }}
+                                        {% endif %}
+                                        | کد پستی: {{ address.postal_code|default:"—" }}
+                                    </span>
+                                </span>
+                            </label>
+                            {% endfor %}
+                        </div>
+
+                        <a
+                            href="{% url 'users:address_create' %}"
+                            class="mt-4 inline-flex text-sm font-semibold text-[#790F29] hover:underline"
+                        >
+                            + افزودن آدرس جدید
+                        </a>
+                    </section>
+
+                    <!-- محصولات و ارسال فروشندگان -->
+                    <section class="space-y-5">
+                        <h2 class="text-lg font-bold text-[#2B2622]">
+                            ۲. محصولات و روش ارسال
+                        </h2>
+
+                        {% for seller_data in sellers_data %}
+                        <article class="overflow-hidden rounded-3xl border border-[#ECE3D8] bg-white shadow-sm">
+
+                            <div class="border-b border-[#ECE3D8] bg-[#FFFCF8] px-5 py-4">
+                                <h3 class="font-bold text-[#2B2622]">
+                                    {{ seller_data.seller.shop_name }}
+                                </h3>
+                                <p class="mt-1 text-xs text-[#8A817A]">
+                                    {{ seller_data.items|length }} نوع محصول
+                                </p>
+                            </div>
+
+                            <div class="divide-y divide-[#F0EAE2] px-5">
+                                {% for item in seller_data.items %}
+                                <div class="flex items-center justify-between gap-4 py-4">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-[#2B2622]">
+                                            {{ item.variant.product.title }}
+                                        </p>
+
+                                        {% if item.variant.title %}
+                                        <p class="mt-1 text-xs text-[#8A817A]">
+                                            {{ item.variant.title }}
+                                        </p>
+                                        {% endif %}
+
+                                        <p class="mt-1 text-xs text-[#8A817A]">
+                                            تعداد: {{ item.quantity }}
+                                        </p>
+
+                                        <span class="mt-2 inline-flex rounded-full bg-[#F8EFE8] px-2 py-1 text-xs text-[#790F29]">
+                                            {% if item.supply_type == 'STOCK' %}
+                                                موجودی آماده
+                                            {% else %}
+                                                پیش‌سفارش
+                                            {% endif %}
+                                        </span>
+                                    </div>
+
+                                    <p class="shrink-0 text-sm font-bold text-[#790F29]">
+                                        {{ item.total_price|floatformat:0 }}
+                                        تومان
+                                    </p>
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="border-t border-[#ECE3D8] p-5">
+                                <p class="mb-3 text-sm font-bold text-[#2B2622]">
+                                    روش ارسال این فروشگاه
+                                </p>
+
+                                {% if seller_data.shipping_methods %}
+                                    <div class="space-y-3">
+                                        {% for method in seller_data.shipping_methods %}
+                                        <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ECE3D8] p-4 transition hover:border-[#790F29]">
+                                            <input
+                                                type="radio"
+                                                name="shipping_method_{{ seller_data.seller.pk }}"
+                                                value="{{ method.pk }}"
+                                                required
+                                                class="mt-1 h-4 w-4 accent-[#790F29]"
+                                            >
+
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block font-semibold text-[#2B2622]">
+                                                    {{ method.name }}
+                                                </span>
+
+                                                {% if method.description %}
+                                                <span class="mt-1 block text-xs leading-6 text-[#8A817A]">
+                                                    {{ method.description }}
+                                                </span>
+                                                {% endif %}
+                                            </span>
+
+                                            <span class="shrink-0 text-sm font-bold text-[#790F29]">
+                                                {{ method.cost|floatformat:0 }}
+                                                تومان
+                                            </span>
+                                        </label>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <p class="rounded-xl bg-red-50 p-4 text-sm leading-7 text-red-700">
+                                        برای این فروشگاه هنوز روش ارسال فعالی ثبت نشده است.
+                                        امکان ثبت سفارش تا زمان تعریف روش ارسال وجود ندارد.
+                                    </p>
+                                {% endif %}
+                            </div>
+
+                            <div class="flex items-center justify-between border-t border-[#ECE3D8] bg-[#FFFCF8] px-5 py-4">
+                                <span class="text-sm text-[#8A817A]">
+                                    جمع محصولات این فروشگاه
+                                </span>
+                                <span class="font-bold text-[#2B2622]">
+                                    {{ seller_data.subtotal|floatformat:0 }}
+                                    تومان
+                                </span>
+                            </div>
+
+                        </article>
+                        {% endfor %}
+                    </section>
+
+                    <!-- توضیحات سفارش -->
+                    <section class="rounded-3xl border border-[#ECE3D8] bg-white p-5 shadow-sm sm:p-6">
+                        <h2 class="text-lg font-bold text-[#2B2622]">
+                            ۳. توضیحات سفارش
+                        </h2>
+
+                        <textarea
+                            name="customer_note"
+                            rows="4"
+                            placeholder="اگر توضیحی درباره سفارش دارید، اینجا بنویسید..."
+                            class="mt-4 w-full rounded-2xl border border-[#ECE3D8] bg-[#FFFCF8] px-4 py-3 text-sm text-[#2B2622] outline-none transition placeholder:text-[#A69D95] focus:border-[#790F29]"
+                        ></textarea>
+                    </section>
+
+                </div>
+
+                <!-- خلاصه سفارش -->
+                <aside class="rounded-3xl border border-[#ECE3D8] bg-white p-6 shadow-sm lg:sticky lg:top-24">
+                    <h2 class="text-lg font-bold text-[#2B2622]">
+                        خلاصه سفارش
+                    </h2>
+
+                    <div class="mt-5 flex items-center justify-between text-sm text-[#8A817A]">
+                        <span>تعداد اقلام</span>
+                        <span class="font-semibold text-[#2B2622]">
+                            {{ items|length }}
+                        </span>
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between text-sm text-[#8A817A]">
+                        <span>جمع محصولات</span>
+                        <span class="font-semibold text-[#2B2622]">
+                            {{ total_price|floatformat:0 }} تومان
+                        </span>
+                    </div>
+
+                    <div class="mt-4 border-t border-[#ECE3D8] pt-4">
+                        <p class="text-xs leading-6 text-[#8A817A]">
+                            هزینه ارسال پس از انتخاب روش ارسال هر فروشگاه در مبلغ نهایی سفارش محاسبه می‌شود.
+                        </p>
+                    </div>
+
+                    <button
+                        type="submit"
+                        {% for seller_data in sellers_data %}
+                            {% if not seller_data.shipping_methods %}
+                                disabled
+                            {% endif %}
+                        {% endfor %}
+                        class="mt-6 w-full rounded-full bg-[#790F29] px-6 py-3 font-bold text-white transition hover:bg-[#570817] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                    >
+                        ثبت سفارش و ادامه
+                    </button>
+
+                    <p class="mt-3 text-center text-xs leading-6 text-[#8A817A]">
+                        پس از ثبت سفارش، موجودی و ظرفیت محصولات رزرو می‌شود و ۱۵ دقیقه برای پرداخت فرصت دارید.
+                    </p>
+                </aside>
+
+            </div>
+        </form>
+
+    </div>
+</section>
+{% endblock %}

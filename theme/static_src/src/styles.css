@@ -1,10 +1,164 @@
+
 @import "tailwindcss";
 
-/**
-  * A catch-all path to Django template files, JavaScript, and Python files
-  * that contain Tailwind CSS classes and will be scanned by Tailwind to generate the final CSS file.
-  *
-  * If your final CSS file is not being updated after code changes, you may want to broaden or narrow
-  * the scope of this path.
-  */
+/* ========================================
+   Tailwind Sources
+======================================== */
+
 @source "../../../**/*.{html,py,js}";
+@source "../../../templates";
+
+/* ========================================
+   Theme - Khone Bazaar
+======================================== */
+
+@theme {
+    --color-primary: #790F29;
+    --color-primary-dark: #570817;
+    --color-primary-soft: #9A2941;
+
+    --color-gold: #E8BD62;
+    --color-gold-dark: #E8BD62;
+    --color-gold-soft: #FBF0D6;
+
+    --color-cream: #FBF6EE;
+    --color-ink: #2B2622;
+    --color-muted: #8A817A;
+    --color-line: #ECE3D8;
+
+    --font-sans: "Vazirmatn", Tahoma, sans-serif;
+}
+/* ========================================
+   Base Styles
+======================================== */
+
+@layer base {
+
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: "Vazirmatn", Tahoma, sans-serif;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+        font: inherit;
+    }
+
+    ::selection {
+        background-color: #82152D;
+        color: white;
+    }
+}
+
+/* ========================================
+   Components
+======================================== */
+
+@layer components {
+
+    /* Buttons */
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2
+        rounded-full px-6 py-3 text-sm font-semibold
+        transition-all duration-200
+        disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-primary text-white
+        hover:bg-primary-dark
+        active:scale-[0.98];
+    }
+
+    .btn-secondary {
+        @apply border-2 border-gold bg-white text-primary
+        hover:bg-gold-soft;
+    }
+
+    .btn-ghost {
+        @apply border border-line bg-white text-ink
+        hover:border-primary hover:text-primary;
+    }
+
+    /* Inputs */
+
+    .input {
+        @apply w-full rounded-xl border border-line
+        bg-white px-4 py-3 text-[15px] text-ink
+        transition-all duration-200
+        placeholder:text-stone-400
+        focus:border-primary focus:outline-none
+        focus:ring-4 focus:ring-primary-soft/15;
+    }
+
+    .input-error {
+        @apply border-red-500
+        focus:border-red-500 focus:ring-red-100;
+    }
+
+    /* Cards */
+
+    .card {
+        @apply rounded-2xl border border-line bg-white
+        shadow-sm transition-all duration-200;
+    }
+
+    .card-hover {
+        @apply hover:-translate-y-1 hover:shadow-lg;
+    }
+
+    /* Chips */
+
+    .chip {
+        @apply inline-flex items-center justify-center
+        rounded-full border border-line bg-white
+        px-4 py-2 text-sm text-ink transition
+        hover:border-primary hover:text-primary;
+    }
+
+    .chip-active {
+        @apply border-primary bg-primary text-white;
+    }
+
+    /* Section Title */
+
+    .section-title {
+        @apply text-xl font-bold text-ink
+        sm:text-2xl;
+    }
+
+    /* Auth Pages */
+
+    .auth-gradient {
+        background: linear-gradient(
+            135deg,
+            #650D22 0%,
+            #82152D 55%,
+            #A52D46 100%
+        );
+    }
+
+    /* Gold Accent */
+
+    .gold-text {
+        @apply text-gold-dark;
+    }
+
+    .gold-border {
+        @apply border-gold;
+    }
+}
+
+/* ========================================
+   Utilities
+======================================== */
+
+[x-cloak] {
+    display: none !important;
+}

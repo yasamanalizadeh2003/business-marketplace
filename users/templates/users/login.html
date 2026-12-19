@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+
+{% block content %}
+<div dir="rtl" class="min-h-[calc(100vh-70px)] bg-cream px-4 ">
+
+  <div class="card mx-auto grid max-w-5xl overflow-hidden rounded-3xl shadow-xl shadow-primary/10 lg:grid-cols-2">
+
+    <!-- معرفی سایت (فقط دسکتاپ) -->
+    <aside class="auth-gradient relative hidden flex-col p-12 text-white lg:flex">
+
+      <div class="pointer-events-none absolute inset-0 opacity-15 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:28px_28px]"></div>
+
+      <div class="relative">
+        <h2 class="text-4xl font-extrabold leading-[1.6] text-gold">
+          به چارسو خوش آمدید
+        </h2>
+
+        <p class="mt-6 leading-8 text-white/80">
+          محصولات دست‌ساز و خانگی را پیدا کنید و از کسب‌وکارهای کوچک حمایت کنید.
+        </p>
+
+        <ul class="mt-10 space-y-5 text-sm text-white/90">
+          <li class="flex items-center gap-3">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold text-primary-dark">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            </span>
+            دسترسی به محصولات متنوع خانگی
+          </li>
+          <li class="flex items-center gap-3">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold text-primary-dark">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            </span>
+            خرید مستقیم از تولیدکنندگان
+          </li>
+          <li class="flex items-center gap-3">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold text-primary-dark">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            </span>
+            امکان ایجاد فروشگاه اختصاصی
+          </li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- فرم ورود -->
+    <section class="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
+       <!-- تب ورود / ثبت‌نام -->
+      <div class="mb-8 grid grid-cols-2 gap-1 rounded-full bg-cream p-1.5 text-center text-sm font-bold">
+        
+        <a href="{% url 'users:register' %}" class="rounded-full py-3 text-ink transition hover:text-primary">ثبت نام</a>
+        <span class="rounded-full bg-primary py-3 text-white shadow">ورود</span>
+      </div>
+
+      <div class="mb-8">
+        <h1 class="text-2xl font-extrabold text-ink">
+          خوش آمدید!
+        </h1>
+        <p class="mt-2 text-sm leading-7 text-muted">
+          برای ورود به حساب خود اطلاعات را وارد کنید.
+        </p>
+      </div>
+
+      <form method="post" class="space-y-5" novalidate>
+        {% csrf_token %}
+
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% if form.non_field_errors %}
+          <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        {% for field in form %}
+          <div>
+            <label for="{{ field.id_for_label }}"
+              class="mb-2 block text-sm font-bold text-ink">
+              {{ field.label }}
+            </label>
+
+            {% if field.name == 'phone_number' %}
+              {% if field.errors %}
+                {% render_field field class="input input-error" dir="ltr" placeholder="09123456789" %}
+              {% else %}
+                {% render_field field class="input" dir="ltr" placeholder="09123456789" %}
+              {% endif %}
+            {% else %}
+              {% if field.errors %}
+                {% render_field field class="input input-error" %}
+              {% else %}
+                {% render_field field class="input" %}
+              {% endif %}
+            {% endif %}
+
+            {% if field.help_text %}
+              <p class="mt-1.5 text-xs leading-6 text-muted">
+                {{ field.help_text }}
+              </p>
+            {% endif %}
+
+            {% for error in field.errors %}
+              <p class="mt-1.5 text-xs text-red-600">
+                {{ error }}
+              </p>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary w-full py-3.5 shadow-lg shadow-primary/30">
+          ورود به حساب
+        </button>
+      </form>
+
+      <div class="mt-7 border-t border-line pt-6 text-center text-sm text-muted">
+        هنوز حساب کاربری ندارید؟
+        <a href="{% url 'users:register' %}" class="font-bold text-primary hover:underline">
+          ثبت‌نام کنید
+        </a>
+      </div>
+
+    </section>
+  </div>
+</div>
+{% endblock %}

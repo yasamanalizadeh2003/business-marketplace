@@ -26,6 +26,11 @@ urlpatterns = [
     path('dashboard/', views.seller_dashboard, name='seller_dashboard'),
     path('panel/products/', views.seller_products, name='seller_products'),
     path('dashboard-section/', views.seller_dashboard, name='dashboard'),
+    path(
+    'seller/products/category-attributes/',
+    views.seller_category_attributes,
+    name='seller_category_attributes',
+),
     path('seller/products/new/', views.seller_product_create, name='seller_product_create'),
     path('products/<int:pk>/delete/',views.seller_product_delete,name='seller_product_delete'),
     path('products/<int:pk>/edit/',views.seller_product_edit,name='seller_product_edit'),

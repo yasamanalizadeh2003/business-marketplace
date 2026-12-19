@@ -1,13 +1,12 @@
-from django.shortcuts import render,get_object_or_404
+
+from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
 
-from products.models import Product, ProductImage
+from products.models import Product, ProductImage, ProductVariant
 from sellers.models import SellerProfile
 
 
-# Create your views here.
 def product_detail(request, pk):
-
     product = get_object_or_404(
         Product.objects.filter(
             status=Product.Status.APPROVED,
@@ -29,13 +28,28 @@ def product_detail(request, pk):
                     '-is_primary', 'sort_order', 'id'
                 ),
                 to_attr='all_images',
-            )
+            ),
         ),
         pk=pk,
+    )
+
+    variant = (
+        ProductVariant.objects
+        .filter(
+            product=product,
+            is_default=True,
+            is_active=True,
+            is_deleted=False,
+        )
+        .select_related('inventory')
+        .first()
     )
 
     return render(
         request,
         'products/product_detail.html',
-        {'product': product}
+        {
+            'product': product,
+            'variant': variant,
+        }
     )
