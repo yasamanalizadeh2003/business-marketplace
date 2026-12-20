@@ -8,6 +8,7 @@ from django.db.models import Count, F, Prefetch, Sum
 from django.http import Http404
 from django.shortcuts import redirect, render,get_object_or_404
 from django.views.decorators.http import require_POST
+from core.views import SORT_ORDERS, attach_cart_quantities, visible_products
 from orders.models import (
     OPEN_SELLER_ORDER_STATUSES,
     Order,
@@ -27,9 +28,9 @@ from products.forms import (
     ProductAttributeForm,
 )
 from products.models import Product, ProductImage, ProductVariant
-from products.services import create_product, update_product
+from products.services import create_product, set_product_active, update_product
 from .decorators import seller_required
-from .forms import SellerRegistrationForm, ShippingMethodForm
+from .forms import SellerRegistrationForm, SellerShopForm, ShippingMethodForm
 from .models import SellerProfile, ShippingMethod
 
 MAX_IMAGES = 5
@@ -205,6 +206,33 @@ def seller_product_delete(request, pk):
 
 
 @seller_required
+@require_POST
+def seller_product_toggle(request, pk):
+    active = request.POST.get('active') == '1'
+
+    try:
+        product = set_product_active(
+            product_id=pk,
+            seller=request.seller,
+            active=active,
+            actor=request.user,
+        )
+    except Product.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+    else:
+        messages.success(
+            request,
+            f'محصول «{product.title}» '
+            + ('فعال شد و دوباره به خریداران نمایش داده می‌شود.' if active
+               else 'غیرفعال شد و به خریداران نمایش داده نمی‌شود.'),
+        )
+
+    return redirect('seller_products')
+
+
+@seller_required
 def seller_products(request):
     seller = request.seller
 
@@ -230,6 +258,15 @@ def seller_products(request):
         )
         .order_by('-id')
     )
+
+    products = list(products)
+
+    # محصولی که مدیر غیرفعال کرده، از پنل فروشنده دوباره فعال نمی‌شود.
+    for product in products:
+        product.locked_by_admin = (
+            product.status == Product.Status.INACTIVE
+            and product.deactivated_by_admin()
+        )
 
     return render(request, 'sellers/products.html', {
         'seller': seller,
@@ -378,6 +415,7 @@ def seller_product_edit(request, pk):
         seller=request.seller,
         is_deleted=False,
     )
+    status_before = product.status
 
     variant = get_object_or_404(
         ProductVariant,
@@ -469,6 +507,7 @@ def seller_product_edit(request, pk):
                     stock_quantity=stock_quantity,
                     attribute_values=attribute_form.get_values(),
                     created_by=request.user,
+                    has_new_images=bool(images),
                 )
 
                 ProductImage.objects.bulk_create([
@@ -491,10 +530,20 @@ def seller_product_edit(request, pk):
                 'ذخیره تغییرات انجام نشد. لطفاً دوباره تلاش کنید.'
             )
         else:
-            messages.success(
-                request,
-                'تغییرات محصول با موفقیت ذخیره شد.'
-            )
+            if (
+                product.status == Product.Status.PENDING
+                and status_before != Product.Status.PENDING
+            ):
+                messages.info(
+                    request,
+                    'تغییرات ذخیره شد و محصول برای بررسی دوباره به مدیر چارسو '
+                    'فرستاده شد. تا تأیید دوباره، محصول به خریداران نمایش داده نمی‌شود.'
+                )
+            else:
+                messages.success(
+                    request,
+                    'تغییرات محصول با موفقیت ذخیره شد.'
+                )
             return redirect('seller_products')
 
     return render(request, 'sellers/add_product.html', {
@@ -506,6 +555,55 @@ def seller_product_edit(request, pk):
         'existing_images': existing_images,
         'max_images': max(0, MAX_IMAGES - existing_count),
         'image_error': image_error,
+    })
+
+
+# --------------------------------------------------
+# صفحه عمومی فروشگاه
+# --------------------------------------------------
+
+def shop_detail(request, pk):
+    """صفحه عمومی هر فروشگاه: معرفی، روش‌های ارسال و محصولات قابل نمایش."""
+
+    seller = get_object_or_404(
+        SellerProfile.objects.select_related('city', 'city__province'),
+        pk=pk,
+        status=SellerProfile.Status.APPROVED,
+        is_deleted=False,
+    )
+
+    q = request.GET.get('q', '').strip()
+    sort = request.GET.get('sort', 'new')
+
+    if sort not in SORT_ORDERS:
+        sort = 'new'
+
+    shop_products = visible_products().filter(seller=seller)
+    total_products = shop_products.count()
+
+    if q:
+        shop_products = shop_products.filter(title__icontains=q)
+
+    page_obj = Paginator(
+        shop_products.order_by(*SORT_ORDERS[sort]),
+        12,
+    ).get_page(request.GET.get('page'))
+
+    attach_cart_quantities(request, page_obj)
+
+    return render(request, 'sellers/shop_detail.html', {
+        'seller': seller,
+        'products': page_obj,
+        'total_products': total_products,
+        'shipping_methods': seller.shipping_methods.filter(is_active=True).order_by('cost', 'id'),
+        'shop_reviews': (
+            seller.reviews
+            .filter(is_visible=True)
+            .exclude(comment='')
+            .select_related('user')[:6]
+        ),
+        'q': q,
+        'sort': sort,
     })
 
 
@@ -594,7 +692,9 @@ def seller_order_detail(request, pk):
         'seller_order': seller_order,
         'order': seller_order.order,
         'actions': actions,
-        'items_total': seller_order.total_price - seller_order.shipping_cost,
+        'items_total': seller_order.items_subtotal,
+        'disputes': seller_order.disputes.all(),
+        'refunds': seller_order.refunds.all(),
     })
 
 
@@ -627,7 +727,7 @@ def seller_order_transition(request, pk):
 # اطلاعات فروشگاه، پذیرش سفارش و روش‌های ارسال
 # --------------------------------------------------
 
-def _render_profile(request, form=None):
+def _render_profile(request, form=None, shop_form=None):
     seller = request.seller
 
     return render(request, 'sellers/profile.html', {
@@ -635,12 +735,72 @@ def _render_profile(request, form=None):
         'methods': seller.shipping_methods.order_by('-is_active', 'id'),
         'has_active_method': seller.shipping_methods.filter(is_active=True).exists(),
         'form': form or ShippingMethodForm(seller=seller),
+        'shop_form': shop_form or SellerShopForm(instance=seller),
+        'open_orders_count': _paid_seller_orders(seller).filter(
+            status__in=OPEN_SELLER_ORDER_STATUSES,
+        ).count(),
     })
 
 
 @seller_required
 def seller_profile(request):
     return _render_profile(request)
+
+
+@seller_required
+@require_POST
+def seller_shop_update(request):
+    form = SellerShopForm(request.POST, instance=request.seller)
+
+    if not form.is_valid():
+        return _render_profile(request, shop_form=form)
+
+    form.save()
+    messages.success(request, 'اطلاعات فروشگاه ذخیره شد.')
+    return redirect('seller_profile')
+
+
+@seller_required
+@require_POST
+def seller_deactivate(request):
+    """
+    غیرفعال کردن حساب فروشندگی توسط خود فروشنده (طبق داکیومنت دسترسی پنل قطع
+    می‌شود). تا وقتی سفارش باز دارد امکان‌پذیر نیست؛ فعال‌سازی دوباره با مدیر است.
+    """
+
+    if request.POST.get('confirm') != request.seller.shop_name:
+        messages.error(
+            request,
+            'برای غیرفعال کردن حساب، نام فروشگاه را دقیقاً وارد کنید.',
+        )
+        return redirect('seller_profile')
+
+    with transaction.atomic():
+        seller = SellerProfile.objects.select_for_update().get(pk=request.seller.pk)
+
+        has_open_orders = SellerOrder.objects.filter(
+            seller=seller,
+            status__in=OPEN_SELLER_ORDER_STATUSES,
+        ).exists()
+
+        if has_open_orders:
+            messages.error(
+                request,
+                'تا وقتی سفارش باز (پرداخت‌نشده یا در حال انجام) دارید، '
+                'نمی‌توانید حساب فروشندگی را غیرفعال کنید.',
+            )
+            return redirect('seller_profile')
+
+        seller.status = SellerProfile.Status.DEACTIVATED
+        seller.is_accepting_orders = False
+        seller._changed_by = request.user
+        seller.save(update_fields=['status', 'is_accepting_orders'])
+
+    messages.success(
+        request,
+        'حساب فروشندگی شما غیرفعال شد. برای فعال‌سازی دوباره با پشتیبانی چارسو تماس بگیرید.',
+    )
+    return redirect('seller_status')
 
 
 @seller_required

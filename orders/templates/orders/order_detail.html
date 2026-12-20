@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load price_tags %}
+{% load jalali %}
 
 {% block title %}سفارش #{{ order.pk }}{% endblock %}
 
@@ -16,7 +17,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-2xl font-extrabold text-ink">سفارش #{{ order.pk }}</h1>
-                    <p class="mt-1 text-xs text-muted">ثبت‌شده در {{ order.created_at|date:"Y/m/d - H:i" }}</p>
+                    <p class="mt-1 text-xs text-muted">ثبت‌شده در {{ order.created_at|jdatetime }}</p>
                 </div>
 
                 {% include 'orders/partials/order_status_badge.html' with order=order payable=is_payable %}
@@ -36,10 +37,10 @@
                 <div>
                     {% if order.paid_at %}
                         <p class="text-muted">زمان پرداخت</p>
-                        <p class="mt-1 font-bold text-ink">{{ order.paid_at|date:"Y/m/d - H:i" }}</p>
+                        <p class="mt-1 font-bold text-ink">{{ order.paid_at|jdatetime }}</p>
                     {% elif order.payment_expires_at %}
                         <p class="text-muted">مهلت پرداخت</p>
-                        <p class="mt-1 font-bold text-ink">{{ order.payment_expires_at|date:"Y/m/d - H:i" }}</p>
+                        <p class="mt-1 font-bold text-ink">{{ order.payment_expires_at|jdatetime }}</p>
                     {% endif %}
                 </div>
             </div>
@@ -47,7 +48,7 @@
             {% if is_payable %}
                 <div class="mt-5 rounded-2xl bg-amber-50 p-4">
                     <p class="text-sm leading-7 text-amber-700">
-                        موجودی این سفارش تا {{ order.payment_expires_at|date:"H:i" }} برای شما رزرو شده است.
+                        کالاهای این سفارش تا {{ order.payment_expires_at|jdatetime }} برای شما رزرو شده است.
                         بعد از پرداخت، سفارش برای فروشنده ارسال می‌شود.
                     </p>
 
@@ -76,6 +77,20 @@
             {% endif %}
         </div>
 
+        {% with req=order.custom_request %}
+            {% if req %}
+                <!-- سفارش اختصاصی -->
+                <div class="mt-6 rounded-3xl border border-line bg-white p-5 text-sm leading-7 shadow-sm sm:p-6">
+                    <p class="font-extrabold text-ink">✂️ سفارش اختصاصی</p>
+                    <p class="mt-1 text-muted">
+                        ساخته‌شده از درخواست #{{ req.pk }} — تحویل: <span class="font-bold text-ink">{{ req.confirmed_delivery_date|jdate_weekday }}</span>
+                    </p>
+                    {% if req.seller_note %}<p class="mt-1 text-muted">توضیح فروشنده: {{ req.seller_note }}</p>{% endif %}
+                    <a href="{{ req.get_absolute_url }}" class="mt-2 inline-block font-bold text-primary hover:underline">مشاهده درخواست و توضیحات</a>
+                </div>
+            {% endif %}
+        {% endwith %}
+
         <!-- سفارش هر فروشگاه -->
         <div class="mt-6 space-y-4">
             {% for seller_order in seller_orders %}
@@ -99,9 +114,12 @@
                                         {{ item.get_supply_type_display }} · تعداد: {{ item.quantity }}
                                         {% if item.preparation_days %} · آماده‌سازی {{ item.preparation_days }} روز{% endif %}
                                     </p>
+                                    {% if item.gift_packaging %}
+                                        <p class="mt-1 text-xs text-primary">🎁 با بسته‌بندی هدیه{% if item.gift_packaging_total %} ({{ item.gift_packaging_total|price }} تومان){% endif %}</p>
+                                    {% endif %}
                                 </div>
 
-                                <span class="shrink-0 font-semibold text-ink">{{ item.total_price|price }} تومان</span>
+                                <span class="shrink-0 font-semibold text-ink">{{ item.line_total|price }} تومان</span>
                             </div>
                         {% endfor %}
                     </div>
@@ -132,6 +150,37 @@
                         </p>
                     {% endif %}
 
+                    {% for refund in seller_order.refund_list %}
+                        <p class="mt-4 rounded-2xl bg-cream p-3 text-sm text-ink">
+                            بازپرداخت {{ refund.amount|price }} تومان ({{ refund.get_reason_display }}) — {{ refund.get_status_display }}
+                            {% if refund.reference %}· کد پیگیری: {{ refund.reference }}{% endif %}
+                        </p>
+                    {% endfor %}
+
+                    {% for dispute in seller_order.dispute_list %}
+                        <a href="{{ dispute.get_absolute_url }}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-line p-3 text-sm transition hover:border-primary">
+                            <span class="text-ink">اعتراض #{{ dispute.pk }}: {{ dispute.get_reason_display }}</span>
+                            {% include 'disputes/partials/status_badge.html' %}
+                        </a>
+                    {% endfor %}
+
+                    {% if seller_order.can_review or seller_order.can_dispute %}
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            {% if seller_order.can_review %}
+                                <a href="{% url 'reviews:review_order' seller_order.pk %}"
+                                   class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">
+                                    {% if seller_order.has_review %}ویرایش نظر{% else %}★ ثبت نظر و امتیاز{% endif %}
+                                </a>
+                            {% endif %}
+                            {% if seller_order.can_dispute %}
+                                <a href="{% url 'disputes:create' seller_order.pk %}"
+                                   class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-muted transition hover:border-primary hover:text-primary">
+                                    ثبت اعتراض
+                                </a>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
                     {% for status, label in seller_order.buyer_actions %}
                         <form method="post" action="{% url 'orders:confirm_delivery' seller_order.pk %}" class="mt-4">
                             {% csrf_token %}
@@ -148,7 +197,7 @@
                             <p class="text-xs font-bold text-muted">روند سفارش</p>
                             <ul class="mt-2 space-y-1 text-xs text-muted">
                                 {% for entry in seller_order.status_history.all %}
-                                    <li>{{ entry.created_at|date:"Y/m/d H:i" }} — {{ entry.get_to_status_display }}</li>
+                                    <li>{{ entry.created_at|jdatetime }} — {{ entry.get_to_status_display }}</li>
                                 {% endfor %}
                             </ul>
                         </div>

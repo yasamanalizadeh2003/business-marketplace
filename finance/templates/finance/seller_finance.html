@@ -1,0 +1,241 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags jalali %}
+
+{% block page_title %}درآمد و تسویه{% endblock %}
+{% block page_subtitle %}مبلغ فروش‌ها، دوره نگهداری، حساب بانکی و واریزهای فروشگاه{% endblock %}
+
+{% block panel_content %}
+
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">در دوره نگهداری</p>
+    <p class="mt-2 text-2xl font-extrabold text-ink">{{ balances.holding|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+    <p class="mt-1 text-xs text-muted">سفارش‌های تحویل‌شده‌ی {{ holding_days }} روز اخیر</p>
+  </div>
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">قابل تسویه</p>
+    {% if balances.available < 0 %}
+      <p class="mt-2 text-2xl font-extrabold text-red-600">−{{ balances.debt|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+      <p class="mt-1 text-xs text-muted">بابت بازپرداخت‌ها؛ از فروش‌های بعدی کم می‌شود.</p>
+    {% else %}
+      <p class="mt-2 text-2xl font-extrabold text-primary">{{ balances.available|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+      <p class="mt-1 text-xs text-muted">حداقل تسویه: {{ payout_min_amount|price }} تومان</p>
+    {% endif %}
+  </div>
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">در انتظار واریز</p>
+    <p class="mt-2 text-2xl font-extrabold text-ink">{{ balances.pending_payouts|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+    <p class="mt-1 text-xs text-muted">تسویه‌های ساخته‌شده که هنوز واریز نشده‌اند</p>
+  </div>
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">واریزشده تا امروز</p>
+    <p class="mt-2 text-2xl font-extrabold text-ink">{{ balances.paid|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+    <p class="mt-1 text-xs text-muted">جمع تسویه‌های واریزشده</p>
+  </div>
+</div>
+
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">تسویه چطور انجام می‌شود؟</h2>
+  <ol class="mt-3 space-y-2 text-sm leading-7 text-muted">
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۱</span><span>پرداخت خریدار تا تحویل سفارش نزد چارسو می‌ماند.</span></li>
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۲</span><span>بعد از تأیید تحویل توسط خریدار (یا تأیید خودکار، اگر خریدار پس از ارسال تأیید نکند)، مبلغ سفارش منهای کمیسیون {{ holding_days }} روز در دوره نگهداری می‌ماند تا اعتراض‌های احتمالی بررسی شود.</span></li>
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۳</span><span>بعد از آن مبلغ «قابل تسویه» می‌شود و وقتی به {{ payout_min_amount|price }} تومان برسد، به حساب پیش‌فرض تأییدشده‌ی شما واریز می‌شود.</span></li>
+  </ol>
+  {% if not default_account %}
+    <p class="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold leading-7 text-amber-700">
+      برای دریافت تسویه، حساب بانکی خود را ثبت کنید؛ بعد از تأیید مدیر، واریزها به آن انجام می‌شود.
+    </p>
+  {% endif %}
+</section>
+
+<div class="grid gap-6 lg:grid-cols-2">
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">حساب‌های بانکی</h2>
+
+    {% if accounts %}
+      <div class="mt-4 space-y-3">
+        {% for account in accounts %}
+          <div class="rounded-2xl border border-line p-4 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="font-bold text-ink" dir="ltr">{{ account.iban }}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                {% if account.is_default %}
+                  <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">پیش‌فرض</span>
+                {% endif %}
+                {% if account.status == 'VERIFIED' %}
+                  <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">تأییدشده</span>
+                {% elif account.status == 'PENDING' %}
+                  <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">در انتظار تأیید</span>
+                {% else %}
+                  <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-600">ردشده</span>
+                {% endif %}
+              </div>
+            </div>
+            <p class="mt-2 text-muted">{{ account.owner_name }}{% if account.bank_name %} · {{ account.bank_name }}{% endif %}</p>
+            {% if account.status == 'REJECTED' and account.rejection_reason %}
+              <p class="mt-2 text-xs font-medium text-red-600">دلیل: {{ account.rejection_reason }}</p>
+            {% endif %}
+
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              {% if account.status == 'VERIFIED' and not account.is_default %}
+                <form method="post" action="{% url 'finance:bank_account_default' account.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline">پیش‌فرض شود</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'finance:bank_account_remove' account.pk %}" onsubmit="return confirm('این حساب حذف شود؟');">
+                {% csrf_token %}
+                <button type="submit" class="text-xs font-bold text-muted transition hover:text-primary">حذف</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="mt-3 text-sm text-muted">هنوز حساب بانکی ثبت نکرده‌اید.</p>
+    {% endif %}
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">افزودن حساب بانکی</h2>
+    <p class="mt-1 text-xs leading-6 text-muted">شبا باید به نام خودتان باشد؛ مدیر چارسو قبل از اولین واریز آن را بررسی می‌کند.</p>
+
+    <form method="post" action="{% url 'finance:bank_account_add' %}" class="mt-4 space-y-4" novalidate>
+      {% csrf_token %}
+
+      {% for error in form.non_field_errors %}
+        <p class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{{ error }}</p>
+      {% endfor %}
+
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-bold text-ink">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}
+            <p class="mt-1 text-xs font-medium text-red-600">{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+
+      <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-primary-dark">
+        ثبت حساب
+      </button>
+    </form>
+  </section>
+</div>
+
+{% if holding_orders %}
+<section class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  <div class="px-5 pt-5 sm:px-6">
+    <h2 class="text-lg font-extrabold text-ink">در دوره نگهداری</h2>
+    <p class="mt-1 text-xs text-muted">اگر برای سفارشی اعتراض باز باشد، تا پایان رسیدگی در این بخش می‌ماند.</p>
+  </div>
+  <div class="mt-4 overflow-x-auto">
+    <table class="w-full min-w-[640px] text-right text-sm">
+      <thead class="bg-cream text-xs text-muted">
+        <tr>
+          <th class="px-4 py-3 font-bold">سفارش</th>
+          <th class="px-4 py-3 font-bold">تحویل</th>
+          <th class="px-4 py-3 font-bold">سهم شما</th>
+          <th class="px-4 py-3 font-bold">قابل تسویه از</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for seller_order in holding_orders %}
+          <tr class="transition hover:bg-cream/50">
+            <td class="px-4 py-3">
+              <a href="{% url 'seller_order_detail' seller_order.pk %}" class="font-bold text-ink transition hover:text-primary">#{{ seller_order.order_id }}</a>
+            </td>
+            <td class="px-4 py-3 text-muted">{{ seller_order.delivered_at|jdate }}</td>
+            <td class="px-4 py-3 font-bold text-primary">{{ seller_order.net_amount|price }} <span class="text-xs font-normal text-muted">تومان</span></td>
+            <td class="px-4 py-3 text-muted">{{ seller_order.settlement_available_at|jdate }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  <div class="px-5 pt-5 sm:px-6">
+    <h2 class="text-lg font-extrabold text-ink">تسویه‌ها</h2>
+  </div>
+  {% if payouts %}
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">تاریخ</th>
+            <th class="px-4 py-3 font-bold">مبلغ</th>
+            <th class="px-4 py-3 font-bold">شبا</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+            <th class="px-4 py-3 font-bold">کد پیگیری</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for payout in payouts %}
+            <tr>
+              <td class="px-4 py-3 text-muted">{{ payout.created_at|jdate }}</td>
+              <td class="px-4 py-3 font-bold text-ink">{{ payout.amount|price }} <span class="text-xs font-normal text-muted">تومان</span></td>
+              <td class="px-4 py-3 text-muted" dir="ltr">{{ payout.iban|slice:":6" }}…{{ payout.iban|slice:"-4:" }}</td>
+              <td class="px-4 py-3">
+                {% if payout.status == 'PAID' %}
+                  <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">واریز شد{% if payout.paid_at %} · {{ payout.paid_at|jdate_short }}{% endif %}</span>
+                {% elif payout.status == 'PENDING' %}
+                  <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">در انتظار واریز</span>
+                {% else %}
+                  <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">لغو شد</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-muted" dir="ltr">{{ payout.reference|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="px-5 pb-4 pt-3 text-sm text-muted sm:px-6">هنوز تسویه‌ای انجام نشده است.</p>
+  {% endif %}
+</section>
+
+<section class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  <div class="px-5 pt-5 sm:px-6">
+    <h2 class="text-lg font-extrabold text-ink">گردش حساب</h2>
+    <p class="mt-1 text-xs text-muted">هر فروش، کمیسیون، بازپرداخت و تسویه یک ردیف جدا دارد.</p>
+  </div>
+  {% if entries %}
+    <div class="mt-4 divide-y divide-line">
+      {% for entry in entries %}
+        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-6">
+          <div class="min-w-0">
+            <p class="font-semibold text-ink">{{ entry.description }}</p>
+            <p class="mt-1 text-xs text-muted">{{ entry.get_entry_type_display }} · {{ entry.created_at|jdatetime }}</p>
+          </div>
+          {% if entry.credit %}
+            <p class="font-bold text-green-700" dir="ltr">+{{ entry.credit|price }}</p>
+          {% else %}
+            <p class="font-bold text-red-600" dir="ltr">−{{ entry.debit|price }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if entries.has_other_pages %}
+      <div class="flex items-center justify-center gap-3 border-t border-line px-4 py-3 text-sm">
+        {% if entries.has_previous %}
+          <a href="?page={{ entries.previous_page_number }}" class="font-semibold text-primary hover:underline">قبلی</a>
+        {% endif %}
+        <span class="text-muted">صفحه {{ entries.number }} از {{ entries.paginator.num_pages }}</span>
+        {% if entries.has_next %}
+          <a href="?page={{ entries.next_page_number }}" class="font-semibold text-primary hover:underline">بعدی</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="px-5 pb-4 pt-3 text-sm text-muted sm:px-6">هنوز فروشی تحویل نشده است.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% load price_tags jalali %}
+
+{% block title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="min-h-screen bg-cream py-10">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+
+        <a href="{% url 'custom_orders:list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">
+            ← درخواست‌های اختصاصی من
+        </a>
+
+        <div class="mt-4 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl font-extrabold text-ink">درخواست اختصاصی #{{ req.pk }}</h1>
+                    <p class="mt-1 text-sm text-muted">
+                        {{ req.product_title }} از
+                        <a href="{{ req.seller.get_absolute_url }}" class="font-semibold text-ink hover:text-primary">{{ req.seller.shop_name }}</a>
+                    </p>
+                </div>
+                {% include 'custom_orders/partials/status_badge.html' %}
+            </div>
+
+            {% if req.status == 'PENDING' %}
+                <p class="mt-5 rounded-2xl bg-amber-50 p-4 text-sm leading-7 text-amber-700">
+                    فروشنده تا {{ req.seller_deadline|jdatetime }} به درخواست شما پاسخ می‌دهد. نتیجه را در اعلان‌ها هم می‌بینید.
+                </p>
+            {% elif req.status == 'ACCEPTED' %}
+                <div class="mt-5 rounded-2xl bg-gold-soft p-4 text-sm leading-7 text-ink">
+                    <p class="font-bold">فروشنده درخواست شما را پذیرفت.</p>
+                    <p class="mt-1">
+                        مبلغ کل: <span class="font-bold">{{ req.order.total_price|price }} تومان</span>
+                        ({{ req.unit_price|price }} تومان × {{ req.quantity }} + ارسال {{ req.shipping_cost|price }} تومان) —
+                        تحویل: <span class="font-bold">{{ req.confirmed_delivery_date|jdate_weekday }}</span>
+                    </p>
+                    {% if req.seller_note %}<p class="mt-2">توضیح فروشنده: {{ req.seller_note }}</p>{% endif %}
+                    <p class="mt-2 text-xs text-muted">مهلت پرداخت: {{ req.buyer_deadline|jdatetime }}. بعد از آن، سفارش لغو و ظرفیت آزاد می‌شود.</p>
+
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        {% if is_payable %}
+                            <form method="post" action="{% url 'orders:payment_start' req.order_id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">پرداخت و قطعی‌کردن سفارش</button>
+                            </form>
+                        {% endif %}
+                        <a href="{% url 'orders:order_detail' req.order_id %}" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">
+                            جزئیات سفارش #{{ req.order_id }}
+                        </a>
+                    </div>
+                </div>
+            {% elif req.status == 'CONVERTED' %}
+                <div class="mt-5 rounded-2xl bg-green-50 p-4 text-sm leading-7 text-green-700">
+                    پرداخت انجام شد و سفارش #{{ req.order_id }} در حال انجام است. تحویل: {{ req.confirmed_delivery_date|jdate_weekday }}.
+                    <a href="{% url 'orders:order_detail' req.order_id %}" class="font-bold underline">پیگیری سفارش</a>
+                </div>
+            {% elif req.status == 'REJECTED' %}
+                <p class="mt-5 rounded-2xl bg-red-50 p-4 text-sm leading-7 text-red-700">
+                    فروشنده این درخواست را رد کرد. دلیل: {{ req.rejection_reason }}
+                </p>
+            {% endif %}
+
+            <div class="mt-5 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
+                <div>
+                    <p class="text-muted">تعداد</p>
+                    <p class="mt-1 font-bold text-ink">{{ req.quantity }}</p>
+                </div>
+                <div>
+                    <p class="text-muted">تاریخ تحویل درخواستی</p>
+                    <p class="mt-1 font-bold text-ink">{{ req.requested_delivery_date|jdate_weekday }}</p>
+                </div>
+                <div>
+                    <p class="text-muted">قیمت</p>
+                    <p class="mt-1 font-bold text-ink">
+                        {% if req.unit_price %}{{ req.unit_price|price }} تومان هر عدد{% else %}توافقی (فروشنده اعلام می‌کند){% endif %}
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-5 border-t border-line pt-5">
+                <p class="text-sm text-muted">توضیحات شما</p>
+                <p class="mt-2 whitespace-pre-line text-sm leading-7 text-ink">{{ req.description }}</p>
+            </div>
+
+            {% if images %}
+                <div class="mt-5 flex flex-wrap gap-3">
+                    {% for image in images %}
+                        <a href="{{ image.get_absolute_url }}" target="_blank" rel="noopener">
+                            <img src="{{ image.get_absolute_url }}" alt="تصویر نمونه" class="h-24 w-24 rounded-2xl border border-line object-cover">
+                        </a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="mt-5 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-2">
+                <div>
+                    <p class="text-muted">آدرس تحویل</p>
+                    <p class="mt-1 leading-7 text-ink">{{ req.province_name }}، {{ req.city_name }}، {{ req.address_text }}{% if req.plaque %}، پلاک {{ req.plaque }}{% endif %}{% if req.unit %}، واحد {{ req.unit }}{% endif %}</p>
+                </div>
+                <div>
+                    <p class="text-muted">روش ارسال</p>
+                    <p class="mt-1 text-ink">{{ req.shipping_method_name }} — {% if req.shipping_cost %}{{ req.shipping_cost|price }} تومان{% else %}رایگان{% endif %}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+            <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+                <h2 class="mb-4 font-bold text-ink">روند درخواست</h2>
+                {% include 'custom_orders/partials/timeline.html' %}
+            </div>
+
+            {% if can_cancel %}
+                <div class="h-fit rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+                    <h2 class="font-bold text-ink">لغو درخواست</h2>
+                    <p class="mt-2 text-sm leading-7 text-muted">
+                        {% if req.status == 'ACCEPTED' %}
+                            اگر قیمت یا زمان تحویل را نمی‌پذیرید، سفارش را پیش از پرداخت لغو کنید تا ظرفیت فروشنده آزاد شود.
+                        {% else %}
+                            تا پیش از پاسخ فروشنده می‌توانید درخواست را لغو کنید.
+                        {% endif %}
+                    </p>
+                    <form method="post" action="{% url 'custom_orders:cancel' req.pk %}" class="mt-4">
+                        {% csrf_token %}
+                        <button type="submit" class="rounded-full border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-white">
+                            لغو درخواست
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

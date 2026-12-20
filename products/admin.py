@@ -1,10 +1,12 @@
 
+from django import forms
 from django.contrib import admin
 from django.db.models import Prefetch
 
 from .models import (
     Category,
     Product,
+    ProductStatusHistory,
     ProductImage,
     ProductAttribute,
     CategoryAttribute,
@@ -249,12 +251,48 @@ class ProductAttributeValueInline(admin.TabularInline):
 # مدیریت محصول
 # --------------------------------------------------
 
+class ProductAdminForm(forms.ModelForm):
+
+    class Meta:
+        model = Product
+        fields = '__all__'
+
+    def clean(self):
+        cleaned = super().clean()
+
+        if (
+            cleaned.get('status') == Product.Status.REJECTED
+            and not (cleaned.get('rejection_reason') or '').strip()
+        ):
+            self.add_error(
+                'rejection_reason',
+                'برای رد محصول، دلیل آن را بنویسید تا فروشنده بتواند اصلاحش کند.',
+            )
+
+        return cleaned
+
+
+class ProductStatusHistoryInline(admin.TabularInline):
+    model = ProductStatusHistory
+    extra = 0
+    can_delete = False
+    fields = ('created_at', 'from_status', 'to_status', 'changed_by', 'reason')
+    readonly_fields = fields
+    verbose_name_plural = 'تاریخچه وضعیت'
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductAdminForm
+    actions = ['approve_products']
     inlines = [
         ProductImageInline,
         ProductVariantInline,
         ProductAttributeValueInline,
+        ProductStatusHistoryInline,
     ]
 
     list_display = (
@@ -340,6 +378,27 @@ class ProductAdmin(admin.ModelAdmin):
                 to_attr='admin_default_variants',
             )
         )
+
+    def save_model(self, request, obj, form, change):
+        # برای ثبت تغییردهنده در تاریخچه وضعیت
+        obj._changed_by = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description='تأیید محصولات انتخاب‌شده')
+    def approve_products(self, request, queryset):
+        count = 0
+
+        # هر محصول جدا ذخیره می‌شود تا تاریخچه و اعلان ثبت شود.
+        for product in queryset.select_related('seller__user').exclude(
+            status=Product.Status.APPROVED,
+        ):
+            product.status = Product.Status.APPROVED
+            product.rejection_reason = ''
+            product._changed_by = request.user
+            product.save(update_fields=['status', 'rejection_reason'])
+            count += 1
+
+        self.message_user(request, f'{count} محصول تأیید شد.')
 
     # قیمت و موجودی از تنوع پیش‌فرض خوانده می‌شود، نه از خود محصول.
     def _default_variant(self, obj):

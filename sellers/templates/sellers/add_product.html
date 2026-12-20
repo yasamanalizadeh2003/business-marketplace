@@ -69,6 +69,14 @@
             </div>
         {% endif %}
 
+        <!-- خطای فیلدهایی که در صفحه جای جدا ندارند (اسکریپت پایین پر می‌کند) -->
+        <div id="other-errors"
+             role="alert"
+             class="mb-5 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700"></div>
+
+        {{ form.errors.get_json_data|json_script:"product-form-errors" }}
+        {{ variant_form.errors.get_json_data|json_script:"variant-form-errors" }}
+
         <!-- مرحله اول -->
         <section data-step="1"
                  class="space-y-7 rounded-[30px] border border-[#EFE5D6] bg-white p-6 shadow-sm sm:p-8">
@@ -379,6 +387,24 @@
                         {% render_field variant_form.preparation_days class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۳" %}
 
                         {% include 'includes/field_error.html' with field=variant_form.preparation_days %}
+                    </div>
+
+                    <!-- ظرفیت تولید روزانه -->
+                    <div class="group {% if variant_form.daily_preorder_capacity.errors %}is-invalid{% endif %}"
+                         data-field="daily_preorder_capacity">
+
+                        <label for="{{ variant_form.daily_preorder_capacity.id_for_label }}"
+                               class="mb-2 block text-sm font-extrabold text-ink">
+                            روزی چند عدد سفارش سفارشی می‌پذیرید؟
+                        </label>
+
+                        {% render_field variant_form.daily_preorder_capacity class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۵" %}
+
+                        <p class="mt-2 text-xs leading-6 text-muted">
+                            ظرفیت تولید روزانه؛ در هر روز بیشتر از این تعداد سفارش سفارشی برای این محصول ثبت نمی‌شود.
+                        </p>
+
+                        {% include 'includes/field_error.html' with field=variant_form.daily_preorder_capacity %}
                     </div>
 
                     <!-- حداقل و حداکثر سفارش -->
@@ -727,6 +753,7 @@
             'preorder_pricing_type',
             'preorder_price',
             'preparation_days',
+            'daily_preorder_capacity',
             'preorder_min_qty',
             'preorder_max_qty'
         ],
@@ -788,6 +815,7 @@
                 const pricing = val('preorder_pricing_type');
                 const price = num('preorder_price');
                 const days = num('preparation_days');
+                const capacity = num('daily_preorder_capacity');
                 const min = num('preorder_min_qty');
                 const max = num('preorder_max_qty');
 
@@ -807,6 +835,11 @@
                 if (!days || Number(days) <= 0) {
                     errs.preparation_days =
                         'مدت آماده‌سازی باید حداقل یک روز باشد.';
+                }
+
+                if (!capacity || Number(capacity) <= 0) {
+                    errs.daily_preorder_capacity =
+                        'بنویسید روزی چند عدد سفارش سفارشی می‌پذیرید (حداقل ۱).';
                 }
 
                 if (min !== '' && Number(min) <= 0) {
@@ -1226,6 +1259,12 @@
                 2
             ]);
 
+            rows.push([
+                'ظرفیت روزانه',
+                fa(num('daily_preorder_capacity') || 0) + ' ' + unit + ' در روز',
+                2
+            ]);
+
             const min = num('preorder_min_qty');
             const max = num('preorder_max_qty');
 
@@ -1565,6 +1604,30 @@
     });
 
     applyModes();
+
+    /* خطای فیلدهایی که در صفحه جای نمایش ندارند؛ تا هیچ خطایی بی‌صدا گم نشود */
+
+    const otherErrors = $('#other-errors');
+
+    ['product-form-errors', 'variant-form-errors'].forEach(id => {
+
+        const holder = document.getElementById(id);
+
+        if (!holder) return;
+
+        Object.entries(JSON.parse(holder.textContent)).forEach(([name, list]) => {
+
+            if (name === '__all__' || $('[data-error="' + name + '"]')) return;
+
+            list.forEach(item => {
+                const p = document.createElement('p');
+                p.textContent = item.message;
+                otherErrors.appendChild(p);
+            });
+        });
+    });
+
+    otherErrors.classList.toggle('hidden', !otherErrors.children.length);
 
     const firstErr = $$('[data-error]').find(p =>
         !p.classList.contains('hidden') &&

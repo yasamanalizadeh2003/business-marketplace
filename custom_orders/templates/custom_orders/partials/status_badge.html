@@ -1,0 +1,13 @@
+{% if req.status == 'PENDING' %}
+    <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">در انتظار پاسخ فروشنده</span>
+{% elif req.status == 'ACCEPTED' %}
+    <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">پذیرفته‌شده؛ منتظر پرداخت</span>
+{% elif req.status == 'CONVERTED' %}
+    <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">تبدیل به سفارش</span>
+{% elif req.status == 'REJECTED' %}
+    <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">ردشده</span>
+{% elif req.status == 'CANCELLED' %}
+    <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">لغوشده</span>
+{% else %}
+    <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">منقضی‌شده</span>
+{% endif %}

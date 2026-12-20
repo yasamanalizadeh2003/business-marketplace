@@ -71,7 +71,7 @@
                         </div>
 
                         <a
-                            href="{% url 'users:address_create' %}"
+                            href="{% url 'users:address_create' %}?next={% url 'orders:checkout' %}"
                             class="mt-4 inline-flex text-sm font-semibold text-[#790F29] hover:underline"
                         >
                             + افزودن آدرس جدید
@@ -113,6 +113,12 @@
                                         <p class="mt-1 text-xs text-[#8A817A]">
                                             تعداد: {{ item.quantity }}
                                         </p>
+
+                                        {% if item.gift_packaging and item.variant.product.supports_gift_packaging %}
+                                        <p class="mt-1 text-xs text-[#790F29]">
+                                            🎁 با بسته‌بندی هدیه{% if item.gift_total %} ({{ item.gift_total|floatformat:0 }} تومان){% endif %}
+                                        </p>
+                                        {% endif %}
 
                                         <span class="mt-2 inline-flex rounded-full bg-[#F8EFE8] px-2 py-1 text-xs text-[#790F29]">
                                             {% if item.supply_type == 'STOCK' %}
@@ -177,7 +183,7 @@
 
                             <div class="flex items-center justify-between border-t border-[#ECE3D8] bg-[#FFFCF8] px-5 py-4">
                                 <span class="text-sm text-[#8A817A]">
-                                    جمع محصولات این فروشگاه
+                                    جمع این فروشگاه (بدون هزینه ارسال)
                                 </span>
                                 <span class="font-bold text-[#2B2622]">
                                     {{ seller_data.subtotal|floatformat:0 }}
@@ -221,9 +227,18 @@
                     <div class="mt-4 flex items-center justify-between text-sm text-[#8A817A]">
                         <span>جمع محصولات</span>
                         <span class="font-semibold text-[#2B2622]">
-                            {{ total_price|floatformat:0 }} تومان
+                            {{ products_total|floatformat:0 }} تومان
                         </span>
                     </div>
+
+                    {% if gift_total %}
+                    <div class="mt-4 flex items-center justify-between text-sm text-[#8A817A]">
+                        <span>بسته‌بندی هدیه</span>
+                        <span class="font-semibold text-[#2B2622]">
+                            {{ gift_total|floatformat:0 }} تومان
+                        </span>
+                    </div>
+                    {% endif %}
 
                     <div class="mt-4 border-t border-[#ECE3D8] pt-4">
                         <p class="text-xs leading-6 text-[#8A817A]">

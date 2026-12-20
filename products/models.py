@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
 from core.utils.slug import generate_unique_slug
@@ -388,13 +389,155 @@ class Product(models.Model):
             )
 
         sync_soft_delete_timestamp(self, kwargs)
+
+        is_new = self._state.adding
+        update_fields = kwargs.get('update_fields')
+        status_saved = update_fields is None or 'status' in update_fields
+        previous_status = '' if is_new else self._previous_status()
+
         super().save(*args, **kwargs)
+
+        if status_saved and (is_new or previous_status != self.status):
+            self._record_status_change(previous_status)
+            self._loaded_status = self.status
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+
+        if 'status' in field_names:
+            instance._loaded_status = values[field_names.index('status')]
+
+        return instance
+
+    def _previous_status(self):
+        if hasattr(self, '_loaded_status'):
+            return self._loaded_status
+
+        return (
+            Product.objects
+            .filter(pk=self.pk)
+            .values_list('status', flat=True)
+            .first()
+        ) or ''
+
+    def _record_status_change(self, from_status):
+        """
+        ثبت تاریخچه و اعلان تغییر وضعیت محصول.
+        کسی که تغییر را انجام داده با ‎instance._changed_by‎ مشخص می‌شود.
+        """
+        from core.notifications import SELLER, notify, notify_staff
+
+        changed_by = getattr(self, '_changed_by', None)
+
+        ProductStatusHistory.objects.create(
+            product=self,
+            from_status=from_status,
+            to_status=self.status,
+            changed_by=changed_by,
+            reason=self.rejection_reason if self.status == self.Status.REJECTED else '',
+        )
+
+        seller_user = self.seller.user
+        by_owner = changed_by is not None and changed_by.pk == seller_user.pk
+
+        if self.status == self.Status.APPROVED and not by_owner:
+            notify(
+                seller_user,
+                f'محصول «{self.title}» تأیید شد',
+                'این محصول حالا در چارسو به خریداران نمایش داده می‌شود.',
+                self.get_absolute_url(),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.REJECTED:
+            notify(
+                seller_user,
+                f'محصول «{self.title}» رد شد',
+                self.rejection_reason,
+                reverse('seller_product_edit', args=[self.pk]),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.INACTIVE and not by_owner:
+            notify(
+                seller_user,
+                f'محصول «{self.title}» توسط مدیر غیرفعال شد',
+                'برای اطلاع از دلیل با پشتیبانی چارسو تماس بگیرید.',
+                reverse('seller_products'),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.PENDING:
+            notify_staff(
+                (
+                    f'محصول جدید برای بررسی: «{self.title}»'
+                    if not from_status
+                    else f'محصول «{self.title}» ویرایش شد و منتظر بررسی دوباره است'
+                ),
+                f'فروشگاه «{self.seller.shop_name}»',
+                reverse('admin:products_product_change', args=[self.pk]),
+            )
+
+    def deactivated_by_admin(self):
+        """آیا آخرین غیرفعال‌سازی را کسی غیر از خود فروشنده انجام داده؟"""
+
+        last = (
+            self.status_history
+            .filter(to_status=self.Status.INACTIVE)
+            .order_by('-created_at', '-id')
+            .first()
+        )
+
+        return last is not None and last.changed_by_id != self.seller.user_id
 
     def get_absolute_url(self):
         return reverse(
             'products:product_detail',
             kwargs={'pk': self.pk}
         )
+
+
+class ProductStatusHistory(models.Model):
+    """تاریخچه تغییر وضعیت محصول (تأیید، رد، غیرفعال‌سازی، بررسی دوباره)."""
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name='status_history',
+        verbose_name='محصول',
+    )
+
+    from_status = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=Product.Status.choices,
+        verbose_name='وضعیت قبلی',
+    )
+
+    to_status = models.CharField(
+        max_length=10,
+        choices=Product.Status.choices,
+        verbose_name='وضعیت جدید',
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='product_status_changes',
+        verbose_name='تغییردهنده',
+    )
+
+    reason = models.TextField(blank=True, verbose_name='دلیل')
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان')
+
+    class Meta:
+        verbose_name = 'تاریخچه وضعیت محصول'
+        verbose_name_plural = 'تاریخچه وضعیت محصولات'
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.product}: {self.from_status or "—"} → {self.to_status}'
 
 
 
@@ -989,7 +1132,18 @@ class ProductAttributeValue(models.Model):
             )
         ]
 
+    def _normalize_blank_text(self):
+        # فرم پنل مدیریت برای کادر متنِ خالی رشته خالی می‌فرستد، نه None؛
+        # بدون این، ویژگی‌های عددی/گزینه‌ای «دو مقدار» حساب می‌شدند.
+        if self.value_text is not None and not str(self.value_text).strip():
+            self.value_text = None
+
+    def save(self, *args, **kwargs):
+        self._normalize_blank_text()
+        super().save(*args, **kwargs)
+
     def clean(self):
+        self._normalize_blank_text()
         super().clean()
 
         if not self.product_id or not self.category_attribute_id:
@@ -1151,7 +1305,17 @@ class VariantAttributeValue(models.Model):
             )
         ]
 
+    def _normalize_blank_text(self):
+        # مثل ProductAttributeValue: کادر متن خالی یعنی «بدون مقدار متنی»
+        if self.value_text is not None and not str(self.value_text).strip():
+            self.value_text = None
+
+    def save(self, *args, **kwargs):
+        self._normalize_blank_text()
+        super().save(*args, **kwargs)
+
     def clean(self):
+        self._normalize_blank_text()
         super().clean()
 
         if not self.variant_id or not self.category_attribute_id:

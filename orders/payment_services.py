@@ -9,8 +9,10 @@ import logging
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
+from core.notifications import BUYER, SELLER, notify
 from orders.gateways import GatewayError, get_gateway
 from orders.models import (
     InventoryReservation,
@@ -161,7 +163,26 @@ def process_callback(*, authority, status):
 
         payment.save()
 
+        if payment.status in Payment.NEEDS_REFUND_STATUSES:
+            _notify_refund_needed(order, payment)
+
     return payment
+
+
+def _notify_refund_needed(order, payment):
+    notify(
+        order.user,
+        f'پرداخت سفارش #{order.pk} برگشت داده می‌شود',
+        'مبلغ پرداختی شما دریافت شد ولی سفارش قابل ثبت نهایی نبود. '
+        'این مبلغ توسط پشتیبانی چارسو به حساب شما برگردانده می‌شود.',
+        reverse('orders:order_detail', args=[order.pk]),
+        audience=BUYER,
+    )
+
+    # ثبت بازپرداخت در انتظار؛ مدیرها اعلان آن را از همین ثبت می‌گیرند.
+    from disputes.services import refund_for_late_payment
+
+    refund_for_late_payment(payment)
 
 
 def _finalize_paid_order(order, payment, now):
@@ -178,20 +199,63 @@ def _finalize_paid_order(order, payment, now):
     seller_orders = list(
         SellerOrder.objects
         .select_for_update()
+        .select_related('seller__user')
         .filter(order=order, status=SellerOrder.Status.PENDING_PAYMENT)
         .order_by('id')
     )
 
+    # سفارش اختصاصی را فروشنده قبلاً پذیرفته؛ طبق داکیومنت مستقیم «پذیرفته‌شده» می‌شود.
+    from custom_orders.services import custom_request_for_order
+
+    custom_request = custom_request_for_order(order)
+
+    if custom_request:
+        target_status = SellerOrder.Status.ACCEPTED
+        history_note = 'پرداخت موفق؛ سفارش اختصاصی از قبل توسط فروشنده پذیرفته شده بود'
+    else:
+        target_status = SellerOrder.Status.PENDING
+        history_note = 'پرداخت موفق'
+
     for seller_order in seller_orders:
-        seller_order.status = SellerOrder.Status.PENDING
+        seller_order.status = target_status
         seller_order.save(update_fields=['status', 'updated_at'])
 
         SellerOrderStatusHistory.objects.create(
             seller_order=seller_order,
             from_status=SellerOrder.Status.PENDING_PAYMENT,
-            to_status=SellerOrder.Status.PENDING,
-            note='پرداخت موفق',
+            to_status=target_status,
+            note=history_note,
         )
+
+        if custom_request:
+            notify(
+                seller_order.seller.user,
+                f'سفارش اختصاصی #{seller_order.pk} پرداخت شد',
+                'خریدار مبلغ را پرداخت کرد. آماده‌سازی را طبق تاریخ تحویل تأییدشده شروع کنید.',
+                reverse('seller_order_detail', args=[seller_order.pk]),
+                audience=SELLER,
+            )
+        else:
+            notify(
+                seller_order.seller.user,
+                f'سفارش جدید #{seller_order.pk}',
+                'این سفارش پرداخت شده و منتظر بررسی و پذیرش شماست.',
+                reverse('seller_order_detail', args=[seller_order.pk]),
+                audience=SELLER,
+            )
+
+    if custom_request:
+        from custom_orders.services import mark_converted
+
+        mark_converted(custom_request, actor=order.user)
+
+    notify(
+        order.user,
+        f'پرداخت سفارش #{order.pk} موفق بود',
+        'سفارش شما برای فروشنده ارسال شد. وضعیت آن را از «سفارش‌های من» دنبال کنید.',
+        reverse('orders:order_detail', args=[order.pk]),
+        audience=BUYER,
+    )
 
     reservations = list(
         InventoryReservation.objects

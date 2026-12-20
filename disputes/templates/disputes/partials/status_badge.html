@@ -1,0 +1,9 @@
+{% if dispute.status == 'OPEN' %}
+    <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">در حال رسیدگی</span>
+{% elif dispute.status == 'RESOLVED_BUYER' %}
+    <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">به نفع خریدار</span>
+{% elif dispute.status == 'RESOLVED_SELLER' %}
+    <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-ink">به نفع فروشنده</span>
+{% else %}
+    <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">پس گرفته شد</span>
+{% endif %}

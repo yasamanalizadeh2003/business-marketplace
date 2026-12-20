@@ -1,0 +1,80 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags jalali %}
+
+{% block page_title %}سفارش‌های اختصاصی{% endblock %}
+{% block page_subtitle %}درخواست‌های خریداران را بررسی کنید؛ با پذیرش شما سفارش برای پرداخت خریدار ساخته می‌شود.{% endblock %}
+
+{% block panel_content %}
+
+<div class="flex flex-wrap items-center gap-2">
+  {% for item in filters %}
+    <a href="?filter={{ item.key }}"
+       class="rounded-full px-4 py-2 text-sm font-semibold transition {% if current == item.key %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
+      {{ item.label }}{% if item.count %} ({{ item.count }}){% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if requests %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">درخواست</th>
+            <th class="px-4 py-3 font-bold">مشتری</th>
+            <th class="px-4 py-3 font-bold">تعداد</th>
+            <th class="px-4 py-3 font-bold">تحویل درخواستی</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+            <th class="px-4 py-3 font-bold">عملیات</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for req in requests %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <p class="font-bold text-ink">{{ req.product_title }}</p>
+                <p class="mt-1 text-xs text-muted">#{{ req.pk }} · {{ req.created_at|jdatetime }}</p>
+              </td>
+              <td class="px-4 py-3 text-muted">{{ req.buyer.get_full_name|default:req.buyer.phone_number }}</td>
+              <td class="px-4 py-3 text-muted">{{ req.quantity }}</td>
+              <td class="px-4 py-3 text-muted">{{ req.requested_delivery_date|jdate }}</td>
+              <td class="px-4 py-3">
+                {% include 'custom_orders/partials/status_badge.html' %}
+                {% if req.status == 'PENDING' %}
+                  <p class="mt-1 text-xs text-muted">پاسخ تا {{ req.seller_deadline|jdatetime }}</p>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3">
+                <a href="{{ req.get_seller_url }}" class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline">
+                  {% if req.status == 'PENDING' %}بررسی و پاسخ{% else %}جزئیات{% endif %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if requests.has_other_pages %}
+      <nav class="flex items-center justify-center gap-2 border-t border-line p-4 text-sm">
+        {% if requests.has_previous %}
+          <a href="?filter={{ current }}&page={{ requests.previous_page_number }}" class="rounded-full border border-line px-4 py-2 font-semibold text-ink hover:text-primary">قبلی</a>
+        {% endif %}
+        <span class="px-3 text-muted">صفحه {{ requests.number }} از {{ requests.paginator.num_pages }}</span>
+        {% if requests.has_next %}
+          <a href="?filter={{ current }}&page={{ requests.next_page_number }}" class="rounded-full border border-line px-4 py-2 font-semibold text-ink hover:text-primary">بعدی</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="px-6 py-14 text-center">
+      <p class="font-bold text-ink">درخواستی در این بخش نیست.</p>
+      <p class="mt-2 text-sm leading-7 text-muted">
+        خریداران برای محصولات «سفارشی» شما (پیش‌سفارش با قیمت توافقی، یا قیمت ثابت وقتی «پذیرش سفارش اختصاصی» روشن است) درخواست می‌فرستند.
+      </p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "sellers/panel_base.html" %}
+{% load jalali %}
+
+{% block page_title %}نظرات مشتریان{% endblock %}
+{% block page_subtitle %}امتیاز فروشگاه و نظر خریداران درباره محصولاتتان{% endblock %}
+
+{% block panel_content %}
+
+<div class="grid gap-4 sm:grid-cols-2">
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">امتیاز فروشگاه</p>
+    <p class="mt-2 text-2xl font-extrabold text-ink">
+      {% if seller.rating_count %}{{ seller.rating_avg|floatformat:1 }} <span class="text-base text-gold">★</span>{% else %}—{% endif %}
+    </p>
+    <p class="mt-1 text-xs text-muted">از {{ seller.rating_count }} نظر</p>
+  </div>
+  <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
+    <p class="text-sm text-muted">نظرهای محصولات</p>
+    <p class="mt-2 text-2xl font-extrabold text-ink">{{ product_reviews.paginator.count }}</p>
+    <p class="mt-1 text-xs text-muted">نظرهای پنهان‌شده توسط مدیر در امتیاز حساب نمی‌شوند.</p>
+  </div>
+</div>
+
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">نظر درباره فروشگاه</h2>
+  {% if shop_reviews %}
+    <div class="mt-4 divide-y divide-line">
+      {% for review in shop_reviews %}
+        <div class="py-3 text-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span>{% include 'reviews/partials/stars.html' with rating=review.rating %}</span>
+            <span class="text-xs text-muted">{{ review.user.first_name|default:"خریدار" }} · {{ review.created_at|jdate }}{% if not review.is_visible %} · پنهان‌شده{% endif %}</span>
+          </div>
+          {% if review.comment %}<p class="mt-2 leading-7 text-ink">{{ review.comment }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">هنوز نظری ثبت نشده است.</p>
+  {% endif %}
+</section>
+
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">نظر درباره محصولات</h2>
+  {% if product_reviews %}
+    <div class="mt-4 divide-y divide-line">
+      {% for review in product_reviews %}
+        <div class="py-3 text-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-ink">{{ review.product.title }}</span>
+            <span>{% include 'reviews/partials/stars.html' with rating=review.rating %}</span>
+          </div>
+          {% if review.comment %}<p class="mt-2 leading-7 text-ink">{{ review.comment }}</p>{% endif %}
+          <p class="mt-1 text-xs text-muted">{{ review.user.first_name|default:"خریدار" }} · {{ review.created_at|jdate }}{% if not review.is_visible %} · پنهان‌شده{% endif %}</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if product_reviews.has_other_pages %}
+      <nav class="mt-4 flex items-center justify-center gap-2 text-sm">
+        {% if product_reviews.has_previous %}<a href="?page={{ product_reviews.previous_page_number }}" class="rounded-full border border-line px-4 py-2 font-semibold text-ink hover:text-primary">قبلی</a>{% endif %}
+        <span class="px-3 text-muted">صفحه {{ product_reviews.number }} از {{ product_reviews.paginator.num_pages }}</span>
+        {% if product_reviews.has_next %}<a href="?page={{ product_reviews.next_page_number }}" class="rounded-full border border-line px-4 py-2 font-semibold text-ink hover:text-primary">بعدی</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="mt-3 text-sm text-muted">هنوز نظری ثبت نشده است.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -84,6 +84,11 @@ class CartItem(models.Model):
         verbose_name='قیمت واحد هنگام افزودن',
     )
 
+    gift_packaging = models.BooleanField(
+        default=False,
+        verbose_name='بسته‌بندی هدیه',
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name='تاریخ افزودن',
@@ -113,5 +118,23 @@ class CartItem(models.Model):
         return f'{self.variant} - {self.quantity}'
 
     @property
-    def total_price(self):
+    def products_total(self):
         return self.unit_price * self.quantity
+
+    @property
+    def gift_packaging_fee(self):
+        """هزینه بسته‌بندی هر عدد؛ اگر انتخاب نشده یا محصول پشتیبانی نکند صفر است."""
+        product = self.variant.product
+
+        if self.gift_packaging and product.supports_gift_packaging:
+            return product.gift_packaging_fee
+
+        return 0
+
+    @property
+    def gift_total(self):
+        return self.gift_packaging_fee * self.quantity
+
+    @property
+    def total_price(self):
+        return self.products_total + self.gift_total

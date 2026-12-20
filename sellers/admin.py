@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib import admin
-from .models import SellerProfile, ShippingMethod
+from .models import SellerProfile, SellerStatusHistory, ShippingMethod
 
 
 class SellerProfileAdminForm(forms.ModelForm):
@@ -25,9 +25,23 @@ class SellerProfileAdminForm(forms.ModelForm):
         return cleaned
 
 
+class SellerStatusHistoryInline(admin.TabularInline):
+    model = SellerStatusHistory
+    extra = 0
+    can_delete = False
+    fields = ('created_at', 'from_status', 'to_status', 'changed_by', 'reason')
+    readonly_fields = fields
+    verbose_name_plural = 'تاریخچه وضعیت'
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(SellerProfile)
 class SellerProfileAdmin(admin.ModelAdmin):
     form = SellerProfileAdminForm
+    inlines = [SellerStatusHistoryInline]
+    actions = ['approve_sellers']
 
     list_display = (
         'shop_name',
@@ -94,6 +108,42 @@ class SellerProfileAdmin(admin.ModelAdmin):
 
     ordering = ('-id',)
     list_per_page = 25
+
+    def save_model(self, request, obj, form, change):
+        # برای ثبت تغییردهنده در تاریخچه وضعیت
+        obj._changed_by = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description='تأیید فروشندگان انتخاب‌شده')
+    def approve_sellers(self, request, queryset):
+        count = 0
+
+        # هر فروشنده جدا ذخیره می‌شود تا تاریخچه و اعلان ثبت شود.
+        for seller in queryset.exclude(status=SellerProfile.Status.APPROVED):
+            seller.status = SellerProfile.Status.APPROVED
+            seller.rejection_reason = ''
+            seller._changed_by = request.user
+            seller.save()
+            count += 1
+
+        self.message_user(request, f'{count} فروشنده تأیید شد.')
+
+
+@admin.register(SellerStatusHistory)
+class SellerStatusHistoryAdmin(admin.ModelAdmin):
+    list_display = ('seller', 'from_status', 'to_status', 'changed_by', 'created_at')
+    list_filter = ('to_status',)
+    search_fields = ('seller__shop_name',)
+    list_select_related = ('seller', 'changed_by')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ShippingMethod)

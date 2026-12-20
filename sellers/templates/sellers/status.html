@@ -1,5 +1,6 @@
 
 {% extends "base.html" %}
+{% load jalali %}
 
 {% block content %}
 <div dir="rtl" class="min-h-[calc(100vh-70px)] bg-cream/40 px-4 pt-6">
@@ -118,7 +119,7 @@
             <span class="text-muted">تاریخ تأیید</span>
             <span class="font-semibold text-ink">
               {% if seller.approved_at %}
-                {{ seller.approved_at|date:"Y/m/d" }}
+                {{ seller.approved_at|jdate }}
               {% else %}
                 هنوز تأیید نشده
               {% endif %}

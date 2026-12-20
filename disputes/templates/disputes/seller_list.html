@@ -1,0 +1,25 @@
+{% extends "sellers/panel_base.html" %}
+{% load jalali %}
+
+{% block page_title %}اعتراض‌ها{% endblock %}
+{% block page_subtitle %}اعتراض خریداران به سفارش‌های فروشگاه؛ توضیح خود را در صفحه هر اعتراض بنویسید.{% endblock %}
+
+{% block panel_content %}
+<div class="space-y-3">
+  {% for dispute in disputes %}
+    <a href="{{ dispute.get_absolute_url }}" class="block rounded-3xl border border-line bg-white p-5 shadow-sm transition hover:border-primary">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="font-bold text-ink">اعتراض #{{ dispute.pk }} — سفارش #{{ dispute.seller_order.order_id }}</p>
+          <p class="mt-1 text-xs text-muted">{{ dispute.get_reason_display }} · {{ dispute.user.get_full_name|default:dispute.user.phone_number }} · {{ dispute.created_at|jdate }}</p>
+        </div>
+        {% include 'disputes/partials/status_badge.html' %}
+      </div>
+    </a>
+  {% empty %}
+    <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
+      اعتراضی برای سفارش‌های شما ثبت نشده است.
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+# به جای nginx، اگر Caddy دارید (یا Caddy از قبل روی پورت 80/443 سرور است):
+# این بلوک را به Caddyfile اضافه کنید و your-domain.ir را عوض کنید.
+# Caddy گواهی HTTPS را خودش می‌گیرد و X-Forwarded-Proto را هم می‌فرستد.
+# اگر Caddy داخل Docker اجرا می‌شود، پوشه‌های staticfiles و media باید در کانتینر
+# mount شوند و آدرس 127.0.0.1:8001 باید به آدرس میزبان (host) تغییر کند.
+
+your-domain.ir, www.your-domain.ir {
+	encode zstd gzip
+
+	request_body {
+		max_size 10MB
+	}
+
+	handle_path /static/* {
+		root * /srv/charsoo/staticfiles
+		header Cache-Control "public, max-age=2592000"
+		file_server
+	}
+
+	handle_path /media/* {
+		root * /srv/charsoo/media
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8001
+	}
+}

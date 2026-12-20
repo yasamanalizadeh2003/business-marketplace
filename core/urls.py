@@ -8,7 +8,7 @@ from django.conf.urls.static import static
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
     path('', views.home, name='home'),
 
     path('sellers/', include('sellers.urls')),
@@ -16,6 +16,11 @@ urlpatterns = [
     path('products/', include('products.urls')),
     path('cart/', include('cart.urls')),
     path('orders/', include('orders.urls')),
+    path('notifications/', include('core.notification_urls')),
+    path('custom-orders/', include('custom_orders.urls')),
+    path('reviews/', include('reviews.urls')),
+    path('disputes/', include('disputes.urls')),
+    path('finance/', include('finance.urls')),
 ]
 
 if settings.DEBUG:

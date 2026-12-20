@@ -37,3 +37,47 @@ class PlatformSetting(models.Model):
 
     def __str__(self):
         return f'تنظیمات چارسو - کمیسیون {self.commission_rate}%'
+
+
+class Notification(models.Model):
+    """اعلان داخل سایت برای کاربر (فروشنده، خریدار یا مدیر)."""
+
+    class Audience(models.TextChoices):
+        BUYER = 'BUYER', 'خریدار'
+        SELLER = 'SELLER', 'فروشنده'
+        ADMIN = 'ADMIN', 'مدیر'
+
+    user = models.ForeignKey(
+        'users.User',
+        on_delete=models.CASCADE,
+        related_name='notifications',
+        verbose_name='کاربر',
+    )
+
+    audience = models.CharField(
+        max_length=10,
+        choices=Audience.choices,
+        default=Audience.BUYER,
+        verbose_name='مخاطب',
+    )
+
+    title = models.CharField(max_length=200, verbose_name='عنوان')
+
+    message = models.TextField(blank=True, verbose_name='متن')
+
+    link = models.CharField(max_length=300, blank=True, verbose_name='لینک')
+
+    is_read = models.BooleanField(default=False, verbose_name='خوانده شده')
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان')
+
+    class Meta:
+        verbose_name = 'اعلان'
+        verbose_name_plural = 'اعلان‌ها'
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['user', 'is_read'], name='notification_user_read_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.title} - {self.user}'

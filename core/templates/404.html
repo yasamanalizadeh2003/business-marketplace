@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}صفحه پیدا نشد{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
+  <div class="mx-auto mb-6 grid size-14 place-items-center rounded-full bg-white text-lg font-extrabold text-primary shadow-sm">۴۰۴</div>
+  <h1 class="text-2xl font-extrabold text-ink sm:text-3xl">این صفحه پیدا نشد</h1>
+  <p class="mt-3 text-sm leading-7 text-muted">ممکن است آدرس اشتباه باشد، یا این محصول یا فروشگاه دیگر در دسترس نباشد.</p>
+  <div class="mt-8 flex flex-wrap justify-center gap-3">
+    <a href="{% url 'home' %}" class="rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-primary-dark">صفحه اصلی</a>
+    <a href="{% url 'home' %}#products" class="rounded-full border border-line bg-white px-6 py-3 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">همه محصولات</a>
+  </div>
+</section>
+{% endblock %}

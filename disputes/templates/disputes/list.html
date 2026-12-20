@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load jalali %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="min-h-screen bg-cream py-10">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+
+        <h1 class="text-2xl font-extrabold text-ink">{{ title }}</h1>
+        <p class="mt-1 text-sm text-muted">{{ subtitle }}</p>
+
+        {% if staff_view %}
+            <nav class="mt-5 flex flex-wrap gap-2 text-sm">
+                {% for value, label in statuses %}
+                    <a href="?status={{ value }}"
+                       class="rounded-full px-4 py-2 font-semibold transition {% if status == value %}bg-primary text-white{% else %}border border-line bg-white text-ink hover:text-primary{% endif %}">{{ label }}</a>
+                {% endfor %}
+                <a href="?status=all" class="rounded-full px-4 py-2 font-semibold transition {% if status == 'all' %}bg-primary text-white{% else %}border border-line bg-white text-ink hover:text-primary{% endif %}">همه</a>
+            </nav>
+        {% endif %}
+
+        <div class="mt-6 space-y-3">
+            {% for dispute in disputes %}
+                <a href="{{ dispute.get_absolute_url }}" class="block rounded-3xl border border-line bg-white p-5 shadow-sm transition hover:border-primary">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-bold text-ink">اعتراض #{{ dispute.pk }} — سفارش #{{ dispute.seller_order.order_id }}</p>
+                            <p class="mt-1 text-xs text-muted">
+                                {{ dispute.seller_order.shop_name }} · {{ dispute.get_reason_display }} · {{ dispute.created_at|jdate }}
+                                {% if staff_view %} · {{ dispute.user.get_full_name|default:dispute.user.phone_number }}{% endif %}
+                            </p>
+                        </div>
+                        {% include 'disputes/partials/status_badge.html' %}
+                    </div>
+                </a>
+            {% empty %}
+                <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
+                    اعتراضی در این بخش نیست.
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if disputes.has_other_pages %}
+            <nav class="mt-6 flex items-center justify-center gap-2 text-sm">
+                {% if disputes.has_previous %}<a href="?{% if status %}status={{ status }}&{% endif %}page={{ disputes.previous_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">قبلی</a>{% endif %}
+                <span class="px-3 text-muted">صفحه {{ disputes.number }} از {{ disputes.paginator.num_pages }}</span>
+                {% if disputes.has_next %}<a href="?{% if status %}status={{ status }}&{% endif %}page={{ disputes.next_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">بعدی</a>{% endif %}
+            </nav>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

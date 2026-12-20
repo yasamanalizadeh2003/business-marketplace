@@ -121,13 +121,13 @@ def checkout(request):
             for message in error.messages:
                 messages.error(request, message)
 
-    total_price = sum(item.total_price for item in items)
-
     return render(request, 'orders/checkout.html', {
         'items': items,
         'addresses': addresses,
         'sellers_data': sellers_data,
-        'total_price': total_price,
+        'products_total': sum(item.products_total for item in items),
+        'gift_total': sum(item.gift_total for item in items),
+        'total_price': sum(item.total_price for item in items),
     })
 
 
@@ -183,11 +183,25 @@ def order_detail(request, order_id):
 
     seller_orders = list(order.seller_orders.all())
 
+    from disputes.services import dispute_eligibility
+    from reviews.models import SellerReview
+
+    reviewed = set(
+        SellerReview.objects
+        .filter(seller_order__in=seller_orders)
+        .values_list('seller_order_id', flat=True)
+    )
+
     for seller_order in seller_orders:
         seller_order.buyer_actions = [
             (status, ACTION_LABELS[status])
             for status in allowed_transitions(seller_order, BUYER)
         ]
+        seller_order.can_review = seller_order.status == SellerOrder.Status.COMPLETED
+        seller_order.has_review = seller_order.pk in reviewed
+        seller_order.can_dispute = dispute_eligibility(seller_order, request.user)[0]
+        seller_order.dispute_list = list(seller_order.disputes.all())
+        seller_order.refund_list = list(seller_order.refunds.all())
 
     last_payment = order.payments.order_by('-created_at', '-id').first()
 

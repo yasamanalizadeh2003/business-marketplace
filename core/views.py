@@ -75,24 +75,10 @@ def visible_sellers():
     )
 
 
-def home(request):
+def visible_products():
+    """محصولات قابل نمایش همراه با قیمت مؤثر، تصاویر و تنوع پیش‌فرض (برای کارت محصول)."""
 
-    # پارامترهای جستجو و فیلتر
-    q = request.GET.get('q', '').strip()
-    by = 'seller' if request.GET.get('by') == 'seller' else 'product'
-    selected_category = request.GET.get('category', '')
-    selected_city = request.GET.get('city', '')
-
-    if not selected_city.isdigit():
-        selected_city = ''
-
-    sort = request.GET.get('sort', 'new')
-
-    if sort not in SORT_ORDERS:
-        sort = 'new'
-
-    # محصولات قابل نمایش همراه با اطلاعات تنوع پیش‌فرض و موجودی
-    products = (
+    return (
         Product.objects
         .filter(VISIBLE_PRODUCTS)
         .annotate(
@@ -127,6 +113,60 @@ def home(request):
             ),
         )
     )
+
+
+def attach_cart_quantities(request, products):
+    """تعداد هر تنوع در سبد خرید فعلی، برای دکمه‌های + و − روی کارت محصول."""
+
+    cart_quantities = {}
+
+    if request.user.is_authenticated:
+        cart_quantities = dict(
+            CartItem.objects.filter(
+                cart__user=request.user,
+                supply_type=CartItem.SupplyType.STOCK,
+            ).values_list(
+                'variant_id',
+                'quantity',
+            )
+        )
+    else:
+        session_cart = request.session.get('cart', {})
+
+        for key, item in session_cart.items():
+            if key.endswith(':STOCK'):
+                try:
+                    variant_id = int(item['variant_id'])
+                    cart_quantities[variant_id] = int(item['quantity'])
+                except (KeyError, ValueError, TypeError):
+                    continue
+
+    for product in products:
+        for variant in product.variants.all():
+            variant.cart_quantity = cart_quantities.get(
+                variant.id,
+                0,
+            )
+
+
+def home(request):
+
+    # پارامترهای جستجو و فیلتر
+    q = request.GET.get('q', '').strip()
+    by = 'seller' if request.GET.get('by') == 'seller' else 'product'
+    selected_category = request.GET.get('category', '')
+    selected_city = request.GET.get('city', '')
+
+    if not selected_city.isdigit():
+        selected_city = ''
+
+    sort = request.GET.get('sort', 'new')
+
+    if sort not in SORT_ORDERS:
+        sort = 'new'
+
+    # محصولات قابل نمایش همراه با اطلاعات تنوع پیش‌فرض و موجودی
+    products = visible_products()
 
     # جستجو
     matched_sellers = []
@@ -175,36 +215,9 @@ def home(request):
     # صفحه‌بندی
     paginator = Paginator(products, 12)
     page_obj = paginator.get_page(request.GET.get('page'))
-        # تعداد موجود در سبد خرید برای هر تنوع پیش‌فرض
-    cart_quantities = {}
 
-    if request.user.is_authenticated:
-        cart_quantities = dict(
-            CartItem.objects.filter(
-                cart__user=request.user,
-                supply_type=CartItem.SupplyType.STOCK,
-            ).values_list(
-                'variant_id',
-                'quantity',
-            )
-        )
-    else:
-        session_cart = request.session.get('cart', {})
-
-        for key, item in session_cart.items():
-            if key.endswith(':STOCK'):
-                try:
-                    variant_id = int(item['variant_id'])
-                    cart_quantities[variant_id] = int(item['quantity'])
-                except (KeyError, ValueError, TypeError):
-                    continue
-
-    for product in page_obj:
-        for variant in product.variants.all():
-            variant.cart_quantity = cart_quantities.get(
-                variant.id,
-                0,
-            )
+    # تعداد موجود در سبد خرید برای هر تنوع پیش‌فرض
+    attach_cart_quantities(request, page_obj)
 
     # دسته‌بندی‌های فعال
     active_categories = Category.objects.filter(

@@ -331,6 +331,28 @@ class SellerOrder(models.Model):
     shipped_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان ارسال')
     delivered_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان تحویل')
 
+    # جمع بازپرداخت‌های انجام‌شده برای این سفارش فروشنده (برای حساب فروشنده)
+    refunded_amount = models.PositiveBigIntegerField(default=0, verbose_name='مبلغ بازپرداخت‌شده')
+
+    class SettlementStatus(models.TextChoices):
+        NONE = 'NONE', 'هنوز تحویل نشده'
+        HOLDING = 'HOLDING', 'در دوره نگهداری'
+        SETTLEABLE = 'SETTLEABLE', 'قابل تسویه'
+        SETTLED = 'SETTLED', 'تسویه‌شده'
+
+    # پول سفارش تا تحویل و پایان دوره نگهداری نزد چارسو می‌ماند (طبق داکیومنت)
+    settlement_status = models.CharField(
+        max_length=12,
+        choices=SettlementStatus.choices,
+        default=SettlementStatus.NONE,
+        verbose_name='وضعیت تسویه',
+    )
+    settlement_available_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='پایان دوره نگهداری',
+    )
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخرین به‌روزرسانی')
 
@@ -347,6 +369,15 @@ class SellerOrder(models.Model):
 
     def __str__(self):
         return f'سفارش فروشنده #{self.pk} - {self.shop_name}'
+
+    # این دو مقدار از اقلام (با prefetch در صورت وجود) محاسبه می‌شوند.
+    @property
+    def items_subtotal(self):
+        return sum(item.total_price for item in self.items.all())
+
+    @property
+    def gift_packaging_total(self):
+        return sum(item.gift_packaging_total for item in self.items.all())
 
 
 # وضعیت‌هایی که سفارش فروشنده هنوز بسته نشده است
@@ -412,6 +443,7 @@ class OrderItem(models.Model):
     class SupplyType(models.TextChoices):
         STOCK = 'STOCK', 'موجودی آماده'
         PREORDER = 'PREORDER', 'پیش‌سفارش'
+        CUSTOM = 'CUSTOM', 'سفارش اختصاصی'
 
     seller_order = models.ForeignKey(
         SellerOrder,
@@ -443,6 +475,17 @@ class OrderItem(models.Model):
     unit_price = models.PositiveBigIntegerField(verbose_name='قیمت واحد')
     total_price = models.PositiveBigIntegerField(verbose_name='مبلغ کل')
 
+    # بسته‌بندی هدیه (سوغاتی): هزینه هر عدد هنگام ثبت سفارش کپی می‌شود.
+    gift_packaging = models.BooleanField(default=False, verbose_name='بسته‌بندی هدیه')
+    gift_packaging_fee = models.PositiveBigIntegerField(
+        default=0,
+        verbose_name='هزینه بسته‌بندی هر عدد',
+    )
+    gift_packaging_total = models.PositiveBigIntegerField(
+        default=0,
+        verbose_name='هزینه کل بسته‌بندی',
+    )
+
     preparation_days = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
@@ -467,10 +510,19 @@ class OrderItem(models.Model):
                 condition=Q(total_price=F('quantity') * F('unit_price')),
                 name='order_item_total_matches_quantity_price',
             ),
+            models.CheckConstraint(
+                condition=Q(gift_packaging_total=F('quantity') * F('gift_packaging_fee')),
+                name='order_item_gift_total_matches_fee',
+            ),
         ]
 
     def __str__(self):
         return f'{self.product_title} - {self.quantity}'
+
+    @property
+    def line_total(self):
+        """مبلغ این قلم همراه با هزینه بسته‌بندی هدیه."""
+        return self.total_price + self.gift_packaging_total
 
 
 class InventoryReservation(models.Model):

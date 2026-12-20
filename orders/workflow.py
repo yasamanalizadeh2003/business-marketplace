@@ -7,7 +7,11 @@
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
+
+# نام‌های BUYER و SELLER پایین‌تر برای «نقش» به کار رفته‌اند؛ مخاطب اعلان با نام جدا
+from core.notifications import BUYER as BUYER_AUDIENCE, SELLER as SELLER_AUDIENCE, notify
 
 from orders.models import (
     InventoryReservation,
@@ -82,7 +86,11 @@ def change_seller_order_status(
     tracking_code = (tracking_code or '').strip()
 
     with transaction.atomic():
-        queryset = SellerOrder.objects.select_for_update().select_related('order')
+        queryset = (
+            SellerOrder.objects
+            .select_for_update()
+            .select_related('order__user', 'seller__user')
+        )
 
         if role == SELLER:
             queryset = queryset.filter(seller__user=actor)
@@ -127,8 +135,58 @@ def change_seller_order_status(
         )
 
         _sync_order_status(seller_order.order)
+        _notify_status_change(seller_order, role, note, tracking_code)
+
+        if to_status == S.REJECTED:
+            from disputes.services import refund_for_rejected_order
+
+            refund_for_rejected_order(seller_order, actor)
+
+        elif to_status == S.COMPLETED:
+            # طلب فروشنده ثبت و دوره نگهداری پول شروع می‌شود
+            from finance.services import record_sale
+
+            record_sale(seller_order, now)
 
     return seller_order
+
+
+# متن اعلانی که خریدار پس از هر تغییر وضعیت توسط فروشنده می‌بیند
+BUYER_MESSAGES = {
+    S.ACCEPTED: 'فروشنده سفارش شما را پذیرفت.',
+    S.REJECTED: 'فروشنده سفارش شما را رد کرد. مبلغ این بخش از سفارش برگردانده می‌شود.',
+    S.PROCESSING: 'آماده‌سازی سفارش شما شروع شد.',
+    S.READY: 'سفارش شما آماده ارسال است.',
+    S.SHIPPED: 'سفارش شما ارسال شد. بعد از دریافت، تحویل آن را تأیید کنید.',
+}
+
+
+def _notify_status_change(seller_order, role, note, tracking_code):
+    if role == SELLER:
+        message = BUYER_MESSAGES.get(seller_order.status, '')
+
+        if seller_order.status == S.REJECTED and note:
+            message += f' دلیل: {note}'
+        elif seller_order.status == S.SHIPPED and tracking_code:
+            message += f' کد رهگیری: {tracking_code}'
+
+        notify(
+            seller_order.order.user,
+            f'سفارش #{seller_order.order_id} از «{seller_order.shop_name}»: '
+            f'{seller_order.get_status_display()}',
+            message,
+            reverse('orders:order_detail', args=[seller_order.order_id]),
+            audience=BUYER_AUDIENCE,
+        )
+
+    elif seller_order.status == S.COMPLETED:
+        notify(
+            seller_order.seller.user,
+            f'سفارش #{seller_order.pk} تحویل شد',
+            'خریدار دریافت سفارش را تأیید کرد.',
+            reverse('seller_order_detail', args=[seller_order.pk]),
+            audience=SELLER_AUDIENCE,
+        )
 
 
 def _return_goods(seller_order, now):

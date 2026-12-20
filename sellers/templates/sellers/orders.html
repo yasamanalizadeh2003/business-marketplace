@@ -1,5 +1,6 @@
 {% extends "sellers/panel_base.html" %}
 {% load price_tags %}
+{% load jalali %}
 
 {% block page_title %}سفارش‌ها{% endblock %}
 {% block page_subtitle %}سفارش‌های پرداخت‌شده‌ی فروشگاه را بررسی کنید و وضعیتشان را به‌روز نگه دارید.{% endblock %}
@@ -39,7 +40,7 @@
             <tr class="transition hover:bg-cream/50">
               <td class="px-4 py-3">
                 <p class="font-bold text-ink">#{{ seller_order.order_id }}</p>
-                <p class="mt-1 text-xs text-muted">{{ seller_order.order.paid_at|date:"Y/m/d H:i" }}</p>
+                <p class="mt-1 text-xs text-muted">{{ seller_order.order.paid_at|jdatetime }}</p>
               </td>
               <td class="px-4 py-3 text-muted">{{ seller_order.order.user.get_full_name|default:seller_order.order.user.phone_number }}</td>
               <td class="px-4 py-3 text-muted">{{ seller_order.items_count }}</td>

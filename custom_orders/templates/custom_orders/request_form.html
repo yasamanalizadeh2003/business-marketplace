@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load price_tags jalali %}
+
+{% block title %}سفارش اختصاصی {{ product.title }}{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="min-h-screen bg-cream py-10">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+
+        <a href="{{ product.get_absolute_url }}" class="text-sm font-semibold text-muted transition hover:text-primary">
+            ← بازگشت به محصول
+        </a>
+
+        <div class="mt-4 grid gap-6 lg:grid-cols-3">
+
+            <!-- راهنما -->
+            <aside class="h-fit rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+                <span class="inline-block rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">سفارش اختصاصی</span>
+                <h1 class="mt-3 text-xl font-extrabold text-ink">{{ product.title }}</h1>
+                <a href="{{ product.seller.get_absolute_url }}" class="mt-1 block text-sm text-muted hover:text-primary">{{ product.seller.shop_name }}</a>
+
+                <div class="mt-5 space-y-3 border-t border-line pt-5 text-sm">
+                    <div class="flex justify-between gap-3">
+                        <span class="text-muted">قیمت</span>
+                        <span class="font-bold text-ink">
+                            {% if options.unit_price %}{{ options.unit_price|price }} تومان هر عدد{% else %}توافقی{% endif %}
+                        </span>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <span class="text-muted">تعداد مجاز</span>
+                        <span class="font-bold text-ink">
+                            {{ options.min_quantity }}{% if options.max_quantity %} تا {{ options.max_quantity }}{% else %} به بالا{% endif %}
+                        </span>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <span class="text-muted">زودترین تحویل</span>
+                        <span class="font-bold text-ink">{{ options.min_date|jdate }}</span>
+                    </div>
+                </div>
+
+                <ol class="mt-5 space-y-2 border-t border-line pt-5 text-xs leading-6 text-muted">
+                    <li>۱. درخواست شما برای فروشنده فرستاده می‌شود؛ او تا ۲۴ ساعت پاسخ می‌دهد.</li>
+                    <li>
+                        ۲.
+                        {% if options.unit_price %}
+                            اگر فروشنده بپذیرد، سفارش با همین قیمت ساخته می‌شود.
+                        {% else %}
+                            اگر فروشنده بپذیرد، قیمت نهایی و تاریخ تحویل را اعلام می‌کند و سفارش ساخته می‌شود.
+                        {% endif %}
+                    </li>
+                    <li>۳. تا ۲۴ ساعت فرصت پرداخت دارید؛ با پرداخت، سفارش قطعی می‌شود. اگر قیمت را نپذیرفتید، لغو کنید.</li>
+                </ol>
+            </aside>
+
+            <!-- فرم -->
+            <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-8 lg:col-span-2">
+
+                {% if not options.available %}
+                    <div class="rounded-2xl bg-amber-50 p-4 text-sm leading-7 text-amber-700">{{ options.reason }}</div>
+                {% else %}
+                    <h2 class="text-lg font-bold text-ink">جزئیات درخواست</h2>
+
+                    <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate>
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                            <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="id_quantity" class="mb-2 block text-sm font-semibold text-ink">تعداد</label>
+                                <input type="number" name="quantity" id="id_quantity" inputmode="numeric"
+                                       value="{{ form.quantity.value|default_if_none:options.min_quantity }}"
+                                       min="{{ options.min_quantity }}" {% if options.max_quantity %}max="{{ options.max_quantity }}"{% endif %}
+                                       class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                {% for error in form.quantity.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            </div>
+
+                            <div>
+                                <label for="id_requested_delivery_date" class="mb-2 block text-sm font-semibold text-ink">تاریخ تحویل درخواستی</label>
+                                <select name="requested_delivery_date" id="id_requested_delivery_date"
+                                        class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                    {% for day in date_choices %}
+                                        <option value="{{ day.value }}" {% if day.disabled %}disabled{% endif %} {% if day.value == selected_date %}selected{% endif %}>
+                                            {{ day.label }}{% if day.disabled %} — ظرفیت تکمیل{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                {% for error in form.requested_delivery_date.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="id_description" class="mb-2 block text-sm font-semibold text-ink">توضیحات سفارش</label>
+                            <textarea name="description" id="id_description" rows="5" maxlength="{{ max_description }}"
+                                      placeholder="مثلاً طرح، رنگ، طعم، متن روی کیک، اندازه یا هر جزئیاتی که فروشنده باید بداند"
+                                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ form.description.value|default_if_none:'' }}</textarea>
+                            <p class="mt-1 text-xs text-muted">بین {{ min_description }} تا {{ max_description }} حرف</p>
+                            {% for error in form.description.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+
+                        <div>
+                            <label for="id_images" class="mb-2 block text-sm font-semibold text-ink">تصویر نمونه (اختیاری)</label>
+                            <input type="file" name="images" id="id_images" accept="image/*" multiple
+                                   class="w-full rounded-xl border border-dashed border-line bg-white px-4 py-3 text-sm text-muted">
+                            <p class="mt-1 text-xs text-muted">حداکثر {{ max_images }} تصویر، هر کدام تا ۵ مگابایت. فقط شما و فروشنده آن‌ها را می‌بینید.</p>
+                            {% for error in form.images.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="id_address" class="mb-2 block text-sm font-semibold text-ink">آدرس تحویل</label>
+                                {% if form.fields.address.queryset %}
+                                    <select name="address" id="id_address"
+                                            class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                        {% for address in form.fields.address.queryset %}
+                                            <option value="{{ address.pk }}" {% if form.address.value|stringformat:"s" == address.pk|stringformat:"s" %}selected{% endif %}>
+                                                {{ address.title }} — {{ address.city.name }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                {% else %}
+                                    <p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-700">هنوز آدرسی ثبت نکرده‌اید.</p>
+                                {% endif %}
+                                <a href="{% url 'users:address_create' %}?next={{ request.path|urlencode }}"
+                                   class="mt-2 inline-block text-xs font-bold text-primary hover:underline">+ افزودن آدرس جدید</a>
+                                {% for error in form.address.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            </div>
+
+                            <div>
+                                <label for="id_shipping_method" class="mb-2 block text-sm font-semibold text-ink">روش ارسال</label>
+                                <select name="shipping_method" id="id_shipping_method"
+                                        class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                    {% for method in form.fields.shipping_method.queryset %}
+                                        <option value="{{ method.pk }}" {% if form.shipping_method.value|stringformat:"s" == method.pk|stringformat:"s" %}selected{% endif %}>
+                                            {{ method.name }} — {% if method.cost %}{{ method.cost|price }} تومان{% else %}رایگان{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                {% for error in form.shipping_method.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-full">ثبت درخواست سفارش اختصاصی</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

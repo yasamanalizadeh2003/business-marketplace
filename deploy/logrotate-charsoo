@@ -1,0 +1,10 @@
+# /etc/logrotate.d/charsoo — چرخش هفتگی لاگ کارهای زمان‌بندی‌شده
+/srv/charsoo/logs/*.log {
+    su charsoo charsoo
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

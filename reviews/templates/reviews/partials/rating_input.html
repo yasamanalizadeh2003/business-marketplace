@@ -1,0 +1,11 @@
+{# انتخاب امتیاز ۱ تا ۵؛ name و current از بیرون می‌آیند #}
+<div class="flex flex-wrap gap-2">
+    {% for value in stars %}
+        <label class="cursor-pointer">
+            <input type="radio" name="{{ name }}" value="{{ value }}" class="peer sr-only" {% if current|stringformat:"s" == value|stringformat:"s" %}checked{% endif %}>
+            <span class="block rounded-full border border-line bg-white px-3 py-1.5 text-sm font-bold text-muted transition peer-checked:border-primary peer-checked:bg-[#FBF1EF] peer-checked:text-primary">
+                {{ value }} ★
+            </span>
+        </label>
+    {% endfor %}
+</div>

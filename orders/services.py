@@ -10,12 +10,16 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
+from django.urls import reverse
+
 from cart.models import Cart, CartItem
 from core.models import PlatformSetting
+from core.notifications import BUYER, notify
 from orders.models import (
     Order,
     Payment,
     SellerOrder,
+    SellerOrderStatusHistory,
     OrderItem,
     InventoryReservation,
     ProductionReservation,
@@ -270,6 +274,13 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 f'قیمت محصول «{product.title}» معتبر نیست.'
             )
 
+        # بسته‌بندی هدیه فقط وقتی حساب می‌شود که محصول هنوز آن را ارائه کند؛
+        # همان قاعده‌ای که سبد خرید برای نمایش مبلغ استفاده می‌کند.
+        gift_packaging = bool(
+            cart_item.gift_packaging and product.supports_gift_packaging
+        )
+        gift_fee = product.gift_packaging_fee if gift_packaging else 0
+
         grouped_items[seller.pk].append({
             'cart_item': cart_item,
             'variant': variant,
@@ -278,6 +289,9 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
             'quantity': quantity,
             'unit_price': unit_price,
             'total_price': unit_price * quantity,
+            'gift_packaging': gift_packaging,
+            'gift_packaging_fee': gift_fee,
+            'gift_packaging_total': gift_fee * quantity,
         })
 
     # بررسی روش ارسال هر فروشنده و محاسبه مبالغ
@@ -312,14 +326,17 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 f'روش ارسال انتخاب‌شده برای «{seller.shop_name}» معتبر نیست.'
             )
 
+        # کمیسیون فقط از مبلغ کالاها گرفته می‌شود؛ هزینه ارسال و بسته‌بندی هدیه
+        # کامل به فروشنده می‌رسد.
         subtotal = sum(item['total_price'] for item in items)
+        gift_total = sum(item['gift_packaging_total'] for item in items)
         shipping_cost = shipping_method.cost
         commission_amount = calculate_commission(
             subtotal,
             commission_rate,
         )
 
-        seller_total = subtotal + shipping_cost
+        seller_total = subtotal + gift_total + shipping_cost
         order_total += seller_total
 
         seller_data.append({
@@ -383,6 +400,9 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 quantity=quantity,
                 unit_price=item_data['unit_price'],
                 total_price=item_data['total_price'],
+                gift_packaging=item_data['gift_packaging'],
+                gift_packaging_fee=item_data['gift_packaging_fee'],
+                gift_packaging_total=item_data['gift_packaging_total'],
                 preparation_days=(
                     variant.preparation_days
                     if item_data['supply_type'] == CartItem.SupplyType.PREORDER
@@ -469,22 +489,12 @@ def _expirable_orders(now):
     ).exclude(Exists(in_flight_payment))
 
 
-def _expire_order(order_id, now):
+def _close_unpaid_order(order, now, *, final_status, note, reason, actor=None):
     """
-    انقضای یک سفارش و آزادسازی رزروهای فعال آن.
-    باید داخل یک تراکنش صدا زده شود. اگر سفارش در این فاصله پرداخت یا
-    پردازش شده باشد، کاری انجام نمی‌دهد و False برمی‌گرداند.
+    بستن سفارش پرداخت‌نشده (انقضا یا لغو توسط خریدار) و آزادسازی رزروهای فعال آن.
+    سفارش باید از قبل قفل شده باشد. اگر سفارش از درخواست اختصاصی ساخته شده باشد،
+    وضعیت درخواست هم به‌روز می‌شود. خروجی: آیا اعلان مخصوص فرستاده شد.
     """
-
-    order = (
-        _expirable_orders(now)
-        .select_for_update()
-        .filter(pk=order_id)
-        .first()
-    )
-
-    if order is None:
-        return False
 
     inventory_reservations = list(
         InventoryReservation.objects
@@ -533,7 +543,8 @@ def _expire_order(order_id, now):
             stock_after=inventory.stock_quantity,
             reserved_before=before,
             reserved_after=after,
-            reason=f'آزادسازی رزرو سفارش منقضی‌شده #{order.pk}',
+            reason=f'آزادسازی رزرو سفارش #{order.pk} ({note})',
+            created_by=actor,
         )
 
         reservation.status = InventoryReservation.Status.RELEASED
@@ -559,22 +570,121 @@ def _expire_order(order_id, now):
         reservation.released_at = now
         reservation.save(update_fields=['status', 'released_at'])
 
-    order.status = Order.Status.EXPIRED
+    order.status = final_status
     order.save(update_fields=['status', 'updated_at'])
 
-    order.seller_orders.filter(
-        status=SellerOrder.Status.PENDING_PAYMENT
-    ).update(status=SellerOrder.Status.CANCELLED)
+    seller_orders = list(
+        order.seller_orders
+        .select_for_update()
+        .filter(status=SellerOrder.Status.PENDING_PAYMENT)
+    )
+
+    for seller_order in seller_orders:
+        seller_order.status = SellerOrder.Status.CANCELLED
+        seller_order.save(update_fields=['status', 'updated_at'])
+
+        SellerOrderStatusHistory.objects.create(
+            seller_order=seller_order,
+            from_status=SellerOrder.Status.PENDING_PAYMENT,
+            to_status=SellerOrder.Status.CANCELLED,
+            changed_by=actor,
+            note=note,
+        )
 
     order.payments.filter(
         status__in=[Payment.Status.CREATED, Payment.Status.PENDING],
     ).update(
         status=Payment.Status.FAILED,
-        failure_reason='مهلت پرداخت سفارش تمام شد.',
+        failure_reason=reason,
         updated_at=now,
     )
 
+    from custom_orders.services import handle_order_closed
+
+    return handle_order_closed(order, final_status, actor=actor)
+
+
+def _expire_order(order_id, now):
+    """
+    انقضای یک سفارش و آزادسازی رزروهای فعال آن.
+    باید داخل یک تراکنش صدا زده شود. اگر سفارش در این فاصله پرداخت یا
+    پردازش شده باشد، کاری انجام نمی‌دهد و False برمی‌گرداند.
+    """
+
+    order = (
+        _expirable_orders(now)
+        .select_for_update()
+        .filter(pk=order_id)
+        .first()
+    )
+
+    if order is None:
+        return False
+
+    notified = _close_unpaid_order(
+        order,
+        now,
+        final_status=Order.Status.EXPIRED,
+        note='مهلت پرداخت تمام شد',
+        reason='مهلت پرداخت سفارش تمام شد.',
+    )
+
+    if not notified:
+        notify(
+            order.user,
+            f'مهلت پرداخت سفارش #{order.pk} تمام شد',
+            'این سفارش لغو شد و کالاهای آن آزاد شدند. در صورت تمایل دوباره سفارش دهید.',
+            reverse('orders:order_detail', args=[order.pk]),
+            audience=BUYER,
+        )
+
     return True
+
+
+@transaction.atomic
+def cancel_unpaid_order(*, order_id, user, note='لغو توسط خریدار'):
+    """
+    لغو سفارش پرداخت‌نشده توسط خود خریدار (مثلاً نپذیرفتن قیمت سفارش اختصاصی).
+    وقتی خریدار همین حالا در درگاه است، لغو انجام نمی‌شود تا پرداخت او بی‌جواب نماند.
+    """
+
+    now = timezone.now()
+
+    try:
+        order = (
+            Order.objects
+            .select_for_update()
+            .get(pk=order_id, user=user)
+        )
+    except Order.DoesNotExist:
+        raise ValidationError('سفارش پیدا نشد.')
+
+    if (
+        order.status != Order.Status.PENDING_PAYMENT
+        or order.payment_status != Order.PaymentStatus.UNPAID
+    ):
+        raise ValidationError('فقط سفارش پرداخت‌نشده قابل لغو است.')
+
+    in_flight = order.payments.filter(
+        status=Payment.Status.PENDING,
+        created_at__gt=now - timedelta(minutes=PAYMENT_GATEWAY_GRACE_MINUTES),
+    ).exists()
+
+    if in_flight:
+        raise ValidationError(
+            'پرداخت این سفارش در حال انجام است. چند دقیقه بعد دوباره تلاش کنید.'
+        )
+
+    _close_unpaid_order(
+        order,
+        now,
+        final_status=Order.Status.CANCELLED,
+        note=note,
+        reason='سفارش توسط خریدار لغو شد.',
+        actor=user,
+    )
+
+    return order
 
 
 def release_expired_orders(now=None):

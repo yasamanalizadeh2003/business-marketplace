@@ -26,6 +26,7 @@
 
         <form method="post" class="space-y-5">
             {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
             {% if form.non_field_errors %}
                 <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">

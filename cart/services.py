@@ -140,6 +140,7 @@ def add_item(request, variant_id, supply_type, quantity=1):
         'supply_type': supply_type,
         'quantity': new_quantity,
         'unit_price': unit_price,
+        'gift_packaging': bool(old_item.get('gift_packaging', False)),
     }
 
     save_session_cart(request, cart_data)
@@ -234,12 +235,16 @@ def merge_session_cart(request, user):
                 new_quantity,
             )
 
+            gift_packaging = bool(data.get('gift_packaging', False))
+
             if item:
                 item.quantity = new_quantity
                 item.unit_price = unit_price
+                item.gift_packaging = item.gift_packaging or gift_packaging
                 item.save(update_fields=[
                     'quantity',
                     'unit_price',
+                    'gift_packaging',
                     'updated_at',
                 ])
             else:
@@ -249,6 +254,7 @@ def merge_session_cart(request, user):
                     supply_type=supply_type,
                     quantity=new_quantity,
                     unit_price=unit_price,
+                    gift_packaging=gift_packaging,
                 )
 
         except (
@@ -264,3 +270,108 @@ def merge_session_cart(request, user):
     request.session.modified = True
 
     return len(invalid_items)
+
+
+# --------------------------------------------------
+# بسته‌بندی هدیه و جمع سبد
+# --------------------------------------------------
+
+def gift_fee_per_unit(product, gift_packaging):
+    """همان قاعده CartItem.gift_packaging_fee برای اقلام سبد مهمان."""
+    if gift_packaging and product.supports_gift_packaging:
+        return product.gift_packaging_fee
+    return 0
+
+
+def set_gift_packaging(request, variant_id, supply_type, enabled):
+    """روشن یا خاموش کردن بسته‌بندی هدیه برای یک قلم سبد."""
+
+    variant = get_variant(variant_id)
+
+    if enabled and not variant.product.supports_gift_packaging:
+        raise ValidationError('این محصول بسته‌بندی هدیه ندارد.')
+
+    if request.user.is_authenticated:
+        updated = CartItem.objects.filter(
+            cart__user=request.user,
+            variant=variant,
+            supply_type=supply_type,
+        ).update(gift_packaging=enabled)
+
+        if not updated:
+            raise ValidationError('این محصول در سبد خرید نیست.')
+
+        return variant
+
+    cart_data = get_session_cart(request)
+    key = f'{variant_id}:{supply_type}'
+
+    if key not in cart_data:
+        raise ValidationError('این محصول در سبد خرید نیست.')
+
+    cart_data[key]['gift_packaging'] = bool(enabled)
+    save_session_cart(request, cart_data)
+
+    return variant
+
+
+def session_cart_items(request):
+    """اقلام سبد مهمان با اطلاعات محصول و مبلغ (برای نمایش و جمع سبد)."""
+
+    items = []
+
+    for key, data in get_session_cart(request).items():
+        try:
+            variant = get_variant(data['variant_id'])
+            quantity = int(data['quantity'])
+            unit_price = int(data['unit_price'])
+        except (ValidationError, KeyError, ValueError, TypeError):
+            continue
+
+        gift_packaging = bool(data.get('gift_packaging', False))
+        gift_fee = gift_fee_per_unit(variant.product, gift_packaging)
+        products_total = unit_price * quantity
+
+        items.append({
+            'variant': variant,
+            'supply_type': data.get('supply_type'),
+            'quantity': quantity,
+            'unit_price': unit_price,
+            'gift_packaging': gift_packaging,
+            'gift_packaging_fee': gift_fee,
+            'gift_total': gift_fee * quantity,
+            'products_total': products_total,
+            'total_price': products_total + gift_fee * quantity,
+        })
+
+    return items
+
+
+def _value(item, name):
+    return item[name] if isinstance(item, dict) else getattr(item, name)
+
+
+def current_cart_items(request):
+    if request.user.is_authenticated:
+        return list(
+            CartItem.objects
+            .filter(cart__user=request.user)
+            .select_related(
+                'variant',
+                'variant__product',
+                'variant__product__seller',
+            )
+            .order_by('id')
+        )
+
+    return session_cart_items(request)
+
+
+def cart_totals(items):
+    """تعداد کل، مبلغ کل و هزینه بسته‌بندی هدیه اقلام سبد (مدل یا دیکشنری)."""
+
+    return {
+        'total_items': sum(_value(item, 'quantity') for item in items),
+        'total_price': sum(_value(item, 'total_price') for item in items),
+        'gift_total': sum(_value(item, 'gift_total') for item in items),
+    }

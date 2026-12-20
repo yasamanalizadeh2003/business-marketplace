@@ -18,4 +18,9 @@ urlpatterns = [
         views.remove_cart_item,
         name='remove',
     ),
+    path(
+        'gift/<int:variant_id>/<str:supply_type>/',
+        views.toggle_gift_packaging,
+        name='gift',
+    ),
 ]

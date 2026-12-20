@@ -12,6 +12,7 @@ env/
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
 
 # Django
 db.sqlite3
@@ -27,3 +28,4 @@ media/
 Thumbs.db
 
 /media/
+/private_media/

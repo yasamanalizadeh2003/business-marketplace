@@ -1,0 +1,22 @@
+# /etc/systemd/system/charsoo.service
+# اجرای چارسو با gunicorn. فقط روی 127.0.0.1 گوش می‌دهد؛ nginx یا Caddy جلوی آن است.
+[Unit]
+Description=Charsoo (Django + gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=charsoo
+Group=charsoo
+WorkingDirectory=/srv/charsoo/app
+ExecStart=/srv/charsoo/venv/bin/gunicorn core.wsgi:application \
+    --bind 127.0.0.1:8001 \
+    --workers 3 \
+    --timeout 60 \
+    --access-logfile - \
+    --error-logfile -
+Restart=always
+RestartSec=3
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

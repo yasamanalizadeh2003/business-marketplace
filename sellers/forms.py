@@ -130,3 +130,39 @@ class ShippingMethodForm(forms.ModelForm):
             raise forms.ValidationError('روش ارسالی با همین نام دارید.')
 
         return name
+
+
+class SellerShopForm(forms.ModelForm):
+    """ویرایش اطلاعات عمومی فروشگاه توسط خود فروشنده."""
+
+    class Meta:
+        model = SellerProfile
+        fields = ['description', 'city', 'address', 'accepts_custom_orders']
+        labels = {
+            'description': 'درباره فروشگاه',
+            'city': 'شهر',
+            'address': 'آدرس محل فعالیت',
+            'accepts_custom_orders': 'برای محصولات سفارشی با قیمت ثابت هم درخواست اختصاصی (طرح و توضیح دلخواه خریدار) می‌پذیرم',
+        }
+        widgets = {
+            'description': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'درباره کسب‌وکار، محصولات و شیوه کارتان بنویسید',
+            }),
+            'address': forms.Textarea(attrs={
+                'rows': 2,
+                'placeholder': 'این آدرس در صفحه عمومی فروشگاه نمایش داده نمی‌شود',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['city'].queryset = (
+            self.fields['city'].queryset
+            .select_related('province')
+            .order_by('province__name', 'name')
+        )
+        self.fields['city'].empty_label = 'انتخاب شهر'
+
+    def clean_description(self):
+        return self.cleaned_data['description'].strip()

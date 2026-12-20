@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}ثبت اعتراض{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="min-h-screen bg-cream py-10">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6">
+
+        <a href="{% url 'orders:order_detail' seller_order.order_id %}" class="text-sm font-semibold text-muted transition hover:text-primary">
+            ← بازگشت به سفارش
+        </a>
+
+        <div class="mt-4 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-8">
+            <h1 class="text-xl font-extrabold text-ink">ثبت اعتراض</h1>
+            <p class="mt-1 text-sm text-muted">سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»</p>
+
+            <p class="mt-4 rounded-2xl bg-cream p-4 text-sm leading-7 text-ink">
+                {% if not_delivered %}
+                    اگر سفارش در زمان مقرر نرسیده، اعتراض ثبت کنید. فروشنده و پشتیبانی چارسو آن را می‌بینند و بررسی می‌کنند.
+                {% else %}
+                    اگر کالا آسیب‌دیده، ناقص یا متفاوت با سفارش بوده، توضیح دهید و در صورت امکان عکس بفرستید.
+                {% endif %}
+                مبلغ سفارش تا پایان رسیدگی به فروشنده پرداخت نمی‌شود.
+            </p>
+
+            <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="space-y-2">
+                    <p class="text-sm font-semibold text-ink">دلیل اعتراض</p>
+                    {% for value, label in form.fields.reason.choices %}
+                        <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                            <input type="radio" name="reason" value="{{ value }}" class="h-4 w-4" {% if form.reason.value == value %}checked{% endif %}>
+                            {{ label }}
+                        </label>
+                    {% endfor %}
+                    {% for error in form.reason.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="id_description" class="mb-2 block text-sm font-semibold text-ink">شرح اعتراض</label>
+                    <textarea name="description" id="id_description" rows="5" maxlength="2000"
+                              class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ form.description.value|default_if_none:'' }}</textarea>
+                    {% for error in form.description.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="id_image" class="mb-2 block text-sm font-semibold text-ink">تصویر مدرک (اختیاری)</label>
+                    <input type="file" name="image" id="id_image" accept="image/*"
+                           class="w-full rounded-xl border border-dashed border-line bg-white px-4 py-3 text-sm text-muted">
+                    <p class="mt-1 text-xs text-muted">فقط شما، فروشنده و پشتیبانی آن را می‌بینید.</p>
+                    {% for error in form.image.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                </div>
+
+                <button type="submit" class="btn btn-primary w-full">ثبت اعتراض</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -89,40 +89,56 @@
         <!-- Header Actions -->
         <div class="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2" dir="ltr">
 
+            <!-- Desktop Cart (برای مهمان‌ها هم؛ سبد مهمان در Session نگه داشته می‌شود) -->
+            <a
+                href="{% url 'cart:detail' %}"
+                class="hidden items-center gap-2 rounded-full border border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink transition hover:border-gold hover:text-primary xl:flex"
+            >
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="size-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                >
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 7H6"/>
+                    <circle cx="10" cy="20" r="1"/>
+                    <circle cx="18" cy="20" r="1"/>
+                </svg>
+                <span>سبد خرید</span>
+            </a>
+
+
             {% if request.user.is_authenticated %}
 
-                <!-- Desktop Cart -->
+                <!-- Notifications -->
                 <a
-                    href="{% url 'cart:detail' %}"
-                    class="hidden items-center gap-2 rounded-full border border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink transition hover:border-gold hover:text-primary xl:flex"
+                    href="{% url 'notifications:list' %}"
+                    aria-label="اعلان‌ها"
+                    class="relative grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-primary transition hover:border-gold hover:bg-primary/5 sm:size-10"
                 >
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        class="size-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                    >
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 7H6"/>
-                        <circle cx="10" cy="20" r="1"/>
-                        <circle cx="18" cy="20" r="1"/>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 sm:size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
                     </svg>
-                    <span>سبد خرید</span>
+                    {% if notification_counts.total %}
+                        <span class="absolute -top-2 right-0 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-white">
+                            {{ notification_counts.total }}
+                        </span>
+                    {% endif %}
                 </a>
-
 
                 <!-- Desktop User Information -->
                 <div class="hidden items-center gap-2 lg:flex xl:gap-3" dir="rtl">
 
-                    <div class="text-right">
+                    <a href="{% url 'users:account' %}" class="text-right transition hover:text-primary">
                         <p class="text-sm font-bold text-ink">
                             {{ request.user.first_name|default:request.user.username }}
                         </p>
                         <p class="text-[11px] text-muted">
                             حساب کاربری
                         </p>
-                    </div>
+                    </a>
 
                     <a
                         href="{% url 'orders:order_list' %}"
@@ -373,6 +389,36 @@
                 📦 سفارش‌های من
             </a>
 
+            <a
+                href="{% url 'notifications:list' %}"
+                class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
+            >
+                🔔 اعلان‌ها{% if notification_counts.total %} ({{ notification_counts.total }}){% endif %}
+            </a>
+
+            <a
+                href="{% url 'users:account' %}"
+                class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
+            >
+                👤 حساب کاربری
+            </a>
+
+            {% if user.is_approved_seller %}
+                <a
+                    href="{% url 'seller_dashboard' %}"
+                    class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
+                >
+                    🏪 پنل فروشندگی
+                </a>
+            {% elif user.is_seller %}
+                <a
+                    href="{% url 'seller_status' %}"
+                    class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
+                >
+                    🏪 وضعیت درخواست فروشندگی
+                </a>
+            {% endif %}
+
             {% if request.user.is_staff %}
                 <a
                     href="{% url 'admin:index' %}"
@@ -389,6 +435,13 @@
             </div>
 
         {% else %}
+
+            <a
+                href="{% url 'cart:detail' %}"
+                class="block rounded-xl px-4 py-3 text-sm font-semibold text-primary transition hover:bg-cream"
+            >
+                🛒 سبد خرید
+            </a>
 
             <div class="border-t border-line pt-3">
                 <a

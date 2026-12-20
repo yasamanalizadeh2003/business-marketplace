@@ -149,3 +149,32 @@ class CustomerAddressForm(forms.ModelForm):
             'h-4 w-4 accent-primary'
 )
     
+
+
+class AccountForm(forms.ModelForm):
+    """ویرایش نام و نام خانوادگی. شماره موبایل نام کاربری است و از اینجا تغییر نمی‌کند."""
+
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name']
+        labels = {
+            'first_name': 'نام',
+            'last_name': 'نام خانوادگی',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        for name, label in (
+            ('first_name', 'نام'),
+            ('last_name', 'نام خانوادگی'),
+        ):
+            field = self.fields[name]
+            field.required = True
+            field.error_messages['required'] = f'{label} را وارد کنید.'
+
+    def clean_first_name(self):
+        return self.cleaned_data['first_name'].strip()
+
+    def clean_last_name(self):
+        return self.cleaned_data['last_name'].strip()

@@ -1,4 +1,5 @@
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -104,6 +105,32 @@ def create_product(
     return product
 
 
+# تغییر این فیلدها در محصول تأییدشده، آن را برای بررسی دوباره می‌فرستد.
+# قیمت، موجودی و هزینه بسته‌بندی چنین اثری ندارند.
+REVIEW_FIELDS = ('title', 'description', 'category_id')
+
+
+def _apply_review_rules(product, current, *, content_changed):
+    """
+    وضعیت محصول بعد از ویرایش فروشنده:
+    - محصول ردشده با هر ویرایشی دوباره برای بررسی فرستاده می‌شود.
+    - محصول تأییدشده یا غیرفعال، اگر محتوایش (عنوان، توضیحات، دسته یا عکس)
+      عوض شود، دوباره بررسی می‌شود.
+    """
+
+    if not getattr(settings, 'PRODUCT_EDIT_REQUIRES_REVIEW', True):
+        return
+
+    status = current.status
+
+    if status == Product.Status.REJECTED or (
+        content_changed
+        and status in (Product.Status.APPROVED, Product.Status.INACTIVE)
+    ):
+        product.status = Product.Status.PENDING
+        product.rejection_reason = ''
+
+
 @transaction.atomic
 def update_product(
     *,
@@ -113,11 +140,16 @@ def update_product(
     stock_quantity,
     attribute_values=None,
     created_by=None,
+    has_new_images=False,
 ):
     """
     ویرایش محصول، ویژگی‌ها و تنوع پیش‌فرض.
     تغییر موجودی از طریق ثبت تاریخچه انجام می‌شود.
     """
+
+    # نسخه فعلی محصول با قفل خوانده می‌شود تا وضعیتی که مدیر در همین فاصله
+    # تغییر داده با مقدار قدیمی فرم بازنویسی نشود.
+    current = Product.objects.select_for_update().get(pk=product.pk)
 
     variant = (
         ProductVariant.objects
@@ -132,8 +164,20 @@ def update_product(
     for field, value in product_data.items():
         setattr(product, field, value)
 
+    product.status = current.status
+    product.rejection_reason = current.rejection_reason
+    product._loaded_status = current.status
+    product._changed_by = created_by
+
+    content_changed = has_new_images or any(
+        getattr(current, field) != getattr(product, field)
+        for field in REVIEW_FIELDS
+    )
+
+    _apply_review_rules(product, current, content_changed=content_changed)
+
     product.full_clean()
-    product.save()
+    product.save(update_fields=[*product_data.keys(), 'status', 'rejection_reason'])
 
     _save_product_attributes(
         product,
@@ -222,5 +266,46 @@ def update_product(
                 )
 
             inventory.delete()
+
+    return product
+
+
+@transaction.atomic
+def set_product_active(*, product_id, seller, active, actor):
+    """
+    فعال یا غیرفعال کردن محصول توسط خود فروشنده.
+
+    فقط محصول تأییدشده غیرفعال می‌شود و فقط محصولی که خود فروشنده غیرفعال
+    کرده دوباره فعال می‌شود؛ محصولی که مدیر غیرفعال کرده باید با مدیر هماهنگ شود.
+    """
+
+    product = (
+        Product.objects
+        .select_for_update()
+        .select_related('seller__user')
+        .get(pk=product_id, seller=seller, is_deleted=False)
+    )
+
+    if active:
+        if product.status != Product.Status.INACTIVE:
+            raise ValidationError('فقط محصول غیرفعال را می‌توان فعال کرد.')
+
+        if product.deactivated_by_admin():
+            raise ValidationError(
+                'این محصول توسط مدیر چارسو غیرفعال شده است. '
+                'برای فعال‌سازی با پشتیبانی تماس بگیرید یا محصول را ویرایش کنید '
+                'تا دوباره بررسی شود.'
+            )
+
+        product.status = Product.Status.APPROVED
+
+    else:
+        if product.status != Product.Status.APPROVED:
+            raise ValidationError('فقط محصول تأییدشده و فعال را می‌توان غیرفعال کرد.')
+
+        product.status = Product.Status.INACTIVE
+
+    product._changed_by = actor
+    product.save(update_fields=['status'])
 
     return product

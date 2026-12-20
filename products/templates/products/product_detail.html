@@ -1,6 +1,6 @@
 
 {% extends 'base.html' %}
-{% load static price_tags %}
+{% load static price_tags jalali %}
 
 {% block content %}
 
@@ -65,7 +65,15 @@
                     {{ product.title }}
                 </h1>
 
-                <a href="#seller"
+                {% if product.rating_count %}
+                    <a href="#reviews" class="mt-2 inline-flex items-center gap-1 text-sm text-ink">
+                        <span class="text-gold">★</span>
+                        <span class="font-bold">{{ product.rating_avg|floatformat:1 }}</span>
+                        <span class="text-[#8A817A]">از {{ product.rating_count }} نظر</span>
+                    </a>
+                {% endif %}
+
+                <a href="{{ product.seller.get_absolute_url }}"
                    class="mt-3 inline-block text-sm text-[#8A817A] transition hover:text-[#790F29]">
                     فروشگاه: {{ product.seller.shop_name }}
                 </a>
@@ -261,8 +269,35 @@
                                 {% endif %}
                             {% else %}
                                 <p class="mt-4 text-sm leading-7 text-[#8A817A]">
-                                    برای ثبت سفارش این محصول باید با فروشنده درباره قیمت هماهنگ کنید.
+                                    قیمت این محصول به طرح و جزئیات سفارش شما بستگی دارد. درخواست اختصاصی بفرستید تا فروشنده قیمت و زمان تحویل را اعلام کند.
                                 </p>
+                            {% endif %}
+
+                            {% if custom_options %}
+                                <div class="mt-5 border-t border-[#E8DCC8] pt-4">
+                                    {% if custom_options.available %}
+                                        {% if user.is_authenticated %}
+                                            <a
+                                                href="{% url 'custom_orders:create' product.pk %}"
+                                                class="block w-full rounded-full bg-[#790F29] px-6 py-3 text-center font-semibold text-white transition hover:bg-[#570817]"
+                                            >
+                                                {% if custom_options.unit_price %}سفارش با طرح و توضیح دلخواه{% else %}ثبت درخواست سفارش اختصاصی{% endif %}
+                                            </a>
+                                        {% else %}
+                                            <a
+                                                href="{% url 'users:login' %}?next={% url 'custom_orders:create' product.pk %}"
+                                                class="block w-full rounded-full border-2 border-[#790F29] px-6 py-3 text-center font-semibold text-[#790F29] transition hover:bg-[#790F29] hover:text-white"
+                                            >
+                                                برای سفارش اختصاصی وارد شوید
+                                            </a>
+                                        {% endif %}
+                                        <p class="mt-2 text-xs leading-6 text-[#8A817A]">
+                                            فروشنده تا ۲۴ ساعت پاسخ می‌دهد؛ بعد از پذیرش او، با پرداخت سفارش قطعی می‌شود.
+                                        </p>
+                                    {% else %}
+                                        <p class="text-sm text-red-600">{{ custom_options.reason }}</p>
+                                    {% endif %}
+                                </div>
                             {% endif %}
 
                         </div>
@@ -310,6 +345,32 @@
         </div>
     </div>
 
+    <!-- نظرات خریداران -->
+    <section id="reviews" class="mt-10 rounded-[28px] border border-[#ECE3D8] bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-bold text-[#2B2622]">نظر خریداران</h2>
+            {% if product.rating_count %}
+                <span class="text-sm text-ink"><span class="text-gold">★</span> <span class="font-bold">{{ product.rating_avg|floatformat:1 }}</span> از ۵ ({{ product.rating_count }} نظر)</span>
+            {% endif %}
+        </div>
+
+        {% if reviews %}
+            <div class="mt-4 divide-y divide-line">
+                {% for review in reviews %}
+                    <div class="py-4 text-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            {% include 'reviews/partials/stars.html' with rating=review.rating %}
+                            <span class="text-xs text-[#8A817A]">{{ review.user.first_name|default:"خریدار" }} · {{ review.created_at|jdate }}</span>
+                        </div>
+                        {% if review.comment %}<p class="mt-2 leading-7 text-[#2B2622]">{{ review.comment }}</p>{% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="mt-3 text-sm text-[#8A817A]">هنوز نظری ثبت نشده است. خریدارانی که سفارششان تحویل شده می‌توانند نظر بدهند.</p>
+        {% endif %}
+    </section>
+
     <!-- اطلاعات فروشنده -->
     <section id="seller" class="mt-10 rounded-[28px] border border-[#ECE3D8] bg-white p-6">
 
@@ -345,6 +406,13 @@
                 {{ product.seller.description }}
             </p>
         {% endif %}
+
+        <a
+            href="{{ product.seller.get_absolute_url }}"
+            class="mt-5 inline-flex rounded-full border border-[#790F29] px-5 py-2.5 text-sm font-semibold text-[#790F29] transition hover:bg-cream"
+        >
+            مشاهده فروشگاه و همه محصولات
+        </a>
 
     </section>
 

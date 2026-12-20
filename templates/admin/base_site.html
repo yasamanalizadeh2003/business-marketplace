@@ -1,0 +1,9 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% comment %}
+  همان قالب پیش‌فرض پنل مدیریت جنگو، به‌اضافه‌ی چند اصلاح ظاهری چارسو.
+  extends بالا به نسخه‌ی خود جنگو اشاره می‌کند، نه به همین فایل.
+{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/admin_fixes.css' %}">{% endblock %}

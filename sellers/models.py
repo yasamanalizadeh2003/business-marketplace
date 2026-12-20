@@ -138,13 +138,150 @@ class SellerProfile(models.Model):
             kwargs['update_fields'] = {*update_fields, 'approved_at'}
 
         sync_soft_delete_timestamp(self, kwargs)
+
+        is_new = self._state.adding
+        update_fields = kwargs.get('update_fields')
+        status_saved = update_fields is None or 'status' in update_fields
+        previous_status = '' if is_new else self._previous_status()
+
         super().save(*args, **kwargs)
+
+        if status_saved and (is_new or previous_status != self.status):
+            self._record_status_change(previous_status)
+            self._loaded_status = self.status
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+
+        if 'status' in field_names:
+            instance._loaded_status = values[field_names.index('status')]
+
+        return instance
+
+    def _previous_status(self):
+        if hasattr(self, '_loaded_status'):
+            return self._loaded_status
+
+        # نمونه بدون وضعیتِ بارگذاری‌شده ساخته شده (مثلاً با only)؛ از دیتابیس می‌خوانیم.
+        return (
+            SellerProfile.objects
+            .filter(pk=self.pk)
+            .values_list('status', flat=True)
+            .first()
+        ) or ''
+
+    def _record_status_change(self, from_status):
+        """
+        ثبت تاریخچه و اعلان تغییر وضعیت.
+        کسی که تغییر را انجام داده با ‎instance._changed_by‎ مشخص می‌شود (ادمین یا ویو).
+        """
+        from django.urls import reverse
+
+        from core.notifications import SELLER, notify, notify_staff
+
+        SellerStatusHistory.objects.create(
+            seller=self,
+            from_status=from_status,
+            to_status=self.status,
+            changed_by=getattr(self, '_changed_by', None),
+            reason=self.rejection_reason if self.status == self.Status.REJECTED else '',
+        )
+
+        if self.status == self.Status.APPROVED:
+            notify(
+                self.user,
+                'درخواست فروشندگی شما تأیید شد',
+                f'فروشگاه «{self.shop_name}» فعال شد. از پنل فروشندگی محصولاتتان را ثبت کنید.',
+                reverse('seller_dashboard'),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.REJECTED:
+            notify(
+                self.user,
+                'درخواست فروشندگی شما رد شد',
+                self.rejection_reason,
+                reverse('seller_status'),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.DEACTIVATED and not self._changed_by_owner():
+            notify(
+                self.user,
+                'حساب فروشندگی شما غیرفعال شد',
+                'برای اطلاع از دلیل و فعال‌سازی دوباره با پشتیبانی چارسو تماس بگیرید.',
+                reverse('seller_status'),
+                audience=SELLER,
+            )
+        elif self.status == self.Status.PENDING:
+            notify_staff(
+                'درخواست فروشندگی جدید',
+                f'فروشگاه «{self.shop_name}» منتظر بررسی است.',
+                reverse('admin:sellers_sellerprofile_change', args=[self.pk]),
+            )
+
+    def _changed_by_owner(self):
+        changed_by = getattr(self, '_changed_by', None)
+        return changed_by is not None and changed_by.pk == self.user_id
+
+    def get_absolute_url(self):
+        from django.urls import reverse
+        return reverse('shop_detail', args=[self.pk])
+
+    @property
+    def url(self):
+        return self.get_absolute_url()
 
     def __str__(self):
         return self.shop_name
+
     @property
     def is_approved(self):
         return self.status == self.Status.APPROVED and not self.is_deleted
+
+
+class SellerStatusHistory(models.Model):
+    """تاریخچه تغییر وضعیت فروشنده (طبق داکیومنت باید قابل پیگیری باشد)."""
+
+    seller = models.ForeignKey(
+        SellerProfile,
+        on_delete=models.PROTECT,
+        related_name='status_history',
+        verbose_name='فروشنده',
+    )
+
+    from_status = models.CharField(
+        max_length=12,
+        blank=True,
+        choices=SellerProfile.Status.choices,
+        verbose_name='وضعیت قبلی',
+    )
+
+    to_status = models.CharField(
+        max_length=12,
+        choices=SellerProfile.Status.choices,
+        verbose_name='وضعیت جدید',
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='seller_status_changes',
+        verbose_name='تغییردهنده',
+    )
+
+    reason = models.TextField(blank=True, verbose_name='دلیل')
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان')
+
+    class Meta:
+        verbose_name = 'تاریخچه وضعیت فروشنده'
+        verbose_name_plural = 'تاریخچه وضعیت فروشندگان'
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.seller}: {self.from_status or "—"} → {self.to_status}'
 
 class ShippingMethod(models.Model):
     seller = models.ForeignKey(

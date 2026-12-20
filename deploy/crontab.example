@@ -1,0 +1,9 @@
+# کارهای زمان‌بندی‌شده چارسو؛ با «sudo crontab -u charsoo -e» اضافه کنید.
+# ساعت‌ها به وقت سرور است (DEPLOY.md: منطقه زمانی را Asia/Tehran کنید).
+
+# هر ۵ دقیقه: آزاد کردن سفارش‌های پرداخت‌نشده، منقضی کردن درخواست‌های اختصاصی بی‌پاسخ،
+# تأیید خودکار تحویل و پایان دوره نگهداری پول
+*/5 * * * * cd /srv/charsoo/app && /srv/charsoo/venv/bin/python manage.py release_expired_orders >> /srv/charsoo/logs/jobs.log 2>&1
+
+# شنبه‌ها ساعت ۱۰: ساخت تسویه برای فروشندگان واجد شرایط (واریز را مدیر انجام می‌دهد)
+0 10 * * 6 cd /srv/charsoo/app && /srv/charsoo/venv/bin/python manage.py create_payouts >> /srv/charsoo/logs/jobs.log 2>&1

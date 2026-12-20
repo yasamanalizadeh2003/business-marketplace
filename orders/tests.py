@@ -588,3 +588,143 @@ class CustomerOrderPagesTests(TestCase):
         )
         seller_order.refresh_from_db()
         self.assertEqual(seller_order.status, SellerOrder.Status.COMPLETED)
+
+
+# --------------------------------------------------
+# مرحله ۳: بسته‌بندی هدیه در سفارش و اعلان‌ها
+# --------------------------------------------------
+
+from core.models import Notification
+from orders.models import OrderItem, SellerOrderStatusHistory
+from products.models import Product
+
+
+class GiftPackagingOrderTests(TestCase):
+
+    def setUp(self):
+        self.seller = make_seller()
+        self.buyer = make_user('09127777777')
+        self.product = make_product(self.seller, stock_quantity=5)
+        Product.objects.filter(pk=self.product.pk).update(
+            supports_gift_packaging=True, gift_packaging_fee=20000,
+        )
+        self.variant = default_variant(self.product)
+        self.shipping = make_shipping_method(self.seller, cost=30000)
+        make_platform_setting(rate=10)
+        self.address = make_address(self.buyer)
+
+    def _order_with_gift(self, quantity=3):
+        item = add_cart_item(self.buyer, self.variant, quantity=quantity)
+        item.gift_packaging = True
+        item.save(update_fields=['gift_packaging'])
+        return create_order(self.buyer, self.address.pk, {self.seller.pk: self.shipping.pk})
+
+    def test_gift_fee_is_snapshotted_and_added_to_totals(self):
+        order = self._order_with_gift(quantity=3)
+
+        item = OrderItem.objects.get(seller_order__order=order)
+        self.assertTrue(item.gift_packaging)
+        self.assertEqual(item.gift_packaging_fee, 20000)
+        self.assertEqual(item.gift_packaging_total, 60000)
+        self.assertEqual(item.total_price, 300000)
+        self.assertEqual(item.line_total, 360000)
+
+        seller_order = order.seller_orders.get()
+        self.assertEqual(seller_order.total_price, 300000 + 60000 + 30000)
+        self.assertEqual(order.total_price, 390000)
+        # کمیسیون فقط از مبلغ کالاها
+        self.assertEqual(seller_order.commission_amount, 30000)
+        self.assertEqual(seller_order.gift_packaging_total, 60000)
+        self.assertEqual(seller_order.items_subtotal, 300000)
+
+    def test_gift_is_ignored_when_product_stopped_offering_it(self):
+        Product.objects.filter(pk=self.product.pk).update(supports_gift_packaging=False)
+
+        order = self._order_with_gift(quantity=1)
+
+        item = OrderItem.objects.get(seller_order__order=order)
+        self.assertFalse(item.gift_packaging)
+        self.assertEqual(item.gift_packaging_total, 0)
+        self.assertEqual(order.total_price, 100000 + 30000)
+
+
+@FAKE_GATEWAY
+class OrderNotificationTests(TestCase):
+
+    def setUp(self):
+        self.seller = make_seller()
+        self.buyer = make_user('09127777777')
+        self.variant = default_variant(make_product(self.seller, stock_quantity=5))
+        self.order = place_order(self.buyer, self.variant)
+
+    def _last(self, user):
+        return Notification.objects.filter(user=user).latest('id')
+
+    def test_payment_notifies_seller_and_buyer(self):
+        pay_order(self.order)
+        seller_order = self.order.seller_orders.get()
+
+        seller_note = self._last(self.seller.user)
+        self.assertEqual(seller_note.audience, Notification.Audience.SELLER)
+        self.assertEqual(seller_note.link, reverse('seller_order_detail', args=[seller_order.pk]))
+
+        buyer_note = self._last(self.buyer)
+        self.assertEqual(buyer_note.audience, Notification.Audience.BUYER)
+        self.assertIn(str(self.order.pk), buyer_note.title)
+
+    def test_status_changes_notify_the_other_side(self):
+        pay_order(self.order)
+        seller_order = self.order.seller_orders.get()
+
+        change_seller_order_status(
+            seller_order_id=seller_order.pk, to_status=SellerOrder.Status.ACCEPTED,
+            actor=self.seller.user, role=SELLER,
+        )
+        self.assertIn('پذیرفت', self._last(self.buyer).message)
+
+        change_seller_order_status(
+            seller_order_id=seller_order.pk, to_status=SellerOrder.Status.SHIPPED,
+            actor=self.seller.user, role=SELLER, tracking_code='TR-123',
+        )
+        self.assertIn('TR-123', self._last(self.buyer).message)
+
+        change_seller_order_status(
+            seller_order_id=seller_order.pk, to_status=SellerOrder.Status.COMPLETED,
+            actor=self.buyer, role=BUYER,
+        )
+        self.assertIn('تحویل', self._last(self.seller.user).title)
+
+    def test_expired_order_notifies_buyer_and_records_history(self):
+        Order.objects.filter(pk=self.order.pk).update(
+            payment_expires_at=timezone.now() - timedelta(minutes=1),
+        )
+
+        release_expired_orders()
+
+        self.assertIn('مهلت پرداخت', self._last(self.buyer).title)
+        seller_order = self.order.seller_orders.get()
+        self.assertEqual(seller_order.status, SellerOrder.Status.CANCELLED)
+        self.assertTrue(
+            SellerOrderStatusHistory.objects.filter(
+                seller_order=seller_order, to_status=SellerOrder.Status.CANCELLED,
+            ).exists()
+        )
+
+    def test_late_payment_alerts_staff(self):
+        staff = make_user('09120000099', is_staff=True)
+        start_payment(order_id=self.order.pk, user=self.buyer, callback_url=CALLBACK)
+        payment = self.order.payments.get()
+        Order.objects.filter(pk=self.order.pk).update(
+            payment_expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        Payment.objects.filter(pk=payment.pk).update(
+            created_at=timezone.now() - timedelta(minutes=PAYMENT_GATEWAY_GRACE_MINUTES + 1),
+        )
+        release_expired_orders()
+
+        process_callback(authority=payment.gateway_token, status='OK')
+
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.LATE_SUCCESS)
+        self.assertIn('بازپرداخت', self._last(staff).title)
+        self.assertIn('برگشت داده', self._last(self.buyer).title)

@@ -9,9 +9,12 @@ from django.views.decorators.http import require_POST
 from cart.models import Cart, CartItem
 from cart.services import (
     add_item,
+    cart_totals,
+    current_cart_items,
     get_session_cart,
     get_variant,
     save_session_cart,
+    set_gift_packaging,
     validate_variant,
 )
 
@@ -59,47 +62,17 @@ def safe_next_url(request, fallback='cart:detail'):
 
 
 def cart_detail(request):
+    cart = None
+
     if request.user.is_authenticated:
         cart, _ = Cart.objects.get_or_create(user=request.user)
 
-        items = (
-            cart.items
-            .select_related(
-                'variant',
-                'variant__product',
-                'variant__product__seller',
-            )
-            .all()
-        )
-        total_items = sum(item.quantity for item in items)
-        total_price = sum(item.total_price for item in items)
-
-    else:
-        cart = None
-        items = []
-
-        for key, data in get_session_cart(request).items():
-            try:
-                variant = get_variant(data['variant_id'])
-            except (ValidationError, KeyError, ValueError, TypeError):
-                continue
-
-            items.append({
-                'variant': variant,
-                'supply_type': data['supply_type'],
-                'quantity': data['quantity'],
-                'unit_price': data['unit_price'],
-                'total_price': data['unit_price'] * data['quantity'],
-            })
-
-        total_items = sum(item['quantity'] for item in items)
-        total_price = sum(item['total_price'] for item in items)
+    items = current_cart_items(request)
 
     return render(request, 'cart/cart_detail.html', {
         'cart': cart,
         'items': items,
-        'total_items': total_items,
-        'total_price': total_price,
+        **cart_totals(items),
     })
 
 
@@ -121,56 +94,30 @@ def current_quantity(request, variant_id, supply_type):
 
 
 
+def _item_of(items, variant_id, supply_type):
+    for item in items:
+        variant = item['variant'] if isinstance(item, dict) else item.variant
+        item_supply = item['supply_type'] if isinstance(item, dict) else item.supply_type
+
+        if variant.id == variant_id and item_supply == supply_type:
+            return item
+
+    return None
+
+
 def cart_json_response(request, variant, supply_type, message=''):
-    quantity = current_quantity(
-        request,
-        variant.id,
-        supply_type,
-    )
+    items = current_cart_items(request)
+    current_item = _item_of(items, variant.id, supply_type)
 
-    if request.user.is_authenticated:
-        items = CartItem.objects.filter(
-            cart__user=request.user
-        )
-
-        total_items = sum(item.quantity for item in items)
-        total_price = sum(
-            item.quantity * item.unit_price
-            for item in items
-        )
-
-        current_item = items.filter(
-            variant=variant,
-            supply_type=supply_type,
-        ).first()
-
-        item_total = (
-            current_item.quantity * current_item.unit_price
-            if current_item else 0
-        )
-
+    if current_item is None:
+        quantity = 0
+        item_total = 0
+    elif isinstance(current_item, dict):
+        quantity = current_item['quantity']
+        item_total = current_item['total_price']
     else:
-        cart_data = get_session_cart(request)
-
-        total_items = sum(
-            int(item.get('quantity', 0))
-            for item in cart_data.values()
-        )
-
-        total_price = sum(
-            int(item.get('quantity', 0))
-            * int(item.get('unit_price', 0))
-            for item in cart_data.values()
-        )
-
-        key = f'{variant.id}:{supply_type}'
-        current_item = cart_data.get(key)
-
-        item_total = (
-            int(current_item['quantity'])
-            * int(current_item['unit_price'])
-            if current_item else 0
-        )
+        quantity = current_item.quantity
+        item_total = current_item.total_price
 
     max_quantity = None
 
@@ -187,10 +134,9 @@ def cart_json_response(request, variant, supply_type, message=''):
         'success': True,
         'quantity': quantity,
         'item_total': item_total,
-        'total_items': total_items,
-        'total_price': total_price,
         'max_quantity': max_quantity,
         'message': message,
+        **cart_totals(items),
     })
 
 
@@ -353,8 +299,40 @@ def remove_cart_item(request, variant_id, supply_type):
         return JsonResponse({
             'success': True,
             'quantity': 0,
+            'item_total': 0,
             'message': 'محصول از سبد خرید حذف شد.',
+            **cart_totals(current_cart_items(request)),
         })
 
     messages.success(request, 'محصول از سبد خرید حذف شد.')
+    return redirect('cart:detail')
+
+
+@require_POST
+def toggle_gift_packaging(request, variant_id, supply_type):
+    is_ajax = wants_json(request)
+    enabled = request.POST.get('gift_packaging') in ('1', 'true', 'on')
+
+    try:
+        variant = set_gift_packaging(request, variant_id, supply_type, enabled)
+    except ValidationError as error:
+        if is_ajax:
+            return JsonResponse({
+                'success': False,
+                'message': error_text(error),
+            }, status=400)
+
+        messages.error(request, error_text(error))
+        return redirect('cart:detail')
+
+    message = (
+        'بسته‌بندی هدیه اضافه شد.'
+        if enabled
+        else 'بسته‌بندی هدیه حذف شد.'
+    )
+
+    if is_ajax:
+        return cart_json_response(request, variant, supply_type, message)
+
+    messages.success(request, message)
     return redirect('cart:detail')

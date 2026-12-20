@@ -6,6 +6,11 @@
 
 {% block panel_content %}
 
+<p class="rounded-2xl border border-line bg-white px-4 py-3 text-xs leading-6 text-muted">
+  تغییر عنوان، توضیحات، دسته‌بندی یا عکس‌های محصول تأییدشده، آن را دوباره برای بررسی مدیر می‌فرستد.
+  تغییر قیمت و موجودی نیازی به بررسی دوباره ندارد.
+</p>
+
 <div class="flex items-center justify-between">
   <h2 class="text-xl font-extrabold text-ink">لیست محصولات</h2>
   <a href="{% url 'seller_product_create' %}" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-primary-dark">+ افزودن محصول</a>
@@ -52,7 +57,22 @@
               {% endwith %}
             </td>
             <td class="px-4 py-3">
-              <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">{{ product.get_status_display }}</span>
+              {% if product.status == 'APPROVED' %}
+                <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">فعال</span>
+              {% elif product.status == 'PENDING' %}
+                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">در انتظار تأیید</span>
+              {% elif product.status == 'REJECTED' %}
+                <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">رد شده</span>
+                {% if product.rejection_reason %}
+                  <p class="mt-2 max-w-sm text-xs leading-6 text-red-700">{{ product.rejection_reason }}</p>
+                  <p class="mt-1 max-w-sm text-xs text-muted">بعد از اصلاح، محصول دوباره بررسی می‌شود.</p>
+                {% endif %}
+              {% else %}
+                <span class="rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">غیرفعال</span>
+                {% if product.locked_by_admin %}
+                  <p class="mt-2 max-w-sm text-xs leading-6 text-muted">توسط مدیر غیرفعال شده است.</p>
+                {% endif %}
+              {% endif %}
             </td>
             <td class="px-4 py-3">
   <div class="flex items-center gap-3">
@@ -64,6 +84,25 @@
 >
   ویرایش
 </a>
+
+    <!-- فعال / غیرفعال -->
+    {% if product.status == 'APPROVED' %}
+      <form method="POST" action="{% url 'seller_product_toggle' product.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="active" value="0">
+        <button type="submit" class="text-xs font-bold text-ink transition hover:text-primary hover:underline">
+          غیرفعال‌کردن
+        </button>
+      </form>
+    {% elif product.status == 'INACTIVE' and not product.locked_by_admin %}
+      <form method="POST" action="{% url 'seller_product_toggle' product.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="active" value="1">
+        <button type="submit" class="text-xs font-bold text-green-700 transition hover:underline">
+          فعال‌کردن
+        </button>
+      </form>
+    {% endif %}
 
     <!-- حذف -->
     <form

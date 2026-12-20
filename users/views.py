@@ -7,8 +7,12 @@ from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 
+from django.contrib.auth import update_session_auth_hash
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.contrib.auth.forms import PasswordChangeForm
+
 from .models import CustomerProfile, CustomerAddress
-from .forms import RegisterForm, LoginForm, CustomerAddressForm
+from .forms import AccountForm, RegisterForm, LoginForm, CustomerAddressForm
 
 
 
@@ -105,6 +109,50 @@ def logout_view(request):
 
 
 @login_required
+def account_view(request):
+    """صفحه حساب کاربری: ویرایش نام و تغییر رمز عبور."""
+
+    account_form = AccountForm(instance=request.user)
+    password_form = PasswordChangeForm(request.user)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'account':
+            account_form = AccountForm(request.POST, instance=request.user)
+
+            if account_form.is_valid():
+                account_form.save()
+                messages.success(request, 'اطلاعات حساب ذخیره شد.')
+                return redirect('users:account')
+
+        elif action == 'password':
+            password_form = PasswordChangeForm(request.user, request.POST)
+
+            if password_form.is_valid():
+                user = password_form.save()
+                # کاربر بعد از تغییر رمز از حساب خارج نشود.
+                update_session_auth_hash(request, user)
+                messages.success(request, 'رمز عبور شما تغییر کرد.')
+                return redirect('users:account')
+
+    # فوکوس خودکار روی رمز فعلی، صفحه را هنگام باز شدن به پایین می‌برد.
+    password_form.fields['old_password'].widget.attrs.pop('autofocus', None)
+
+    seller_profile = getattr(request.user, 'seller_profile', None)
+
+    return render(request, 'users/account.html', {
+        'account_form': account_form,
+        'password_form': password_form,
+        'seller_profile': seller_profile if seller_profile and not seller_profile.is_deleted else None,
+        'addresses_count': CustomerAddress.objects.filter(
+            profile__user=request.user,
+            is_active=True,
+        ).count(),
+    })
+
+
+@login_required
 def address_list_view(request):
     profile, _ = CustomerProfile.objects.get_or_create(
         user=request.user
@@ -148,6 +196,17 @@ def address_create_view(request):
                 address.save()
 
             messages.success(request, 'آدرس با موفقیت ثبت شد.')
+
+            # برگشت به صفحه‌ای که کاربر از آن آمده (مثلاً تسویه حساب یا سفارش اختصاصی)
+            next_url = request.POST.get('next', '')
+
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+
             return redirect('users:address_list')
 
     else:
@@ -156,6 +215,7 @@ def address_create_view(request):
     return render(request, 'users/address_form.html', {
         'form': form,
         'page_title': 'افزودن آدرس جدید',
+        'next': request.POST.get('next') or request.GET.get('next', ''),
     })
 
 

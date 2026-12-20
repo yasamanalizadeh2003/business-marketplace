@@ -1,0 +1,162 @@
+{% extends "sellers/panel_base.html" %}
+{% load price_tags jalali %}
+
+{% block page_title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
+{% block page_subtitle %}{{ req.product_title }} — ثبت‌شده در {{ req.created_at|jdatetime }}{% endblock %}
+
+{% block panel_content %}
+
+<a href="{% url 'custom_orders:seller_list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه درخواست‌ها</a>
+
+<div class="grid gap-6 lg:grid-cols-2">
+
+  <!-- جزئیات درخواست -->
+  <section class="h-fit rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-lg font-extrabold text-ink">جزئیات درخواست</h2>
+      {% include 'custom_orders/partials/status_badge.html' %}
+    </div>
+
+    <div class="mt-4 space-y-2 text-sm">
+      <div class="flex justify-between gap-3"><span class="text-muted">مشتری</span><span class="font-bold text-ink">{{ req.buyer.get_full_name|default:req.buyer.phone_number }}</span></div>
+      <div class="flex justify-between gap-3"><span class="text-muted">تعداد</span><span class="font-bold text-ink">{{ req.quantity }}</span></div>
+      <div class="flex justify-between gap-3"><span class="text-muted">تحویل درخواستی</span><span class="font-bold text-ink">{{ req.requested_delivery_date|jdate_weekday }}</span></div>
+      <div class="flex justify-between gap-3">
+        <span class="text-muted">قیمت</span>
+        <span class="font-bold text-ink">{% if req.pricing_type == 'FIXED' %}ثابت: {{ req.unit_price|price }} تومان هر عدد{% else %}{% if req.unit_price %}{{ req.unit_price|price }} تومان هر عدد{% else %}توافقی (شما اعلام می‌کنید){% endif %}{% endif %}</span>
+      </div>
+      <div class="flex justify-between gap-3"><span class="text-muted">ارسال</span><span class="font-bold text-ink">{{ req.shipping_method_name }} — {{ req.shipping_cost|price }} تومان</span></div>
+      <div class="flex justify-between gap-3"><span class="text-muted">شهر مقصد</span><span class="font-bold text-ink">{{ req.province_name }}، {{ req.city_name }}</span></div>
+    </div>
+
+    <div class="mt-5 border-t border-line pt-5">
+      <p class="text-sm text-muted">توضیحات مشتری</p>
+      <p class="mt-2 whitespace-pre-line text-sm leading-7 text-ink">{{ req.description }}</p>
+    </div>
+
+    {% if images %}
+      <div class="mt-5 flex flex-wrap gap-3">
+        {% for image in images %}
+          <a href="{{ image.get_absolute_url }}" target="_blank" rel="noopener">
+            <img src="{{ image.get_absolute_url }}" alt="تصویر نمونه مشتری" class="h-24 w-24 rounded-2xl border border-line object-cover">
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if req.status == 'ACCEPTED' or req.status == 'CONVERTED' %}
+      <div class="mt-5 rounded-2xl bg-cream p-4 text-sm leading-7 text-ink">
+        پذیرفته‌شده با {{ req.unit_price|price }} تومان هر عدد، تحویل {{ req.confirmed_delivery_date|jdate_weekday }}.
+        {% if req.status == 'ACCEPTED' %}
+          منتظر پرداخت خریدار تا {{ req.buyer_deadline|jdatetime }}.
+        {% elif seller_order %}
+          <a href="{% url 'seller_order_detail' seller_order.pk %}" class="font-bold text-primary hover:underline">مدیریت سفارش #{{ req.order_id }}</a>
+        {% endif %}
+      </div>
+    {% elif req.status == 'REJECTED' %}
+      <p class="mt-5 rounded-2xl bg-red-50 p-4 text-sm leading-7 text-red-700">دلیل رد: {{ req.rejection_reason }}</p>
+    {% endif %}
+  </section>
+
+  <div class="space-y-6">
+    {% if can_respond %}
+      <!-- پذیرش -->
+      <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-extrabold text-ink">پذیرش درخواست</h2>
+        <p class="mt-1 text-xs leading-6 text-muted">
+          با پذیرش، ظرفیت روز تحویل رزرو و سفارش برای پرداخت خریدار ساخته می‌شود. تا {{ req.seller_deadline|jdatetime }} فرصت پاسخ دارید.
+        </p>
+
+        <form method="post" action="{% url 'custom_orders:seller_accept' req.pk %}" class="mt-4 space-y-4" novalidate>
+          {% csrf_token %}
+
+          {% if accept_form.non_field_errors %}
+            <div class="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {% for error in accept_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+
+          <div>
+            <label for="id_confirmed_delivery_date" class="mb-2 block text-sm font-bold text-ink">تاریخ تحویل</label>
+            <select name="confirmed_delivery_date" id="id_confirmed_delivery_date"
+                    class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+              {% for day in accept_form.date_choices %}
+                <option value="{{ day.value }}" {% if day.disabled %}disabled{% endif %} {% if day.selected %}selected{% endif %}>
+                  {{ day.label }} — {% if day.disabled %}ظرفیت کافی نیست{% else %}{{ day.free }} عدد ظرفیت آزاد{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            {% for error in accept_form.confirmed_delivery_date.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+
+          {% if accept_form.needs_price %}
+            <div>
+              <label for="id_unit_price" class="mb-2 block text-sm font-bold text-ink">قیمت نهایی هر عدد (تومان)</label>
+              <input type="text" name="unit_price" id="id_unit_price" inputmode="numeric" value="{{ accept_form.unit_price.value|default_if_none:'' }}"
+                     class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+              <p class="mt-1 text-xs text-muted">مبلغ کل = قیمت هر عدد × {{ req.quantity }} + هزینه ارسال</p>
+              {% for error in accept_form.unit_price.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+
+          <div>
+            <label for="id_seller_note" class="mb-2 block text-sm font-bold text-ink">توضیح برای خریدار (اختیاری)</label>
+            <textarea name="seller_note" id="id_seller_note" rows="3"
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ accept_form.seller_note.value|default_if_none:'' }}</textarea>
+          </div>
+
+          <button type="submit" class="rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">
+            پذیرش و ساخت سفارش
+          </button>
+        </form>
+      </section>
+
+      <!-- رد -->
+      <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-extrabold text-ink">رد درخواست</h2>
+
+        <form method="post" action="{% url 'custom_orders:seller_reject' req.pk %}" class="mt-4 space-y-4" novalidate>
+          {% csrf_token %}
+
+          {% if reject_form.non_field_errors %}
+            <div class="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {% for error in reject_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="space-y-2">
+            {% for value, label in reject_form.fields.reason_choice.choices %}
+              <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <input type="radio" name="reason_choice" value="{{ value }}" class="h-4 w-4" {% if reject_form.reason_choice.value == value %}checked{% endif %}>
+                {{ label }}
+              </label>
+            {% endfor %}
+            {% for error in reject_form.reason_choice.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+
+          <div>
+            <label for="id_reason_text" class="mb-2 block text-sm font-bold text-ink">توضیح بیشتر</label>
+            <textarea name="reason_text" id="id_reason_text" rows="2"
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ reject_form.reason_text.value|default_if_none:'' }}</textarea>
+            {% for error in reject_form.reason_text.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+
+          <button type="submit" class="rounded-full border border-red-200 bg-red-50 px-6 py-3 text-sm font-bold text-red-700 transition hover:bg-white">
+            رد درخواست
+          </button>
+        </form>
+      </section>
+    {% elif req.status == 'PENDING' %}
+      <section class="rounded-3xl border border-line bg-white p-5 text-sm text-muted shadow-sm sm:p-6">
+        مهلت پاسخ به این درخواست تمام شده است.
+      </section>
+    {% endif %}
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="mb-4 text-lg font-extrabold text-ink">روند درخواست</h2>
+      {% include 'custom_orders/partials/timeline.html' %}
+    </section>
+  </div>
+</div>
+
+{% endblock %}

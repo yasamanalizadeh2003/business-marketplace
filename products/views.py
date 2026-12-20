@@ -2,6 +2,7 @@
 from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
 
+from custom_orders.services import custom_order_options
 from products.models import Product, ProductImage, ProductVariant
 from sellers.models import SellerProfile
 
@@ -51,5 +52,11 @@ def product_detail(request, pk):
         {
             'product': product,
             'variant': variant,
+            'custom_options': custom_order_options(product),
+            'reviews': (
+                product.reviews
+                .filter(is_visible=True)
+                .select_related('user')[:10]
+            ),
         }
     )

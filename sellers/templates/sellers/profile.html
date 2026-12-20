@@ -2,7 +2,7 @@
 {% load price_tags %}
 
 {% block page_title %}اطلاعات فروشگاه{% endblock %}
-{% block page_subtitle %}پذیرش سفارش و روش‌های ارسال فروشگاه را مدیریت کنید.{% endblock %}
+{% block page_subtitle %}مشخصات فروشگاه، پذیرش سفارش و روش‌های ارسال را مدیریت کنید.{% endblock %}
 
 {% block panel_content %}
 
@@ -10,15 +10,60 @@
 
   <!-- مشخصات -->
   <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-    <h2 class="text-lg font-extrabold text-ink">مشخصات فروشگاه</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-lg font-extrabold text-ink">مشخصات فروشگاه</h2>
+      <a href="{{ seller.get_absolute_url }}" target="_blank" rel="noopener"
+         class="text-xs font-bold text-primary transition hover:text-primary-dark hover:underline">
+        مشاهده صفحه عمومی فروشگاه ↗
+      </a>
+    </div>
+
     <div class="mt-4 space-y-2 text-sm">
       <p class="text-muted">نام فروشگاه: <span class="font-bold text-ink">{{ seller.shop_name }}</span></p>
-      <p class="text-muted">شهر: <span class="font-bold text-ink">{{ seller.city }}</span></p>
-      <p class="text-muted">تلفن: <span class="font-bold text-ink">{{ seller.contact_phone }}</span></p>
-      {% if seller.description %}
-        <p class="leading-7 text-muted">{{ seller.description }}</p>
-      {% endif %}
+      <p class="text-muted">تلفن: <span class="font-bold text-ink" dir="ltr">{{ seller.contact_phone }}</span></p>
+      <p class="text-xs text-muted">برای تغییر نام فروشگاه یا شماره تماس با پشتیبانی چارسو تماس بگیرید.</p>
     </div>
+
+    <form method="post" action="{% url 'seller_shop_update' %}" class="mt-5 space-y-4 border-t border-line pt-5" novalidate>
+      {% csrf_token %}
+
+      {% for field in shop_form %}
+        {% if field.name == 'accepts_custom_orders' %}
+        <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-cream/60 p-4 text-sm leading-7 text-ink">
+          <input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}" class="mt-1.5 h-4 w-4" {% if field.value %}checked{% endif %}>
+          <span>
+            {{ field.label }}
+            <span class="block text-xs text-muted">محصولات سفارشی با قیمت توافقی همیشه از مسیر درخواست اختصاصی سفارش داده می‌شوند.</span>
+          </span>
+        </label>
+        {% else %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-bold text-ink">{{ field.label }}</label>
+          {% if field.name == 'city' %}
+            <select name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                    class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+              {% for value, label in field.field.choices %}
+                <option value="{{ value }}" {% if value|stringformat:"s" == field.value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <textarea name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                      rows="{{ field.field.widget.attrs.rows|default:3 }}"
+                      placeholder="{{ field.field.widget.attrs.placeholder|default:'' }}"
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ field.value|default_if_none:'' }}</textarea>
+          {% endif %}
+          {% for error in field.errors %}
+            <p class="mt-1 text-xs font-medium text-red-600">{{ error }}</p>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endfor %}
+
+      <button type="submit"
+              class="rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">
+        ذخیره اطلاعات فروشگاه
+      </button>
+    </form>
   </section>
 
   <!-- پذیرش سفارش -->
@@ -157,6 +202,44 @@
       + افزودن روش ارسال
     </button>
   </form>
+</section>
+
+<!-- غیرفعال کردن حساب فروشندگی -->
+<section class="rounded-3xl border border-red-200 bg-white p-5 shadow-sm sm:p-6" x-data="{ open: false }">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-extrabold text-red-700">غیرفعال کردن حساب فروشندگی</h2>
+      <p class="mt-1 text-sm leading-7 text-muted">
+        با غیرفعال‌شدن حساب، فروشگاه و محصولات شما از چارسو پنهان می‌شوند و دسترسی به پنل قطع می‌شود.
+        فعال‌سازی دوباره فقط از طریق پشتیبانی ممکن است.
+      </p>
+    </div>
+    <button type="button" @click="open = !open"
+            class="rounded-full border border-red-200 px-5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50">
+      غیرفعال کردن حساب
+    </button>
+  </div>
+
+  <div x-show="open" x-cloak class="mt-5 border-t border-line pt-5">
+    {% if open_orders_count %}
+      <p class="rounded-2xl bg-amber-50 p-3 text-sm leading-7 text-amber-700">
+        شما {{ open_orders_count }} سفارش باز دارید. تا وقتی این سفارش‌ها تحویل، رد یا لغو نشده‌اند، امکان غیرفعال کردن حساب وجود ندارد.
+      </p>
+    {% else %}
+      <form method="post" action="{% url 'seller_deactivate' %}" class="space-y-3">
+        {% csrf_token %}
+        <label for="deactivate-confirm" class="block text-sm text-ink">
+          برای تأیید، نام فروشگاه (<span class="font-bold">{{ seller.shop_name }}</span>) را وارد کنید:
+        </label>
+        <input type="text" name="confirm" id="deactivate-confirm" autocomplete="off" required
+               class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary max-w-sm">
+        <button type="submit"
+                class="block rounded-full border border-red-200 bg-red-100 px-6 py-3 text-sm font-bold text-red-700 transition hover:bg-red-50">
+          حساب فروشندگی را غیرفعال کن
+        </button>
+      </form>
+    {% endif %}
+  </div>
 </section>
 
 {% endblock %}
