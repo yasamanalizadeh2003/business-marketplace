@@ -1,0 +1,58 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}تنظیمات{% endblock %}
+{% block page_title %}تنظیمات چارسو{% endblock %}
+{% block page_subtitle %}کمیسیون و قانون‌های اصلی فروش.{% endblock %}
+
+{% block panel_content %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">کمیسیون چارسو</h2>
+    <p class="mt-1 text-xs leading-6 text-muted">درصدی از مبلغ کالاها (بدون هزینه‌ی ارسال و بسته‌بندی هدیه) که از هر فروش برداشته می‌شود. تغییرش فقط روی سفارش‌های بعدی اثر دارد.</p>
+
+    <form method="post" class="mt-4 space-y-3">
+      {% csrf_token %}
+      <label for="commission" class="block text-sm font-bold text-ink">درصد کمیسیون</label>
+      <div class="flex items-center gap-3">
+        <input id="commission" type="text" name="commission_rate" value="{{ value }}" inputmode="decimal" dir="ltr" required
+               class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+        <span class="text-sm font-bold text-muted">٪</span>
+      </div>
+      {% if error %}<p class="text-xs font-bold text-red-600">{{ error }}</p>{% endif %}
+      {% if setting %}<p class="text-xs text-muted">آخرین تغییر: {{ setting.updated_at|jdatetime }}</p>{% endif %}
+      <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">ذخیره</button>
+    </form>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">قانون‌های فروش</h2>
+    <p class="mt-1 text-xs leading-6 text-muted">این عددها در تنظیمات برنامه (core/settings.py) هستند.</p>
+    <dl class="mt-4 space-y-3 text-sm">
+      <div class="flex justify-between gap-3"><dt class="text-muted">دوره‌ی نگهداری پول بعد از تحویل</dt><dd class="font-bold text-ink">{{ holding_days }} روز</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">تأیید خودکار تحویل بعد از ارسال</dt><dd class="font-bold text-ink">{{ auto_complete_days }} روز</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت اعتراض بعد از تحویل</dt><dd class="font-bold text-ink">{{ dispute_days }} روز</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">حداقل مبلغ تسویه</dt><dd class="font-bold text-ink">{{ payout_min|price }} تومان</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پاسخ فروشنده به سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_seller_hours }} ساعت</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پرداخت سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_payment_hours }} ساعت</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">تنظیمات پیشرفته</h2>
+  <p class="mt-1 text-xs leading-6 text-muted">این بخش‌ها کمتر تغییر می‌کنند و در Django Admin مدیریت می‌شوند.</p>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <a href="{% url 'admin:products_category_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">دسته‌بندی‌ها</a>
+    <a href="{% url 'admin:products_productattribute_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">ویژگی‌های محصول</a>
+    <a href="{% url 'admin:products_categoryattribute_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">ویژگی‌های هر دسته‌بندی</a>
+    <a href="{% url 'admin:locations_province_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">استان‌ها</a>
+    <a href="{% url 'admin:locations_city_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">شهرها</a>
+    <a href="{% url 'admin:users_user_changelist' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">دسترسی مدیران</a>
+    <a href="{% url 'admin:index' %}" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-muted transition hover:border-primary hover:text-primary">همه‌ی بخش‌ها ↗</a>
+  </div>
+</section>
+
+{% endblock %}

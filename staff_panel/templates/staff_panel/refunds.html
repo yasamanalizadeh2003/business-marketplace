@@ -1,0 +1,74 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}بازپرداخت‌ها{% endblock %}
+{% block page_title %}مالی و تسویه{% endblock %}
+{% block page_subtitle %}بازپرداخت به خریداران، حساب‌های بانکی فروشندگان و واریز تسویه‌ها.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/finance_tabs.html" %}
+
+<p class="rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-7 text-muted">
+  مبلغ را از پنل درگاه یا بانک به خریدار برگردانید، بعد کد پیگیری را اینجا ثبت کنید تا به خریدار اطلاع داده شود.
+</p>
+
+{% include "staff_panel/partials/tabs.html" %}
+
+<div class="space-y-4">
+  {% for refund in refunds %}
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-lg font-extrabold text-ink">{{ refund.amount|price }} <span class="text-sm font-normal text-muted">تومان</span></p>
+          <p class="mt-1 text-sm text-muted">
+            {{ refund.get_reason_display }} ·
+            <a href="{% url 'staff:order_detail' refund.payment.order_id %}" class="font-bold text-primary hover:underline">سفارش #{{ refund.payment.order_id }}</a>
+            {% if refund.seller_order %} · {{ refund.seller_order.shop_name }}{% endif %}
+            {% if refund.dispute %} · <a href="{% url 'disputes:detail' refund.dispute_id %}" class="font-bold text-primary hover:underline">اعتراض #{{ refund.dispute_id }}</a>{% endif %}
+          </p>
+          <p class="mt-1 text-xs text-muted">
+            خریدار: {{ refund.payment.order.user.get_full_name|default:refund.payment.order.user.phone_number }} (<span dir="ltr">{{ refund.payment.order.user.phone_number }}</span>) · ثبت {{ refund.created_at|jdatetime }}
+          </p>
+          {% if refund.description %}<p class="mt-2 text-sm leading-7 text-ink">{{ refund.description }}</p>{% endif %}
+          {% if refund.reference %}<p class="mt-2 text-xs text-muted">کد پیگیری: <span dir="ltr" class="font-bold text-ink">{{ refund.reference }}</span></p>{% endif %}
+        </div>
+        {% include "staff_panel/partials/badge.html" with code=refund.status text=refund.get_status_display %}
+      </div>
+
+      {% if refund.status == 'PENDING' %}
+        <div class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+          <form method="post" action="{% url 'staff:refund_action' refund.pk 'complete' %}" class="space-y-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label for="ref-{{ refund.pk }}" class="block text-sm font-bold text-ink">کد پیگیری واریز</label>
+            <input id="ref-{{ refund.pk }}" type="text" name="reference" required maxlength="100" dir="ltr"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">بازپرداخت انجام شد</button>
+          </form>
+          <form method="post" action="{% url 'staff:refund_action' refund.pk 'cancel' %}" class="space-y-2"
+                onsubmit="return confirm('این بازپرداخت لغو شود؟');">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label for="cancel-{{ refund.pk }}" class="block text-sm font-bold text-ink">دلیل لغو (اختیاری)</label>
+            <input id="cancel-{{ refund.pk }}" type="text" name="reason" maxlength="300"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">لغو بازپرداخت</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+  {% empty %}
+    <div class="rounded-3xl border border-line bg-white shadow-sm">
+      {% include "staff_panel/partials/empty.html" with title="بازپرداختی در این بخش نیست." %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if refunds.has_other_pages %}
+  <div class="rounded-3xl border border-line bg-white shadow-sm">
+    {% include "staff_panel/partials/pagination.html" with page=refunds %}
+  </div>
+{% endif %}
+
+{% endblock %}

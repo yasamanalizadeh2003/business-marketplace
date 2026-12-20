@@ -1,0 +1,52 @@
+{% extends "staff_panel/base.html" %}
+{% load jalali %}
+
+{% block head_title %}فروشندگان{% endblock %}
+{% block page_title %}فروشندگان{% endblock %}
+{% block page_subtitle %}درخواست‌های فروشندگی را بررسی کنید و فروشندگان متخلف را غیرفعال کنید.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/tabs.html" %}
+{% include "staff_panel/partials/search.html" with placeholder="نام فروشگاه، موبایل، کد ملی یا نام صاحب فروشگاه" %}
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if sellers %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">فروشگاه</th>
+            <th class="px-4 py-3 font-bold">صاحب فروشگاه</th>
+            <th class="px-4 py-3 font-bold">شهر</th>
+            <th class="px-4 py-3 font-bold">محصولات</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+            <th class="px-4 py-3 font-bold">ثبت درخواست</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for seller in sellers %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <a href="{% url 'staff:seller_detail' seller.pk %}" class="font-bold text-ink transition hover:text-primary">{{ seller.shop_name }}</a>
+              </td>
+              <td class="px-4 py-3">
+                <p class="text-ink">{{ seller.user.get_full_name|default:"—" }}</p>
+                <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ seller.user.phone_number }}</span></p>
+              </td>
+              <td class="px-4 py-3 text-muted">{{ seller.city.name }}</td>
+              <td class="px-4 py-3 text-muted">{{ seller.products_count }}</td>
+              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=seller.status text=seller.get_status_display %}</td>
+              <td class="px-4 py-3 text-muted">{{ seller.requested_at|jdate|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff_panel/partials/pagination.html" with page=sellers %}
+  {% else %}
+    {% include "staff_panel/partials/empty.html" with title="فروشنده‌ای در این بخش نیست." %}
+  {% endif %}
+</div>
+
+{% endblock %}

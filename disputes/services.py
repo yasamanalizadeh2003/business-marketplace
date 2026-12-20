@@ -102,7 +102,7 @@ def create_refund(
     notify_staff(
         f'بازپرداخت #{refund.pk} باید انجام شود: {amount:,} تومان',
         f'{refund.get_reason_display()} — سفارش #{payment.order_id}',
-        reverse('admin:disputes_refund_change', args=[refund.pk]),
+        reverse('staff:refunds'),
     )
 
     if notify_buyer:

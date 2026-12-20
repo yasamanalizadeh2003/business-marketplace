@@ -1,0 +1,67 @@
+{% extends "staff_panel/base.html" %}
+{% load jalali staff_tags %}
+
+{% block head_title %}نظرات{% endblock %}
+{% block page_title %}نظرات و امتیازها{% endblock %}
+{% block page_subtitle %}نظرهای نامناسب را پنهان کنید؛ میانگین امتیاز خودکار دوباره حساب می‌شود.{% endblock %}
+
+{% block panel_content %}
+
+<div class="flex flex-wrap items-center gap-2 rounded-3xl border border-line bg-white p-2 shadow-sm">
+  <a href="?kind=product"
+     class="flex-1 rounded-full px-4 py-2.5 text-center text-sm font-bold transition {% if kind == 'product' %}bg-primary text-white shadow-md{% else %}text-ink hover:bg-cream hover:text-primary{% endif %}">
+    نظر درباره‌ی محصول
+  </a>
+  <a href="?kind=seller"
+     class="flex-1 rounded-full px-4 py-2.5 text-center text-sm font-bold transition {% if kind == 'seller' %}bg-primary text-white shadow-md{% else %}text-ink hover:bg-cream hover:text-primary{% endif %}">
+    نظر درباره‌ی فروشنده
+  </a>
+</div>
+
+{% include "staff_panel/partials/tabs.html" %}
+
+<div class="space-y-4">
+  {% for review in reviews %}
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 {% if not review.is_visible %}opacity-40{% endif %}">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-lg text-gold">{{ review.rating|stars }}</p>
+          <p class="mt-1 text-sm text-muted">
+            {% if kind == 'product' %}
+              <a href="{% url 'staff:product_detail' review.product_id %}" class="font-bold text-primary hover:underline">{{ review.product.title }}</a>
+            {% else %}
+              <a href="{% url 'staff:seller_detail' review.seller_id %}" class="font-bold text-primary hover:underline">{{ review.seller.shop_name }}</a>
+            {% endif %}
+            · {{ review.user.get_full_name|default:review.user.phone_number }} · {{ review.created_at|jdate }}
+          </p>
+        </div>
+        <form method="post" action="{% url 'staff:review_toggle' kind review.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          {% if review.is_visible %}
+            <button type="submit" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50">پنهان کردن</button>
+          {% else %}
+            <button type="submit" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">نمایش دوباره</button>
+          {% endif %}
+        </form>
+      </div>
+      {% if review.comment %}
+        <p class="mt-3 whitespace-pre-line text-sm leading-7 text-ink">{{ review.comment }}</p>
+      {% else %}
+        <p class="mt-3 text-sm text-muted">بدون متن؛ فقط امتیاز.</p>
+      {% endif %}
+    </section>
+  {% empty %}
+    <div class="rounded-3xl border border-line bg-white shadow-sm">
+      {% include "staff_panel/partials/empty.html" with title="نظری در این بخش نیست." %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if reviews.has_other_pages %}
+  <div class="rounded-3xl border border-line bg-white shadow-sm">
+    {% include "staff_panel/partials/pagination.html" with page=reviews %}
+  </div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "admin/index.html" %}
+
+{% comment %}
+  کارهای روزانه‌ی مدیر در «پنل مدیریت چارسو» (/staff/) انجام می‌شود؛
+  اینجا برای تنظیمات پیشرفته (دسته‌بندی، ویژگی‌ها، دسترسی‌ها و ...) است.
+{% endcomment %}
+
+{% block content %}
+<div class="module charsoo-module" id="charsoo-panel-link">
+  <table>
+    <caption>پنل مدیریت چارسو</caption>
+    <tr>
+      <th scope="row">
+        تأیید فروشنده و محصول، اعتراض‌ها، بازپرداخت و تسویه در پنل مدیریت سایت انجام می‌شود.
+      </th>
+      <td class="charsoo-count-cell"><a href="{% url 'staff:dashboard' %}" class="charsoo-count is-due">رفتن به پنل</a></td>
+    </tr>
+  </table>
+</div>
+{{ block.super }}
+{% endblock %}

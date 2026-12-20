@@ -21,6 +21,7 @@ urlpatterns = [
     path('reviews/', include('reviews.urls')),
     path('disputes/', include('disputes.urls')),
     path('finance/', include('finance.urls')),
+    path('staff/', include('staff_panel.urls')),
 ]
 
 if settings.DEBUG:

@@ -10,16 +10,6 @@
         <h1 class="text-2xl font-extrabold text-ink">{{ title }}</h1>
         <p class="mt-1 text-sm text-muted">{{ subtitle }}</p>
 
-        {% if staff_view %}
-            <nav class="mt-5 flex flex-wrap gap-2 text-sm">
-                {% for value, label in statuses %}
-                    <a href="?status={{ value }}"
-                       class="rounded-full px-4 py-2 font-semibold transition {% if status == value %}bg-primary text-white{% else %}border border-line bg-white text-ink hover:text-primary{% endif %}">{{ label }}</a>
-                {% endfor %}
-                <a href="?status=all" class="rounded-full px-4 py-2 font-semibold transition {% if status == 'all' %}bg-primary text-white{% else %}border border-line bg-white text-ink hover:text-primary{% endif %}">همه</a>
-            </nav>
-        {% endif %}
-
         <div class="mt-6 space-y-3">
             {% for dispute in disputes %}
                 <a href="{{ dispute.get_absolute_url }}" class="block rounded-3xl border border-line bg-white p-5 shadow-sm transition hover:border-primary">
@@ -28,7 +18,6 @@
                             <p class="font-bold text-ink">اعتراض #{{ dispute.pk }} — سفارش #{{ dispute.seller_order.order_id }}</p>
                             <p class="mt-1 text-xs text-muted">
                                 {{ dispute.seller_order.shop_name }} · {{ dispute.get_reason_display }} · {{ dispute.created_at|jdate }}
-                                {% if staff_view %} · {{ dispute.user.get_full_name|default:dispute.user.phone_number }}{% endif %}
                             </p>
                         </div>
                         {% include 'disputes/partials/status_badge.html' %}

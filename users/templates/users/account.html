@@ -65,11 +65,8 @@
 
     {% if request.user.is_staff %}
         <div class="mb-8 flex flex-wrap gap-3">
-            <a href="{% url 'disputes:manage' %}" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">رسیدگی به اعتراض‌ها</a>
-            <a href="{% url 'admin:disputes_refund_changelist' %}?status__exact=PENDING" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">بازپرداخت‌های در انتظار</a>
-            <a href="{% url 'admin:finance_payout_changelist' %}?status__exact=PENDING" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">تسویه‌های در انتظار واریز</a>
-            <a href="{% url 'admin:finance_sellerbankaccount_changelist' %}?status__exact=PENDING" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">حساب‌های بانکی در انتظار تأیید</a>
-            <a href="{% url 'admin:index' %}" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">پنل مدیریت</a>
+            <a href="{% url 'staff:dashboard' %}" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">پنل مدیریت چارسو</a>
+            <a href="{% url 'admin:index' %}" class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">تنظیمات پیشرفته (Django Admin)</a>
         </div>
     {% endif %}
 

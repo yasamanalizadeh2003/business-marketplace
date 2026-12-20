@@ -435,7 +435,11 @@ class Product(models.Model):
             from_status=from_status,
             to_status=self.status,
             changed_by=changed_by,
-            reason=self.rejection_reason if self.status == self.Status.REJECTED else '',
+            reason=(
+                self.rejection_reason
+                if self.status == self.Status.REJECTED
+                else getattr(self, '_status_reason', '')
+            ),
         )
 
         seller_user = self.seller.user
@@ -458,10 +462,11 @@ class Product(models.Model):
                 audience=SELLER,
             )
         elif self.status == self.Status.INACTIVE and not by_owner:
+            reason = getattr(self, '_status_reason', '')
             notify(
                 seller_user,
                 f'محصول «{self.title}» توسط مدیر غیرفعال شد',
-                'برای اطلاع از دلیل با پشتیبانی چارسو تماس بگیرید.',
+                f'دلیل: {reason}' if reason else 'برای اطلاع از دلیل با پشتیبانی چارسو تماس بگیرید.',
                 reverse('seller_products'),
                 audience=SELLER,
             )
@@ -473,7 +478,7 @@ class Product(models.Model):
                     else f'محصول «{self.title}» ویرایش شد و منتظر بررسی دوباره است'
                 ),
                 f'فروشگاه «{self.seller.shop_name}»',
-                reverse('admin:products_product_change', args=[self.pk]),
+                reverse('staff:product_detail', args=[self.pk]),
             )
 
     def deactivated_by_admin(self):

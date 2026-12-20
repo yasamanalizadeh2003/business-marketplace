@@ -33,6 +33,10 @@ class NotificationCounts:
     def seller(self):
         return self.by_audience.get(Notification.Audience.SELLER, 0)
 
+    @property
+    def admin(self):
+        return self.by_audience.get(Notification.Audience.ADMIN, 0)
+
     @cached_property
     def custom_requests(self):
         """درخواست‌های اختصاصی که منتظر پاسخ همین فروشنده‌اند."""

@@ -1,0 +1,761 @@
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Count, Max, Min, Prefetch, Q, Sum
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from core.models import PlatformSetting
+from disputes.models import Dispute, Refund
+from disputes.services import cancel_refund, complete_refund
+from finance.models import Payout, SellerBankAccount
+from finance.services import (
+    cancel_payout,
+    create_due_payouts,
+    default_bank_account,
+    holding_days,
+    mark_payout_paid,
+    payout_min_amount,
+    reject_bank_account,
+    seller_balances,
+    verify_bank_account,
+)
+from orders.models import Order, SellerOrder
+from products.models import Product, ProductImage, ProductVariant
+from reviews.models import ProductReview, SellerReview
+from reviews.services import set_visibility
+from sellers.models import SellerProfile
+from staff_panel.dashboard import dashboard_context
+from staff_panel.decorators import staff_required
+from staff_panel.services import (
+    PRODUCT_ACTIONS,
+    SELLER_ACTIONS,
+    change_product_status,
+    change_seller_status,
+    set_commission_rate,
+    set_user_active,
+)
+from users.models import User
+
+PER_PAGE = 20
+
+
+# --------------------------------------------------
+# ابزارهای مشترک
+# --------------------------------------------------
+
+def _tabs(request, choices, counts, default):
+    """زبانه‌های وضعیت؛ choices = [(کلید، عنوان)] و کلید 'all' یعنی همه."""
+
+    current = request.GET.get('status') or default
+
+    if current not in {key for key, _ in choices}:
+        current = default
+
+    q = request.GET.get('q', '').strip()
+    tabs = []
+
+    for key, label in choices:
+        params = urlencode({'status': key, 'q': q} if q else {'status': key})
+        tabs.append({
+            'key': key,
+            'label': label,
+            'count': sum(counts.values()) if key == 'all' else counts.get(key, 0),
+            'query': params,
+            'active': key == current,
+        })
+
+    return current, tabs
+
+
+def _counts(queryset, field='status'):
+    return dict(queryset.order_by().values(field).annotate(n=Count('id')).values_list(field, 'n'))
+
+
+def _page(request, queryset):
+    return Paginator(queryset, PER_PAGE).get_page(request.GET.get('page'))
+
+
+def _keep_query(request):
+    """پارامترهای فعلی بدون شماره صفحه، برای لینک‌های صفحه‌بندی."""
+
+    params = request.GET.copy()
+    params.pop('page', None)
+    return params.urlencode()
+
+
+def _report(request, exc):
+    messages.error(request, ' '.join(exc.messages))
+
+
+def _back(request, fallback, *args, **kwargs):
+    target = request.POST.get('next', '')
+
+    if target and url_has_allowed_host_and_scheme(target, {request.get_host()}, request.is_secure()):
+        return redirect(target)
+
+    return redirect(fallback, *args, **kwargs)
+
+
+def _with_images(queryset):
+    return queryset.prefetch_related(
+        Prefetch(
+            'images',
+            queryset=ProductImage.objects.order_by('-is_primary', 'sort_order', 'id'),
+            to_attr='all_images',
+        ),
+        Prefetch(
+            'variants',
+            queryset=ProductVariant.objects.filter(is_default=True, is_deleted=False).select_related('inventory'),
+            to_attr='default_variants',
+        ),
+    )
+
+
+# --------------------------------------------------
+# داشبورد
+# --------------------------------------------------
+
+@staff_required
+def dashboard(request):
+    return render(request, 'staff_panel/dashboard.html', dashboard_context())
+
+
+# --------------------------------------------------
+# فروشندگان
+# --------------------------------------------------
+
+SELLER_TABS = [
+    ('PENDING', 'در انتظار تأیید'),
+    ('APPROVED', 'تأییدشده'),
+    ('REJECTED', 'ردشده'),
+    ('DEACTIVATED', 'غیرفعال'),
+    ('all', 'همه'),
+]
+
+SELLER_DONE = {
+    'approve': 'فروشنده تأیید شد و پنل فروشندگی‌اش فعال شد.',
+    'reject': 'درخواست رد شد و دلیل آن برای فروشنده فرستاده شد.',
+    'deactivate': 'فروشنده غیرفعال شد؛ محصولاتش دیگر نمایش داده نمی‌شوند.',
+    'reactivate': 'فروشنده دوباره فعال شد.',
+}
+
+
+@staff_required
+def sellers(request):
+    base = SellerProfile.objects.filter(is_deleted=False)
+    status, tabs = _tabs(request, SELLER_TABS, _counts(base), 'PENDING')
+    q = request.GET.get('q', '').strip()
+
+    queryset = base.select_related('user', 'city__province').annotate(
+        products_count=Count('products', filter=Q(products__is_deleted=False), distinct=True),
+        requested_at=Min('status_history__created_at'),
+    )
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    if q:
+        queryset = queryset.filter(
+            Q(shop_name__icontains=q)
+            | Q(national_code__icontains=q)
+            | Q(contact_phone__icontains=q)
+            | Q(user__phone_number__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+        )
+
+    # صف بررسی از قدیمی‌ترین؛ بقیه از تازه‌ترین
+    queryset = queryset.order_by('id' if status == 'PENDING' else '-id')
+
+    return render(request, 'staff_panel/sellers.html', {
+        'sellers': _page(request, queryset),
+        'tabs': tabs,
+        'status': status,
+        'q': q,
+        'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+def seller_detail(request, pk):
+    seller = get_object_or_404(
+        SellerProfile.objects.select_related('user', 'city__province'),
+        pk=pk,
+        is_deleted=False,
+    )
+
+    paid_orders = SellerOrder.objects.filter(seller=seller, order__payment_status=Order.PaymentStatus.PAID)
+
+    return render(request, 'staff_panel/seller_detail.html', {
+        'seller': seller,
+        'requested_at': seller.status_history.order_by('created_at', 'id').values_list('created_at', flat=True).first(),
+        'product_counts': _counts(seller.products.filter(is_deleted=False)),
+        'orders_count': paid_orders.count(),
+        'completed_sales': (
+            paid_orders.filter(status=SellerOrder.Status.COMPLETED).aggregate(v=Sum('total_price'))['v'] or 0
+        ),
+        'open_disputes': Dispute.objects.filter(seller_order__seller=seller, status=Dispute.Status.OPEN).count(),
+        'history': seller.status_history.select_related('changed_by').order_by('-created_at', '-id')[:20],
+        'actions': [a for a, (sources, _) in SELLER_ACTIONS.items() if seller.status in sources],
+        'recent_products': _with_images(seller.products.filter(is_deleted=False)).order_by('-id')[:6],
+    })
+
+
+@staff_required
+@require_POST
+def seller_action(request, pk, action):
+    try:
+        change_seller_status(seller_id=pk, by=request.user, action=action, reason=request.POST.get('reason', ''))
+    except SellerProfile.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, SELLER_DONE[action])
+
+    return _back(request, 'staff:seller_detail', pk=pk)
+
+
+# --------------------------------------------------
+# محصولات
+# --------------------------------------------------
+
+PRODUCT_TABS = [
+    ('PENDING', 'در انتظار بررسی'),
+    ('APPROVED', 'تأییدشده'),
+    ('REJECTED', 'ردشده'),
+    ('INACTIVE', 'غیرفعال'),
+    ('all', 'همه'),
+]
+
+PRODUCT_DONE = {
+    'approve': 'محصول تأیید شد و به خریداران نمایش داده می‌شود.',
+    'reject': 'محصول رد شد و دلیل آن برای فروشنده فرستاده شد.',
+    'deactivate': 'محصول غیرفعال شد و دیگر نمایش داده نمی‌شود.',
+    'reactivate': 'محصول دوباره فعال شد.',
+}
+
+
+@staff_required
+def products(request):
+    base = Product.objects.filter(is_deleted=False)
+    status, tabs = _tabs(request, PRODUCT_TABS, _counts(base), 'PENDING')
+    q = request.GET.get('q', '').strip()
+
+    queryset = _with_images(
+        base.select_related('seller', 'category').annotate(last_change=Max('status_history__created_at'))
+    )
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    if q:
+        queryset = queryset.filter(
+            Q(title__icontains=q) | Q(seller__shop_name__icontains=q) | Q(category__name__icontains=q)
+        )
+
+    queryset = queryset.order_by('id' if status == 'PENDING' else '-id')
+
+    return render(request, 'staff_panel/products.html', {
+        'products': _page(request, queryset),
+        'tabs': tabs,
+        'status': status,
+        'q': q,
+        'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+def product_detail(request, pk):
+    product = get_object_or_404(
+        _with_images(Product.objects.select_related('seller__user', 'category')),
+        pk=pk,
+        is_deleted=False,
+    )
+    variant = product.default_variants[0] if product.default_variants else None
+    actions = [a for a, (sources, _) in PRODUCT_ACTIONS.items() if product.status in sources]
+
+    deactivated_by_owner = (
+        product.status == Product.Status.INACTIVE and not product.deactivated_by_admin()
+    )
+
+    if deactivated_by_owner and 'reactivate' in actions:
+        actions.remove('reactivate')
+
+    return render(request, 'staff_panel/product_detail.html', {
+        'product': product,
+        'variant': variant,
+        'attributes': (
+            product.attribute_values
+            .select_related('category_attribute__attribute', 'option')
+            .order_by('category_attribute__sort_order', 'id')
+        ),
+        'history': product.status_history.select_related('changed_by').order_by('-created_at', '-id')[:20],
+        'actions': actions,
+        'deactivated_by_owner': deactivated_by_owner,
+        'is_live': product.status == Product.Status.APPROVED and product.seller.is_approved,
+    })
+
+
+@staff_required
+@require_POST
+def product_action(request, pk, action):
+    try:
+        change_product_status(product_id=pk, by=request.user, action=action, reason=request.POST.get('reason', ''))
+    except Product.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, PRODUCT_DONE[action])
+
+    return _back(request, 'staff:product_detail', pk=pk)
+
+
+# --------------------------------------------------
+# سفارش‌ها (فقط مشاهده)
+# --------------------------------------------------
+
+ORDER_TABS = [
+    ('PAID', 'پرداخت‌شده'),
+    ('UNPAID', 'پرداخت‌نشده'),
+    ('REFUNDED', 'بازپرداخت‌شده'),
+    ('all', 'همه'),
+]
+
+
+@staff_required
+def orders(request):
+    base = Order.objects.all()
+    status, tabs = _tabs(request, ORDER_TABS, _counts(base, 'payment_status'), 'PAID')
+    q = request.GET.get('q', '').strip().lstrip('#')
+
+    queryset = base.select_related('user').annotate(sellers_count=Count('seller_orders', distinct=True))
+
+    if status != 'all':
+        queryset = queryset.filter(payment_status=status)
+
+    if q:
+        condition = (
+            Q(user__phone_number__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+            | Q(seller_orders__shop_name__icontains=q)
+        )
+
+        if q.isdigit():
+            condition |= Q(pk=int(q))
+
+        queryset = queryset.filter(condition).distinct()
+
+    return render(request, 'staff_panel/orders.html', {
+        'orders': _page(request, queryset.order_by('-created_at', '-id')),
+        'tabs': tabs,
+        'status': status,
+        'q': q,
+        'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+def order_detail(request, pk):
+    order = get_object_or_404(Order.objects.select_related('user'), pk=pk)
+
+    return render(request, 'staff_panel/order_detail.html', {
+        'order': order,
+        'seller_orders': (
+            order.seller_orders
+            .select_related('seller')
+            .prefetch_related('items')
+            .order_by('id')
+        ),
+        'payments': order.payments.order_by('-created_at', '-id'),
+        'refunds': Refund.objects.filter(payment__order=order).select_related('seller_order').order_by('-created_at'),
+        'disputes': Dispute.objects.filter(seller_order__order=order).select_related('seller_order'),
+    })
+
+
+# --------------------------------------------------
+# اعتراض‌ها
+# --------------------------------------------------
+
+DISPUTE_TABS = [
+    ('OPEN', 'باز'),
+    ('RESOLVED_BUYER', 'به نفع خریدار'),
+    ('RESOLVED_SELLER', 'به نفع فروشنده'),
+    ('WITHDRAWN', 'پس‌گرفته'),
+    ('all', 'همه'),
+]
+
+
+@staff_required
+def disputes(request):
+    base = Dispute.objects.all()
+    status, tabs = _tabs(request, DISPUTE_TABS, _counts(base), 'OPEN')
+    queryset = base.select_related('seller_order', 'user').annotate(
+        messages_count=Count('messages', distinct=True),
+    )
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    return render(request, 'staff_panel/disputes.html', {
+        'disputes': _page(request, queryset.order_by('created_at' if status == 'OPEN' else '-created_at')),
+        'tabs': tabs,
+        'status': status,
+        'keep_query': _keep_query(request),
+    })
+
+
+# --------------------------------------------------
+# مالی: بازپرداخت، حساب بانکی، تسویه
+# --------------------------------------------------
+
+REFUND_TABS = [('PENDING', 'انجام‌نشده'), ('DONE', 'انجام‌شده'), ('CANCELLED', 'لغوشده'), ('all', 'همه')]
+ACCOUNT_TABS = [('PENDING', 'در انتظار تأیید'), ('VERIFIED', 'تأییدشده'), ('REJECTED', 'ردشده'), ('all', 'همه')]
+PAYOUT_TABS = [('PENDING', 'در انتظار واریز'), ('PAID', 'واریزشده'), ('CANCELLED', 'لغوشده'), ('all', 'همه')]
+
+
+@staff_required
+def refunds(request):
+    base = Refund.objects.all()
+    status, tabs = _tabs(request, REFUND_TABS, _counts(base), 'PENDING')
+    queryset = base.select_related('payment__order__user', 'seller_order', 'dispute')
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    return render(request, 'staff_panel/refunds.html', {
+        'refunds': _page(request, queryset.order_by('created_at' if status == 'PENDING' else '-created_at')),
+        'tabs': tabs,
+        'status': status,
+        'keep_query': _keep_query(request),
+        'finance_tab': 'refunds',
+    })
+
+
+@staff_required
+@require_POST
+def refund_action(request, pk, action):
+    try:
+        if action == 'complete':
+            complete_refund(refund_id=pk, by=request.user, reference=request.POST.get('reference', ''))
+            messages.success(request, 'بازپرداخت انجام‌شده ثبت شد و به خریدار اطلاع داده شد.')
+        elif action == 'cancel':
+            cancel_refund(refund_id=pk, by=request.user, description=request.POST.get('reason', ''))
+            messages.success(request, 'بازپرداخت لغو شد.')
+        else:
+            raise Http404
+    except Refund.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+
+    return _back(request, 'staff:refunds')
+
+
+@staff_required
+def bank_accounts(request):
+    base = SellerBankAccount.objects.filter(is_active=True)
+    status, tabs = _tabs(request, ACCOUNT_TABS, _counts(base), 'PENDING')
+    queryset = base.select_related('seller__user')
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    return render(request, 'staff_panel/bank_accounts.html', {
+        'accounts': _page(request, queryset.order_by('created_at' if status == 'PENDING' else '-created_at')),
+        'tabs': tabs,
+        'status': status,
+        'keep_query': _keep_query(request),
+        'finance_tab': 'accounts',
+    })
+
+
+@staff_required
+@require_POST
+def bank_account_action(request, pk, action):
+    try:
+        if action == 'verify':
+            verify_bank_account(account_id=pk, by=request.user)
+            messages.success(request, 'حساب بانکی تأیید شد.')
+        elif action == 'reject':
+            reject_bank_account(account_id=pk, by=request.user, reason=request.POST.get('reason', ''))
+            messages.success(request, 'حساب بانکی رد شد و دلیل آن برای فروشنده فرستاده شد.')
+        else:
+            raise Http404
+    except SellerBankAccount.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+
+    return _back(request, 'staff:bank_accounts')
+
+
+def _payout_candidates():
+    """فروشندگانی که مانده‌ی قابل تسویه دارند؛ برای دید کلی قبل از ساخت تسویه."""
+
+    minimum = payout_min_amount()
+    rows = []
+
+    sellers_with_money = (
+        SellerProfile.objects
+        .filter(ledger_entries__isnull=False)
+        .distinct()
+        .order_by('shop_name')
+    )
+
+    for seller in sellers_with_money:
+        available = seller_balances(seller)['available']
+
+        if available <= 0:
+            continue
+
+        has_account = default_bank_account(seller) is not None
+        rows.append({
+            'seller': seller,
+            'available': available,
+            'has_account': has_account,
+            'ready': has_account and available >= minimum,
+        })
+
+    return rows
+
+
+@staff_required
+def payouts(request):
+    base = Payout.objects.all()
+    status, tabs = _tabs(request, PAYOUT_TABS, _counts(base), 'PENDING')
+    queryset = base.select_related('seller')
+
+    if status != 'all':
+        queryset = queryset.filter(status=status)
+
+    candidates = _payout_candidates()
+
+    return render(request, 'staff_panel/payouts.html', {
+        'payouts': _page(request, queryset.order_by('created_at' if status == 'PENDING' else '-created_at')),
+        'tabs': tabs,
+        'status': status,
+        'keep_query': _keep_query(request),
+        'finance_tab': 'payouts',
+        'candidates': candidates,
+        'ready_count': sum(1 for row in candidates if row['ready']),
+        'min_amount': payout_min_amount(),
+    })
+
+
+@staff_required
+@require_POST
+def payouts_create(request):
+    created = create_due_payouts(created_by=request.user)
+
+    if created:
+        messages.success(request, f'{len(created)} تسویه ساخته شد. بعد از واریز، کد پیگیری هرکدام را ثبت کنید.')
+    else:
+        messages.info(request, 'فروشنده‌ای با مانده‌ی کافی و حساب بانکی تأییدشده نبود.')
+
+    return redirect('staff:payouts')
+
+
+@staff_required
+@require_POST
+def payout_action(request, pk, action):
+    try:
+        if action == 'paid':
+            mark_payout_paid(payout_id=pk, by=request.user, reference=request.POST.get('reference', ''))
+            messages.success(request, 'واریز ثبت شد و به فروشنده اطلاع داده شد.')
+        elif action == 'cancel':
+            cancel_payout(payout_id=pk, by=request.user, note=request.POST.get('reason', ''))
+            messages.success(request, 'تسویه لغو شد و مبلغ به مانده‌ی فروشنده برگشت.')
+        else:
+            raise Http404
+    except Payout.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+
+    return _back(request, 'staff:payouts')
+
+
+# --------------------------------------------------
+# نظرها
+# --------------------------------------------------
+
+REVIEW_MODELS = {'product': ProductReview, 'seller': SellerReview}
+REVIEW_TABS = [('all', 'همه'), ('visible', 'نمایش داده می‌شوند'), ('hidden', 'پنهان‌شده')]
+
+
+@staff_required
+def reviews(request):
+    kind = request.GET.get('kind', 'product')
+    kind = kind if kind in REVIEW_MODELS else 'product'
+    model = REVIEW_MODELS[kind]
+
+    base = model.objects.all()
+    counts = {
+        'visible': base.filter(is_visible=True).count(),
+        'hidden': base.filter(is_visible=False).count(),
+    }
+    status, tabs = _tabs(request, REVIEW_TABS, counts, 'all')
+
+    for tab in tabs:
+        tab['query'] += f'&kind={kind}'
+
+    related = ('user', 'product') if kind == 'product' else ('user', 'seller')
+    queryset = base.select_related(*related)
+
+    if status == 'visible':
+        queryset = queryset.filter(is_visible=True)
+    elif status == 'hidden':
+        queryset = queryset.filter(is_visible=False)
+
+    return render(request, 'staff_panel/reviews.html', {
+        'reviews': _page(request, queryset.order_by('-created_at', '-id')),
+        'tabs': tabs,
+        'status': status,
+        'kind': kind,
+        'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+@require_POST
+def review_toggle(request, kind, pk):
+    model = REVIEW_MODELS.get(kind)
+
+    if model is None:
+        raise Http404
+
+    review = get_object_or_404(model, pk=pk)
+    set_visibility(model.objects.filter(pk=review.pk), not review.is_visible)
+    messages.success(request, 'نظر پنهان شد.' if review.is_visible else 'نظر دوباره نمایش داده می‌شود.')
+    return _back(request, 'staff:reviews')
+
+
+# --------------------------------------------------
+# کاربران
+# --------------------------------------------------
+
+USER_TABS = [
+    ('all', 'همه'),
+    ('buyers', 'خریداران'),
+    ('sellers', 'فروشندگان'),
+    ('staff', 'مدیران'),
+    ('inactive', 'غیرفعال'),
+]
+
+
+def _user_filters():
+    return {
+        'buyers': Q(seller_profile__isnull=True, is_staff=False),
+        'sellers': Q(seller_profile__isnull=False),
+        'staff': Q(is_staff=True),
+        'inactive': Q(is_active=False),
+    }
+
+
+@staff_required
+def users(request):
+    filters = _user_filters()
+    counts = {key: User.objects.filter(condition).count() for key, condition in filters.items()}
+    counts_all = User.objects.count()
+    status, tabs = _tabs(request, USER_TABS, counts, 'all')
+
+    for tab in tabs:
+        if tab['key'] == 'all':
+            tab['count'] = counts_all
+
+    q = request.GET.get('q', '').strip()
+    queryset = User.objects.select_related('seller_profile').annotate(
+        orders_count=Count('orders', filter=Q(orders__payment_status=Order.PaymentStatus.PAID), distinct=True),
+    )
+
+    if status != 'all':
+        queryset = queryset.filter(filters[status])
+
+    if q:
+        queryset = queryset.filter(
+            Q(phone_number__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
+        )
+
+    return render(request, 'staff_panel/users.html', {
+        'users': _page(request, queryset.order_by('-date_joined', '-id')),
+        'tabs': tabs,
+        'status': status,
+        'q': q,
+        'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+def user_detail(request, pk):
+    account = get_object_or_404(User.objects.select_related('seller_profile'), pk=pk)
+    paid = account.orders.filter(payment_status=Order.PaymentStatus.PAID)
+
+    return render(request, 'staff_panel/user_detail.html', {
+        'account': account,
+        'seller': getattr(account, 'seller_profile', None),
+        'orders': account.orders.order_by('-created_at', '-id')[:10],
+        'paid_count': paid.count(),
+        'paid_total': paid.aggregate(v=Sum('total_price'))['v'] or 0,
+        'disputes_count': Dispute.objects.filter(user=account).count(),
+        'can_toggle': account.pk != request.user.pk and (request.user.is_superuser or not account.is_superuser),
+    })
+
+
+@staff_required
+@require_POST
+def user_toggle(request, pk):
+    activate = request.POST.get('active') == '1'
+
+    try:
+        set_user_active(user_id=pk, by=request.user, active=activate)
+    except User.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, 'حساب کاربر فعال شد.' if activate else 'حساب کاربر غیرفعال شد و دیگر نمی‌تواند وارد شود.')
+
+    return _back(request, 'staff:user_detail', pk=pk)
+
+
+# --------------------------------------------------
+# تنظیمات
+# --------------------------------------------------
+
+@staff_required
+def settings_page(request):
+    setting = PlatformSetting.objects.filter(singleton_key=1).first()
+    error = ''
+    value = setting.commission_rate if setting else ''
+
+    if request.method == 'POST':
+        value = request.POST.get('commission_rate', '')
+
+        try:
+            set_commission_rate(rate=value, by=request.user)
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        else:
+            messages.success(request, 'درصد کمیسیون ذخیره شد؛ برای سفارش‌های بعدی اعمال می‌شود.')
+            return redirect('staff:settings')
+
+    return render(request, 'staff_panel/settings.html', {
+        'setting': setting,
+        'value': value,
+        'error': error,
+        'holding_days': holding_days(),
+        'auto_complete_days': getattr(settings, 'FINANCE_AUTO_COMPLETE_DAYS', 10),
+        'payout_min': payout_min_amount(),
+        'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 7),
+        'custom_seller_hours': getattr(settings, 'CUSTOM_ORDER_SELLER_RESPONSE_HOURS', 24),
+        'custom_payment_hours': getattr(settings, 'CUSTOM_ORDER_PAYMENT_HOURS', 24),
+    }, status=400 if error else 200)

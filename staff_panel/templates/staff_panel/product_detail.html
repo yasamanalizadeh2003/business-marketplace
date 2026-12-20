@@ -1,0 +1,182 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}{{ product.title }}{% endblock %}
+{% block page_title %}{{ product.title }}{% endblock %}
+{% block page_subtitle %}{{ product.category.name }} · فروشگاه «{{ product.seller.shop_name }}»{% endblock %}
+
+{% block panel_content %}
+
+<a href="{% url 'staff:products' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه محصولات</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  <div class="min-w-0 space-y-6 lg:col-span-2">
+
+    <!-- عکس‌ها -->
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">عکس‌ها</h2>
+      {% if product.all_images %}
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {% for image in product.all_images %}
+            <a href="{{ image.image.url }}" target="_blank" rel="noopener" class="relative block overflow-hidden rounded-2xl border border-line">
+              <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:product.title }}" class="aspect-square w-full object-cover">
+              {% if image.is_primary %}<span class="absolute inset-x-0 bottom-0 bg-primary py-1 text-center text-[11px] font-bold text-white">عکس اصلی</span>{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="mt-3 text-sm text-muted">فروشنده عکسی نگذاشته است.</p>
+      {% endif %}
+    </section>
+
+    <!-- توضیحات و ویژگی‌ها -->
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">توضیحات</h2>
+      <p class="mt-3 whitespace-pre-line text-sm leading-8 text-ink">{{ product.description|default:"توضیحی ننوشته است." }}</p>
+
+      {% if attributes %}
+        <h3 class="mt-6 font-extrabold text-ink">ویژگی‌ها</h3>
+        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+          {% for value in attributes %}
+            <div class="rounded-2xl bg-cream px-4 py-3">
+              <dt class="text-xs text-muted">{{ value.category_attribute.attribute.name }}</dt>
+              <dd class="mt-1 font-bold text-ink">
+                {% if value.option %}{{ value.option.value }}
+                {% elif value.value_text %}{{ value.value_text }}
+                {% elif value.value_integer is not None %}{{ value.value_integer }}
+                {% elif value.value_decimal is not None %}{{ value.value_decimal|floatformat:"-3" }}
+                {% elif value.value_boolean is not None %}{{ value.value_boolean|yesno:"بله,خیر" }}
+                {% else %}—{% endif %}
+              </dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% endif %}
+    </section>
+
+    <!-- فروش -->
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">روش فروش و قیمت</h2>
+      {% if variant %}
+        <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+          <div><dt class="text-muted">واحد فروش</dt><dd class="mt-1 font-bold text-ink">{{ variant.get_unit_display }}</dd></div>
+          <div>
+            <dt class="text-muted">بسته‌بندی هدیه</dt>
+            <dd class="mt-1 font-bold text-ink">
+              {% if product.supports_gift_packaging %}دارد{% if product.gift_packaging_fee %} · {{ product.gift_packaging_fee|price }} تومان{% else %} · رایگان{% endif %}{% else %}ندارد{% endif %}
+            </dd>
+          </div>
+          {% if variant.has_stock %}
+            <div><dt class="text-muted">قیمت موجودی آماده</dt><dd class="mt-1 font-bold text-ink">{{ variant.stock_price|price }} تومان</dd></div>
+            <div><dt class="text-muted">موجودی قابل فروش</dt><dd class="mt-1 font-bold text-ink">{{ variant.inventory.available_quantity|default:0 }} {{ variant.get_unit_display }}</dd></div>
+          {% endif %}
+          {% if variant.accepts_preorders %}
+            <div>
+              <dt class="text-muted">سفارش سفارشی</dt>
+              <dd class="mt-1 font-bold text-ink">
+                {% if variant.preorder_price %}{{ variant.preorder_price|price }} تومان{% else %}{{ variant.get_preorder_pricing_type_display|default:"—" }}{% endif %}
+              </dd>
+            </div>
+            <div><dt class="text-muted">آماده‌سازی و ظرفیت</dt><dd class="mt-1 font-bold text-ink">{{ variant.preparation_days|default:"—" }} روز · روزی {{ variant.daily_preorder_capacity|default:"—" }} {{ variant.get_unit_display }}</dd></div>
+            {% if variant.preorder_min_qty or variant.preorder_max_qty %}
+              <div><dt class="text-muted">محدوده‌ی تعداد سفارش</dt><dd class="mt-1 font-bold text-ink">{{ variant.preorder_min_qty|default:"بدون حداقل" }} تا {{ variant.preorder_max_qty|default:"بدون حداکثر" }}</dd></div>
+            {% endif %}
+          {% endif %}
+          {% if not variant.has_stock and not variant.accepts_preorders %}
+            <div class="sm:col-span-2"><dd class="text-red-600">هیچ روش فروشی فعال نیست.</dd></div>
+          {% endif %}
+        </dl>
+      {% else %}
+        <p class="mt-3 text-sm text-red-600">این محصول تنوع فعال ندارد.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="min-w-0 space-y-6">
+
+    <!-- وضعیت و کارها -->
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-extrabold text-ink">وضعیت</h2>
+        {% include "staff_panel/partials/badge.html" with code=product.status text=product.get_status_display %}
+      </div>
+
+      {% if product.status == 'REJECTED' and product.rejection_reason %}
+        <p class="mt-3 rounded-2xl bg-red-50 p-3 text-sm leading-7 text-red-700">دلیل رد: {{ product.rejection_reason }}</p>
+      {% endif %}
+      {% if deactivated_by_owner %}
+        <p class="mt-3 rounded-2xl bg-cream p-3 text-sm leading-7 text-muted">این محصول را خود فروشنده غیرفعال کرده است.</p>
+      {% endif %}
+      {% if product.status == 'APPROVED' and not product.seller.is_approved %}
+        <p class="mt-3 rounded-2xl bg-amber-50 p-3 text-sm leading-7 text-amber-700">فروشنده‌ی این محصول فعال نیست؛ محصول به خریداران نمایش داده نمی‌شود.</p>
+      {% endif %}
+
+      <div class="mt-5 space-y-3">
+        {% if 'approve' in actions %}
+          <form method="post" action="{% url 'staff:product_action' product.pk 'approve' %}">
+            {% csrf_token %}
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">تأیید و نمایش به خریداران</button>
+          </form>
+        {% endif %}
+
+        {% if 'reactivate' in actions %}
+          <form method="post" action="{% url 'staff:product_action' product.pk 'reactivate' %}">
+            {% csrf_token %}
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">فعال کردن دوباره</button>
+          </form>
+        {% endif %}
+
+        {% if 'reject' in actions %}
+          <form method="post" action="{% url 'staff:product_action' product.pk 'reject' %}" class="space-y-2 rounded-2xl border border-line p-4">
+            {% csrf_token %}
+            <label for="reject-reason" class="block text-sm font-bold text-ink">رد محصول</label>
+            <textarea id="reject-reason" name="reason" rows="3" required
+                      placeholder="مثلاً: عکس اصلی محصول تار است."
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary"></textarea>
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">رد کردن و فرستادن دلیل</button>
+          </form>
+        {% endif %}
+
+        {% if 'deactivate' in actions %}
+          <form method="post" action="{% url 'staff:product_action' product.pk 'deactivate' %}" class="space-y-2 rounded-2xl border border-line p-4"
+                onsubmit="return confirm('محصول غیرفعال شود؟');">
+            {% csrf_token %}
+            <label for="deactivate-reason" class="block text-sm font-bold text-ink">غیرفعال کردن محصول</label>
+            <textarea id="deactivate-reason" name="reason" rows="3" required
+                      placeholder="دلیل؛ برای فروشنده فرستاده می‌شود"
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary"></textarea>
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">غیرفعال کردن</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="mt-5 flex flex-wrap gap-3 border-t border-line pt-4 text-xs">
+        {% if is_live %}
+          <a href="{{ product.get_absolute_url }}" target="_blank" class="font-bold text-primary hover:underline">صفحه‌ی محصول ↗</a>
+        {% endif %}
+        <a href="{% url 'staff:seller_detail' product.seller_id %}" class="font-bold text-primary hover:underline">فروشنده</a>
+        <a href="{% url 'admin:products_product_change' product.pk %}" class="font-bold text-muted hover:text-primary">ویرایش در Django Admin</a>
+      </div>
+    </section>
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">تاریخچه وضعیت</h2>
+      {% if history %}
+        <ol class="mt-4 space-y-3 text-sm">
+          {% for entry in history %}
+            <li class="rounded-2xl bg-cream p-3">
+              <p class="font-bold text-ink">{{ entry.get_to_status_display }}</p>
+              <p class="mt-1 text-xs text-muted">{{ entry.created_at|jdatetime }}{% if entry.changed_by %} · {% if entry.changed_by_id == product.seller.user_id %}فروشنده{% else %}{{ entry.changed_by.get_full_name|default:entry.changed_by.phone_number }}{% endif %}{% endif %}</p>
+              {% if entry.reason %}<p class="mt-1 text-xs leading-6 text-ink">{{ entry.reason }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="mt-3 text-sm text-muted">تاریخچه‌ای ثبت نشده است.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{% endblock %}

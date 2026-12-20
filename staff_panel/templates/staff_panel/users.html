@@ -1,0 +1,56 @@
+{% extends "staff_panel/base.html" %}
+{% load jalali %}
+
+{% block head_title %}کاربران{% endblock %}
+{% block page_title %}کاربران{% endblock %}
+{% block page_subtitle %}خریداران، فروشندگان و مدیران چارسو.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/tabs.html" %}
+{% include "staff_panel/partials/search.html" with placeholder="موبایل یا نام" %}
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if users %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">کاربر</th>
+            <th class="px-4 py-3 font-bold">نقش</th>
+            <th class="px-4 py-3 font-bold">سفارش پرداخت‌شده</th>
+            <th class="px-4 py-3 font-bold">عضویت</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for account in users %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <a href="{% url 'staff:user_detail' account.pk %}" class="font-bold text-ink transition hover:text-primary">{{ account.get_full_name|default:"بدون نام" }}</a>
+                <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ account.phone_number }}</span></p>
+              </td>
+              <td class="px-4 py-3 text-muted">
+                {% if account.is_superuser %}مدیر ارشد{% elif account.is_staff %}مدیر{% elif account.seller_profile %}فروشنده · {{ account.seller_profile.shop_name }}{% else %}خریدار{% endif %}
+              </td>
+              <td class="px-4 py-3 text-muted">{{ account.orders_count }}</td>
+              <td class="px-4 py-3 text-muted">{{ account.date_joined|jdate }}</td>
+              <td class="px-4 py-3">
+                {% if account.is_active %}
+                  <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">فعال</span>
+                {% else %}
+                  <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">غیرفعال</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff_panel/partials/pagination.html" with page=users %}
+  {% else %}
+    {% include "staff_panel/partials/empty.html" with title="کاربری پیدا نشد." %}
+  {% endif %}
+</div>
+
+{% endblock %}

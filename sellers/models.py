@@ -185,7 +185,11 @@ class SellerProfile(models.Model):
             from_status=from_status,
             to_status=self.status,
             changed_by=getattr(self, '_changed_by', None),
-            reason=self.rejection_reason if self.status == self.Status.REJECTED else '',
+            reason=(
+                self.rejection_reason
+                if self.status == self.Status.REJECTED
+                else getattr(self, '_status_reason', '')
+            ),
         )
 
         if self.status == self.Status.APPROVED:
@@ -205,9 +209,11 @@ class SellerProfile(models.Model):
                 audience=SELLER,
             )
         elif self.status == self.Status.DEACTIVATED and not self._changed_by_owner():
+            reason = getattr(self, '_status_reason', '')
             notify(
                 self.user,
                 'حساب فروشندگی شما غیرفعال شد',
+                f'دلیل: {reason}' if reason else
                 'برای اطلاع از دلیل و فعال‌سازی دوباره با پشتیبانی چارسو تماس بگیرید.',
                 reverse('seller_status'),
                 audience=SELLER,
@@ -216,7 +222,7 @@ class SellerProfile(models.Model):
             notify_staff(
                 'درخواست فروشندگی جدید',
                 f'فروشگاه «{self.shop_name}» منتظر بررسی است.',
-                reverse('admin:sellers_sellerprofile_change', args=[self.pk]),
+                reverse('staff:seller_detail', args=[self.pk]),
             )
 
     def _changed_by_owner(self):

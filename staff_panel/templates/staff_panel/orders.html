@@ -1,0 +1,53 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}سفارش‌ها{% endblock %}
+{% block page_title %}سفارش‌ها{% endblock %}
+{% block page_subtitle %}همه‌ی سفارش‌های چارسو؛ وضعیت هر فروشنده، پرداخت و بازپرداخت را ببینید.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/tabs.html" %}
+{% include "staff_panel/partials/search.html" with placeholder="شماره سفارش، موبایل یا نام خریدار، نام فروشگاه" %}
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if orders %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">سفارش</th>
+            <th class="px-4 py-3 font-bold">خریدار</th>
+            <th class="px-4 py-3 font-bold">فروشگاه‌ها</th>
+            <th class="px-4 py-3 font-bold">مبلغ</th>
+            <th class="px-4 py-3 font-bold">پرداخت</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for order in orders %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <a href="{% url 'staff:order_detail' order.pk %}" class="font-bold text-ink transition hover:text-primary">#{{ order.pk }}</a>
+                <p class="mt-1 text-xs text-muted">{{ order.created_at|jdatetime }}</p>
+              </td>
+              <td class="px-4 py-3">
+                <p class="text-ink">{{ order.user.get_full_name|default:"—" }}</p>
+                <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ order.user.phone_number }}</span></p>
+              </td>
+              <td class="px-4 py-3 text-muted">{{ order.sellers_count }}</td>
+              <td class="px-4 py-3 font-bold text-primary">{{ order.total_price|price }} <span class="text-xs font-normal text-muted">تومان</span></td>
+              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.payment_status text=order.get_payment_status_display %}</td>
+              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.status text=order.get_status_display %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff_panel/partials/pagination.html" with page=orders %}
+  {% else %}
+    {% include "staff_panel/partials/empty.html" with title="سفارشی پیدا نشد." %}
+  {% endif %}
+</div>
+
+{% endblock %}

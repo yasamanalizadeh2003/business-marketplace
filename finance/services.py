@@ -331,7 +331,7 @@ def add_bank_account(*, seller, iban, owner_name, bank_name=''):
     notify_staff(
         f'حساب بانکی تازه برای تأیید: «{seller.shop_name}»',
         f'{account.owner_name} — {account.iban}',
-        reverse('admin:finance_sellerbankaccount_change', args=[account.pk]),
+        reverse('staff:bank_accounts'),
     )
 
     return account
@@ -506,7 +506,7 @@ def create_payout(*, seller, created_by=None, minimum=None):
     notify_staff(
         f'تسویه #{payout.pk} آماده واریز: {amount:,} تومان',
         f'فروشگاه «{seller.shop_name}» — {account.iban}',
-        reverse('admin:finance_payout_change', args=[payout.pk]),
+        reverse('staff:payouts'),
     )
 
     return payout

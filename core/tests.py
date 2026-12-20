@@ -19,7 +19,7 @@ class SellerStatusNotificationTests(TestCase):
         self.assertIn(seller.shop_name, notification.message)
         self.assertEqual(
             notification.link,
-            reverse('admin:sellers_sellerprofile_change', args=[seller.pk]),
+            reverse('staff:seller_detail', args=[seller.pk]),
         )
 
     def test_approval_and_rejection_notify_the_seller(self):

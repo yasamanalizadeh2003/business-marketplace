@@ -1,0 +1,187 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}{{ seller.shop_name }}{% endblock %}
+{% block page_title %}{{ seller.shop_name }}{% endblock %}
+{% block page_subtitle %}{% if requested_at %}درخواست فروشندگی در {{ requested_at|jdatetime }}{% else %}فروشگاه{% endif %} · {{ seller.get_status_display }}{% endblock %}
+
+{% block panel_content %}
+
+<a href="{% url 'staff:sellers' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه فروشندگان</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  <!-- اطلاعات -->
+  <div class="min-w-0 space-y-6 lg:col-span-2">
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">اطلاعات فروشگاه</h2>
+      <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="text-muted">صاحب فروشگاه</dt>
+          <dd class="mt-1 font-bold text-ink">{{ seller.user.get_full_name|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">موبایل حساب کاربری</dt>
+          <dd class="mt-1 font-bold text-ink"><span dir="ltr">{{ seller.user.phone_number }}</span></dd>
+        </div>
+        <div>
+          <dt class="text-muted">کد ملی</dt>
+          <dd class="mt-1 font-bold text-ink"><span dir="ltr">{{ seller.national_code }}</span></dd>
+        </div>
+        <div>
+          <dt class="text-muted">تلفن تماس فروشگاه</dt>
+          <dd class="mt-1 font-bold text-ink"><span dir="ltr">{{ seller.contact_phone }}</span></dd>
+        </div>
+        <div>
+          <dt class="text-muted">شهر</dt>
+          <dd class="mt-1 font-bold text-ink">{{ seller.city.province.name }}، {{ seller.city.name }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">پذیرش سفارش</dt>
+          <dd class="mt-1 font-bold text-ink">
+            {% if seller.is_accepting_orders %}فعال{% else %}متوقف{% endif %}
+            · سفارش اختصاصی {% if seller.accepts_custom_orders %}دارد{% else %}ندارد{% endif %}
+          </dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt class="text-muted">نشانی</dt>
+          <dd class="mt-1 leading-7 text-ink">{{ seller.address|default:"—" }}</dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt class="text-muted">درباره‌ی فروشگاه</dt>
+          <dd class="mt-1 whitespace-pre-line leading-7 text-ink">{{ seller.description|default:"—" }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    {% if seller.sample_photo %}
+      <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-extrabold text-ink">نمونه کار</h2>
+        <a href="{{ seller.sample_photo.url }}" target="_blank" rel="noopener">
+          <img src="{{ seller.sample_photo.url }}" alt="نمونه کار {{ seller.shop_name }}" class="mt-4 aspect-square w-full max-w-sm rounded-2xl object-cover">
+        </a>
+      </section>
+    {% endif %}
+
+    <section class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+      <div class="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
+        <h2 class="text-lg font-extrabold text-ink">محصولات اخیر</h2>
+        <a href="{% url 'staff:products' %}?status=all&q={{ seller.shop_name|urlencode }}" class="text-xs font-bold text-primary hover:underline">همه محصولات این فروشگاه</a>
+      </div>
+      {% if recent_products %}
+        <div class="mt-3 divide-y divide-line">
+          {% for product in recent_products %}
+            <a href="{% url 'staff:product_detail' product.pk %}" class="flex items-center gap-3 px-5 py-3 transition hover:bg-cream/50 sm:px-6">
+              {% if product.all_images %}
+                <img src="{{ product.all_images.0.image.url }}" alt="" class="size-12 shrink-0 rounded-xl object-cover">
+              {% else %}
+                <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-cream text-primary">✦</div>
+              {% endif %}
+              <p class="min-w-0 flex-1 truncate font-bold text-ink">{{ product.title }}</p>
+              {% include "staff_panel/partials/badge.html" with code=product.status text=product.get_status_display %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="px-5 pb-4 pt-3 text-sm text-muted sm:px-6">هنوز محصولی ثبت نکرده است.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- وضعیت و کارها -->
+  <div class="min-w-0 space-y-6">
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-extrabold text-ink">وضعیت</h2>
+        {% include "staff_panel/partials/badge.html" with code=seller.status text=seller.get_status_display %}
+      </div>
+
+      {% if seller.status == 'REJECTED' and seller.rejection_reason %}
+        <p class="mt-3 rounded-2xl bg-red-50 p-3 text-sm leading-7 text-red-700">دلیل رد: {{ seller.rejection_reason }}</p>
+      {% endif %}
+      {% if seller.approved_at %}
+        <p class="mt-3 text-xs text-muted">تأیید در {{ seller.approved_at|jdatetime }}</p>
+      {% endif %}
+
+      <div class="mt-5 space-y-3">
+        {% if 'approve' in actions %}
+          <form method="post" action="{% url 'staff:seller_action' seller.pk 'approve' %}">
+            {% csrf_token %}
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">تأیید و فعال کردن فروشگاه</button>
+          </form>
+        {% endif %}
+
+        {% if 'reactivate' in actions %}
+          <form method="post" action="{% url 'staff:seller_action' seller.pk 'reactivate' %}">
+            {% csrf_token %}
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">فعال کردن دوباره</button>
+          </form>
+        {% endif %}
+
+        {% if 'reject' in actions %}
+          <form method="post" action="{% url 'staff:seller_action' seller.pk 'reject' %}" class="space-y-2 rounded-2xl border border-line p-4">
+            {% csrf_token %}
+            <label for="reject-reason" class="block text-sm font-bold text-ink">رد درخواست</label>
+            <textarea id="reject-reason" name="reason" rows="3" required
+                      placeholder="مثلاً: عکس نمونه کار واضح نیست؛ عکس بهتری بفرستید."
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary"></textarea>
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">رد کردن و فرستادن دلیل</button>
+          </form>
+        {% endif %}
+
+        {% if 'deactivate' in actions %}
+          <form method="post" action="{% url 'staff:seller_action' seller.pk 'deactivate' %}" class="space-y-2 rounded-2xl border border-line p-4"
+                onsubmit="return confirm('فروشگاه غیرفعال شود؟ محصولاتش دیگر نمایش داده نمی‌شوند.');">
+            {% csrf_token %}
+            <label for="deactivate-reason" class="block text-sm font-bold text-ink">غیرفعال کردن فروشنده</label>
+            <textarea id="deactivate-reason" name="reason" rows="3" required
+                      placeholder="دلیل غیرفعال شدن؛ برای فروشنده فرستاده می‌شود"
+                      class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary"></textarea>
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">غیرفعال کردن</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="mt-5 flex flex-wrap gap-3 border-t border-line pt-4 text-xs">
+        {% if seller.is_approved %}
+          <a href="{{ seller.get_absolute_url }}" target="_blank" class="font-bold text-primary hover:underline">صفحه‌ی فروشگاه ↗</a>
+        {% endif %}
+        <a href="{% url 'staff:user_detail' seller.user_id %}" class="font-bold text-primary hover:underline">حساب کاربری</a>
+        <a href="{% url 'admin:sellers_sellerprofile_change' seller.pk %}" class="font-bold text-muted hover:text-primary">ویرایش در Django Admin</a>
+      </div>
+    </section>
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">کارنامه</h2>
+      <dl class="mt-4 space-y-3 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-muted">محصولات تأییدشده</dt><dd class="font-bold text-ink">{{ product_counts.APPROVED|default:0 }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">محصولات منتظر بررسی</dt><dd class="font-bold text-ink">{{ product_counts.PENDING|default:0 }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">سفارش‌های پرداخت‌شده</dt><dd class="font-bold text-ink">{{ orders_count }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">فروش تحویل‌شده</dt><dd class="font-bold text-ink">{{ completed_sales|price }} تومان</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">اعتراض باز</dt><dd class="font-bold {% if open_disputes %}text-red-600{% else %}text-ink{% endif %}">{{ open_disputes }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">امتیاز</dt><dd class="font-bold text-ink">{% if seller.rating_count %}{{ seller.rating_avg|floatformat:1 }} از ۵ ({{ seller.rating_count }} نظر){% else %}—{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">تاریخچه وضعیت</h2>
+      {% if history %}
+        <ol class="mt-4 space-y-3 text-sm">
+          {% for entry in history %}
+            <li class="rounded-2xl bg-cream p-3">
+              <p class="font-bold text-ink">{{ entry.get_to_status_display }}</p>
+              <p class="mt-1 text-xs text-muted">{{ entry.created_at|jdatetime }}{% if entry.changed_by %} · {{ entry.changed_by.get_full_name|default:entry.changed_by.phone_number }}{% endif %}</p>
+              {% if entry.reason %}<p class="mt-1 text-xs leading-6 text-ink">{{ entry.reason }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="mt-3 text-sm text-muted">تاریخچه‌ای ثبت نشده است.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{% endblock %}

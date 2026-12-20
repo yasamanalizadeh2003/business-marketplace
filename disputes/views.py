@@ -194,7 +194,10 @@ def dispute_detail(request, pk, message_form=None, resolve_form=None):
             'cancel_order': seller_order.status in IN_PROGRESS_STATUSES,
         })
 
-    return render(request, 'disputes/detail.html', {
+    # مدیر اعتراض را داخل پنل مدیریت می‌بیند؛ بدنه‌ی صفحه برای همه یکی است
+    template = 'staff_panel/dispute_detail.html' if role == 'staff' else 'disputes/detail.html'
+
+    return render(request, template, {
         'dispute': dispute,
         'role': role,
         'seller_order': seller_order,
@@ -313,17 +316,6 @@ def seller_disputes(request):
 
 @staff_member_required
 def manage_disputes(request):
-    status = request.GET.get('status', 'OPEN')
-    disputes = Dispute.objects.select_related('seller_order', 'user')
+    # فهرست مدیریتی اعتراض‌ها به پنل مدیریت منتقل شد
+    return redirect('staff:disputes')
 
-    if status in Dispute.Status.values:
-        disputes = disputes.filter(status=status)
-
-    return render(request, 'disputes/list.html', {
-        'disputes': Paginator(disputes, 30).get_page(request.GET.get('page')),
-        'title': 'رسیدگی به اعتراض‌ها',
-        'subtitle': 'اعتراض‌های خریداران؛ گفت‌وگو کنید و نتیجه را ثبت کنید',
-        'staff_view': True,
-        'status': status,
-        'statuses': Dispute.Status.choices,
-    })

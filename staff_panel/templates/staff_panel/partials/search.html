@@ -1,0 +1,8 @@
+<form method="get" class="flex flex-wrap items-center gap-2">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}"
+         class="min-w-0 flex-1 rounded-full border border-line bg-white px-5 py-2.5 text-sm text-ink outline-none focus:border-primary">
+  <button type="submit" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">جست‌وجو</button>
+  {% if q %}<a href="?{% if status %}status={{ status }}{% endif %}" class="text-sm font-semibold text-muted transition hover:text-primary">پاک کردن</a>{% endif %}
+</form>

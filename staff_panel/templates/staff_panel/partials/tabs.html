@@ -1,0 +1,8 @@
+<div class="flex flex-wrap items-center gap-2">
+  {% for tab in tabs %}
+    <a href="?{{ tab.query }}"
+       class="rounded-full px-4 py-2 text-sm font-semibold transition {% if tab.active %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
+      {{ tab.label }}{% if tab.count %} ({{ tab.count }}){% endif %}
+    </a>
+  {% endfor %}
+</div>

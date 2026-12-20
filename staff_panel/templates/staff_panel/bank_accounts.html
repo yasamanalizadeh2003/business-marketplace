@@ -1,0 +1,70 @@
+{% extends "staff_panel/base.html" %}
+{% load jalali %}
+
+{% block head_title %}حساب‌های بانکی{% endblock %}
+{% block page_title %}مالی و تسویه{% endblock %}
+{% block page_subtitle %}بازپرداخت به خریداران، حساب‌های بانکی فروشندگان و واریز تسویه‌ها.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/finance_tabs.html" %}
+
+<p class="rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-7 text-muted">
+  قبل از تأیید، شبا را در سامانه‌ی بانک استعلام کنید و مطمئن شوید نام صاحب حساب با نام فروشنده یکی است.
+</p>
+
+{% include "staff_panel/partials/tabs.html" %}
+
+<div class="space-y-4">
+  {% for account in accounts %}
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="font-extrabold text-ink"><span dir="ltr">{{ account.iban }}</span></p>
+          <p class="mt-1 text-sm text-ink">{{ account.owner_name }}{% if account.bank_name %} · {{ account.bank_name }}{% endif %}</p>
+          <p class="mt-1 text-xs text-muted">
+            <a href="{% url 'staff:seller_detail' account.seller_id %}" class="font-bold text-primary hover:underline">{{ account.seller.shop_name }}</a>
+            · صاحب فروشگاه: {{ account.seller.user.get_full_name|default:account.seller.user.phone_number }}
+            · ثبت {{ account.created_at|jdate }}
+            {% if account.is_default %} · پیش‌فرض{% endif %}
+          </p>
+          {% if account.status == 'REJECTED' and account.rejection_reason %}
+            <p class="mt-2 text-xs text-red-600">دلیل رد: {{ account.rejection_reason }}</p>
+          {% endif %}
+        </div>
+        {% include "staff_panel/partials/badge.html" with code=account.status text=account.get_status_display %}
+      </div>
+
+      {% if account.status == 'PENDING' %}
+        <div class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+          <form method="post" action="{% url 'staff:bank_account_action' account.pk 'verify' %}" class="flex items-end">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">تأیید حساب</button>
+          </form>
+          <form method="post" action="{% url 'staff:bank_account_action' account.pk 'reject' %}" class="space-y-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label for="reject-{{ account.pk }}" class="block text-sm font-bold text-ink">دلیل رد</label>
+            <input id="reject-{{ account.pk }}" type="text" name="reason" required maxlength="300"
+                   placeholder="مثلاً: نام صاحب حساب با فروشنده یکی نیست"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            <button type="submit" class="w-full rounded-full border border-line px-6 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50">رد حساب</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+  {% empty %}
+    <div class="rounded-3xl border border-line bg-white shadow-sm">
+      {% include "staff_panel/partials/empty.html" with title="حساب بانکی‌ای در این بخش نیست." %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if accounts.has_other_pages %}
+  <div class="rounded-3xl border border-line bg-white shadow-sm">
+    {% include "staff_panel/partials/pagination.html" with page=accounts %}
+  </div>
+{% endif %}
+
+{% endblock %}

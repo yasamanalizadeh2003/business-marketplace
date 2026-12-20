@@ -1,0 +1,148 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali staff_tags %}
+
+{% block head_title %}سفارش #{{ order.pk }}{% endblock %}
+{% block page_title %}سفارش #{{ order.pk }}{% endblock %}
+{% block page_subtitle %}ثبت در {{ order.created_at|jdatetime }}{% if order.paid_at %} · پرداخت در {{ order.paid_at|jdatetime }}{% endif %}{% endblock %}
+
+{% block panel_content %}
+
+<a href="{% url 'staff:orders' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه سفارش‌ها</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  <div class="min-w-0 space-y-6 lg:col-span-2">
+
+    {% for seller_order in seller_orders %}
+      <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-ink">{{ seller_order.shop_name }}</h2>
+            <p class="mt-1 text-xs text-muted">{{ seller_order.shipping_method_name }} · تلفن فروشگاه <span dir="ltr">{{ seller_order.contact_phone }}</span></p>
+          </div>
+          {% include "orders/partials/seller_order_status_badge.html" with seller_order=seller_order %}
+        </div>
+
+        <div class="mt-4 divide-y divide-line rounded-2xl border border-line">
+          {% for item in seller_order.items.all %}
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <div class="min-w-0">
+                <p class="font-bold text-ink">{{ item.product_title }}{% if item.variant_title %} · {{ item.variant_title }}{% endif %}</p>
+                <p class="mt-1 text-xs text-muted">
+                  {{ item.quantity }} × {{ item.unit_price|price }} تومان · {{ item.get_supply_type_display }}
+                  {% if item.gift_packaging %} · بسته‌بندی هدیه{% endif %}
+                </p>
+              </div>
+              <p class="font-bold text-ink">{{ item.line_total|price }} تومان</p>
+            </div>
+          {% endfor %}
+        </div>
+
+        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+          <div class="flex justify-between gap-3"><dt class="text-muted">هزینه ارسال</dt><dd class="font-bold text-ink">{{ seller_order.shipping_cost|price }} تومان</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted">جمع این فروشگاه</dt><dd class="font-bold text-primary">{{ seller_order.total_price|price }} تومان</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted">کمیسیون ({{ seller_order.commission_rate|floatformat:"-2" }}٪)</dt><dd class="font-bold text-ink">{{ seller_order.commission_amount|price }} تومان</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted">تسویه با فروشنده</dt><dd class="font-bold text-ink">{{ seller_order.get_settlement_status_display }}</dd></div>
+          {% if seller_order.refunded_amount %}
+            <div class="flex justify-between gap-3"><dt class="text-muted">بازپرداخت‌شده</dt><dd class="font-bold text-red-600">{{ seller_order.refunded_amount|price }} تومان</dd></div>
+          {% endif %}
+          {% if seller_order.tracking_code %}
+            <div class="flex justify-between gap-3"><dt class="text-muted">کد رهگیری</dt><dd class="font-bold text-ink"><span dir="ltr">{{ seller_order.tracking_code }}</span></dd></div>
+          {% endif %}
+          {% if seller_order.shipped_at %}
+            <div class="flex justify-between gap-3"><dt class="text-muted">ارسال</dt><dd class="text-ink">{{ seller_order.shipped_at|jdatetime }}</dd></div>
+          {% endif %}
+          {% if seller_order.delivered_at %}
+            <div class="flex justify-between gap-3"><dt class="text-muted">تحویل</dt><dd class="text-ink">{{ seller_order.delivered_at|jdatetime }}</dd></div>
+          {% endif %}
+        </dl>
+
+        {% if seller_order.rejection_reason %}
+          <p class="mt-4 rounded-2xl bg-red-50 p-3 text-sm leading-7 text-red-700">دلیل رد توسط فروشنده: {{ seller_order.rejection_reason }}</p>
+        {% endif %}
+
+        <div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3 text-xs">
+          <a href="{% url 'staff:seller_detail' seller_order.seller_id %}" class="font-bold text-primary hover:underline">پرونده‌ی این فروشنده ←</a>
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+
+  <div class="min-w-0 space-y-6">
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-extrabold text-ink">خلاصه</h2>
+        {% include "staff_panel/partials/badge.html" with code=order.payment_status text=order.get_payment_status_display %}
+      </div>
+      <dl class="mt-4 space-y-3 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-muted">وضعیت سفارش</dt><dd class="font-bold text-ink">{{ order.get_status_display }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">مبلغ کل</dt><dd class="font-extrabold text-primary">{{ order.total_price|price }} تومان</dd></div>
+      </dl>
+    </section>
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">خریدار و نشانی</h2>
+      <p class="mt-3 font-bold text-ink">
+        <a href="{% url 'staff:user_detail' order.user_id %}" class="transition hover:text-primary">{{ order.user.get_full_name|default:order.user.phone_number }}</a>
+      </p>
+      <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ order.user.phone_number }}</span></p>
+      <p class="mt-3 text-sm leading-7 text-ink">
+        {{ order.province_name }}، {{ order.city_name }}، {{ order.address_text }}
+        {% if order.plaque %}، پلاک {{ order.plaque }}{% endif %}{% if order.unit %}، واحد {{ order.unit }}{% endif %}
+      </p>
+      {% if order.postal_code %}<p class="mt-1 text-xs text-muted">کد پستی <span dir="ltr">{{ order.postal_code }}</span></p>{% endif %}
+      {% if order.customer_note %}<p class="mt-3 rounded-2xl bg-cream p-3 text-sm leading-7 text-ink">{{ order.customer_note }}</p>{% endif %}
+    </section>
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="text-lg font-extrabold text-ink">پرداخت‌ها</h2>
+      {% if payments %}
+        <ul class="mt-4 space-y-3 text-sm">
+          {% for payment in payments %}
+            <li class="rounded-2xl bg-cream p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-ink">{{ payment.amount|price }} تومان</span>
+                {% include "staff_panel/partials/badge.html" with code=payment.status text=payment.get_status_display %}
+              </div>
+              <p class="mt-1 text-xs text-muted">{{ payment.gateway|gateway_label }} · {{ payment.created_at|jdatetime }}</p>
+              {% if payment.gateway_reference %}<p class="mt-1 text-xs text-muted">کد پیگیری درگاه: <span dir="ltr">{{ payment.gateway_reference }}</span></p>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-3 text-sm text-muted">پرداختی ثبت نشده است.</p>
+      {% endif %}
+    </section>
+
+    {% if refunds or disputes %}
+      <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-extrabold text-ink">بازپرداخت و اعتراض</h2>
+        <ul class="mt-4 space-y-3 text-sm">
+          {% for refund in refunds %}
+            <li class="rounded-2xl bg-cream p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-ink">بازپرداخت {{ refund.amount|price }} تومان</span>
+                {% include "staff_panel/partials/badge.html" with code=refund.status text=refund.get_status_display %}
+              </div>
+              <p class="mt-1 text-xs text-muted">{{ refund.get_reason_display }}{% if refund.reference %} · کد پیگیری <span dir="ltr">{{ refund.reference }}</span>{% endif %}</p>
+            </li>
+          {% endfor %}
+          {% for dispute in disputes %}
+            <li>
+              <a href="{% url 'disputes:detail' dispute.pk %}" class="block rounded-2xl border border-line p-3 transition hover:border-primary">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-ink">اعتراض #{{ dispute.pk }} · {{ dispute.seller_order.shop_name }}</span>
+                  {% include "staff_panel/partials/badge.html" with code=dispute.status text=dispute.get_status_display %}
+                </div>
+                <p class="mt-1 text-xs text-muted">{{ dispute.get_reason_display }}</p>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

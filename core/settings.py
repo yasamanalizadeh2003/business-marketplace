@@ -37,7 +37,8 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    # پنل مدیریت با تنظیمات چارسو (core/admin_site.py)
+    'core.admin_site.CharsooAdminConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -54,6 +55,7 @@ INSTALLED_APPS = [
     'reviews',
     'disputes',
     'finance',
+    'staff_panel',
 
     'tailwind',
     'theme',
@@ -85,6 +87,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.notifications',
                 'core.context_processors.site',
+                'staff_panel.context_processors.staff_counts',
             ],
         },
     },

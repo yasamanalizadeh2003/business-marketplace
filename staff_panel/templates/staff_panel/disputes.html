@@ -1,0 +1,49 @@
+{% extends "staff_panel/base.html" %}
+{% load price_tags jalali %}
+
+{% block head_title %}اعتراض‌ها{% endblock %}
+{% block page_title %}اعتراض‌ها{% endblock %}
+{% block page_subtitle %}با خریدار و فروشنده گفت‌وگو کنید، رأی بدهید و در صورت لزوم بازپرداخت را ثبت کنید.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/tabs.html" %}
+
+<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+  {% if disputes %}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-right text-sm">
+        <thead class="bg-cream text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3 font-bold">اعتراض</th>
+            <th class="px-4 py-3 font-bold">خریدار</th>
+            <th class="px-4 py-3 font-bold">فروشگاه</th>
+            <th class="px-4 py-3 font-bold">دلیل</th>
+            <th class="px-4 py-3 font-bold">پیام‌ها</th>
+            <th class="px-4 py-3 font-bold">وضعیت</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for dispute in disputes %}
+            <tr class="transition hover:bg-cream/50">
+              <td class="px-4 py-3">
+                <a href="{% url 'disputes:detail' dispute.pk %}" class="font-bold text-ink transition hover:text-primary">#{{ dispute.pk }} · سفارش #{{ dispute.seller_order.order_id }}</a>
+                <p class="mt-1 text-xs text-muted">{{ dispute.created_at|jdatetime }}</p>
+              </td>
+              <td class="px-4 py-3 text-muted">{{ dispute.user.get_full_name|default:dispute.user.phone_number }}</td>
+              <td class="px-4 py-3 text-muted">{{ dispute.seller_order.shop_name }}</td>
+              <td class="px-4 py-3 text-ink">{{ dispute.get_reason_display }}</td>
+              <td class="px-4 py-3 text-muted">{{ dispute.messages_count }}</td>
+              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=dispute.status text=dispute.get_status_display %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff_panel/partials/pagination.html" with page=disputes %}
+  {% else %}
+    {% include "staff_panel/partials/empty.html" with title="اعتراضی در این بخش نیست." %}
+  {% endif %}
+</div>
+
+{% endblock %}

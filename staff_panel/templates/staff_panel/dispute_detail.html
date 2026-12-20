@@ -1,0 +1,9 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}اعتراض #{{ dispute.pk }}{% endblock %}
+{% block page_title %}اعتراض #{{ dispute.pk }}{% endblock %}
+{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»{% endblock %}
+
+{% block panel_content %}
+{% include "disputes/partials/detail_body.html" %}
+{% endblock %}
