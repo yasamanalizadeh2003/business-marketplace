@@ -131,12 +131,12 @@
                 <!-- Desktop User Information -->
                 <div class="hidden items-center gap-2 lg:flex xl:gap-3" dir="rtl">
 
-                    <a href="{% url 'users:account' %}" class="text-right transition hover:text-primary">
+                    <a href="{% url 'users:dashboard' %}" class="text-right transition hover:text-primary">
                         <p class="text-sm font-bold text-ink">
                             {{ request.user.first_name|default:request.user.username }}
                         </p>
                         <p class="text-[11px] text-muted">
-                            حساب کاربری
+                            پنل کاربری
                         </p>
                     </a>
 
@@ -397,10 +397,10 @@
             </a>
 
             <a
-                href="{% url 'users:account' %}"
+                href="{% url 'users:dashboard' %}"
                 class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
             >
-                👤 حساب کاربری
+                👤 پنل کاربری
             </a>
 
             {% if user.is_approved_seller %}

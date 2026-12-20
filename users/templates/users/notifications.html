@@ -1,0 +1,22 @@
+{% extends 'users/panel_base.html' %}
+
+{% block title %}اعلان‌ها{% endblock %}
+{% block page_title %}اعلان‌های خرید{% endblock %}
+{% block page_subtitle %}تغییرات سفارش‌ها، درخواست‌های اختصاصی و اعتراض‌های شما.{% endblock %}
+
+{% block panel_content %}
+<div>
+    {% if has_unread %}
+        <form method="post" action="{% url 'notifications:read_all' %}" class="mb-4 text-left">
+            {% csrf_token %}
+            <input type="hidden" name="audience" value="{{ audience }}">
+            <button type="submit"
+                    class="rounded-full border border-line bg-white px-4 py-2 text-xs font-bold text-ink transition hover:border-primary hover:text-primary">
+                علامت‌گذاری همه به‌عنوان خوانده‌شده
+            </button>
+        </form>
+    {% endif %}
+
+    {% include 'core/partials/notification_list.html' %}
+</div>
+{% endblock %}

@@ -109,6 +109,24 @@ def logout_view(request):
 
 
 @login_required
+def dashboard_view(request):
+    """داشبورد پنل کاربری: کارهای باز، سفارش‌های اخیر و اعلان‌های خرید."""
+
+    from users.dashboard import dashboard_context
+
+    context = dashboard_context(request.user)
+    context['default_address'] = (
+        CustomerAddress.objects
+        .filter(profile__user=request.user, is_active=True)
+        .select_related('city__province')
+        .order_by('-is_default', '-id')
+        .first()
+    )
+
+    return render(request, 'users/dashboard.html', context)
+
+
+@login_required
 def account_view(request):
     """صفحه حساب کاربری: ویرایش نام و تغییر رمز عبور."""
 

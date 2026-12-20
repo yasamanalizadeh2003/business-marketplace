@@ -1,17 +1,17 @@
-{% extends 'base.html' %}
+{% extends 'users/panel_base.html' %}
 
 {% block title %}ثبت اعتراض{% endblock %}
+{% block page_title %}ثبت اعتراض{% endblock %}
+{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»{% endblock %}
 
-{% block content %}
-<section dir="rtl" class="min-h-screen bg-cream py-10">
-    <div class="mx-auto max-w-3xl px-4 sm:px-6">
-
+{% block panel_content %}
+<div class="max-w-3xl">
         <a href="{% url 'orders:order_detail' seller_order.order_id %}" class="text-sm font-semibold text-muted transition hover:text-primary">
             ← بازگشت به سفارش
         </a>
 
         <div class="mt-4 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-8">
-            <h1 class="text-xl font-extrabold text-ink">ثبت اعتراض</h1>
+            <h2 class="text-lg font-extrabold text-ink">ثبت اعتراض</h2>
             <p class="mt-1 text-sm text-muted">سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»</p>
 
             <p class="mt-4 rounded-2xl bg-cream p-4 text-sm leading-7 text-ink">
@@ -61,6 +61,5 @@
                 <button type="submit" class="btn btn-primary w-full">ثبت اعتراض</button>
             </form>
         </div>
-    </div>
-</section>
+</div>
 {% endblock %}

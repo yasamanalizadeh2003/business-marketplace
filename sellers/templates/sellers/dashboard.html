@@ -6,6 +6,23 @@
 
 {% block panel_content %}
 
+{% if visibility.not_accepting or visibility.no_shipping or visibility.out_of_stock %}
+  <!-- دیده شدن محصولات -->
+  <section class="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-700">
+    <p class="font-bold text-ink">چرا بعضی محصولات شما در سایت دیده نمی‌شوند؟</p>
+    <ul class="mt-2 space-y-1">
+      {% if visibility.not_accepting %}
+        <li>• «پذیرش سفارش» خاموش است؛ تا روشنش نکنید هیچ محصولی از فروشگاه در فهرست‌ها نمی‌آید. <a href="{% url 'seller_profile' %}" class="font-bold text-primary hover:underline">روشن کردن ←</a></li>
+      {% endif %}
+      {% if visibility.no_shipping %}
+        <li>• روش ارسال فعالی ندارید؛ خریدار بدون روش ارسال نمی‌تواند سفارش دهد. <a href="{% url 'seller_profile' %}" class="font-bold text-primary hover:underline">افزودن روش ارسال ←</a></li>
+      {% endif %}
+      {% if visibility.out_of_stock %}
+        <li>• {{ visibility.out_of_stock }} محصول تأییدشده موجودی ندارد و تا شارژ موجودی در فهرست‌ها نمایش داده نمی‌شود. <a href="{% url 'seller_products' %}" class="font-bold text-primary hover:underline">مدیریت محصولات ←</a></li>
+      {% endif %}
+    </ul>
+  </section>
+{% endif %}
 
 <!-- کارت‌های آمار -->
  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">

@@ -21,6 +21,7 @@ from orders.models import (
     SellerOrderStatusHistory,
 )
 from orders.payment_services import order_is_payable, process_callback, start_payment
+from orders.stages import build_steps
 from orders.services import create_order
 from orders.workflow import (
     ACTION_LABELS,
@@ -76,17 +77,25 @@ def checkout(request):
     for seller_id, seller_items in grouped_items.items():
         seller = seller_items[0].variant.product.seller
 
-        shipping_methods = ShippingMethod.objects.filter(
-            seller=seller,
-            is_active=True,
+        # ارزان‌ترین روش ارسال، پیش‌فرض انتخاب می‌شود.
+        shipping_methods = list(
+            ShippingMethod.objects
+            .filter(seller=seller, is_active=True)
+            .order_by('cost', 'id')
         )
 
         sellers_data.append({
             'seller': seller,
             'items': seller_items,
             'shipping_methods': shipping_methods,
+            'selected_method_id': shipping_methods[0].pk if shipping_methods else None,
             'subtotal': sum(item.total_price for item in seller_items),
         })
+
+    selected_address_id = next(
+        (address.pk for address in addresses if address.is_default),
+        addresses[0].pk,
+    )
 
     if request.method == 'POST':
         address_id = request.POST.get('address_id')
@@ -106,43 +115,74 @@ def checkout(request):
                 shipping_methods=shipping_methods,
                 customer_note=customer_note,
             )
-
-            messages.success(
-                request,
-                f'سفارش شما با شماره {order.pk} ثبت شد.'
-            )
-
-            return redirect(
-                'orders:checkout_success',
-                order_id=order.pk,
-            )
-
         except ValidationError as error:
             for message in error.messages:
                 messages.error(request, message)
 
+            # انتخاب‌های خریدار بعد از خطا حفظ می‌شوند.
+            if str(address_id).isdigit() and any(a.pk == int(address_id) for a in addresses):
+                selected_address_id = int(address_id)
+
+            for seller_data in sellers_data:
+                chosen = shipping_methods.get(seller_data['seller'].pk)
+
+                if str(chosen).isdigit() and any(m.pk == int(chosen) for m in seller_data['shipping_methods']):
+                    seller_data['selected_method_id'] = int(chosen)
+        else:
+            # سفارش ثبت شد؛ بدون صفحه‌ی میانی مستقیم به درگاه پرداخت می‌رویم.
+            return _go_to_gateway(request, order)
+
+    for seller_data in sellers_data:
+        seller_data['shipping_cost'] = next(
+            (m.cost for m in seller_data['shipping_methods'] if m.pk == seller_data['selected_method_id']),
+            0,
+        )
+
+    total_price = sum(item.total_price for item in items)
+    shipping_total = sum(seller_data['shipping_cost'] for seller_data in sellers_data)
+
     return render(request, 'orders/checkout.html', {
         'items': items,
         'addresses': addresses,
+        'selected_address_id': selected_address_id,
         'sellers_data': sellers_data,
         'products_total': sum(item.products_total for item in items),
         'gift_total': sum(item.gift_total for item in items),
-        'total_price': sum(item.total_price for item in items),
+        'total_price': total_price,
+        'shipping_total': shipping_total,
+        'payable_total': total_price + shipping_total,
+        'can_submit': all(seller_data['shipping_methods'] for seller_data in sellers_data),
     })
+
+
+def _go_to_gateway(request, order):
+    """شروع پرداخت سفارش و رفتن به درگاه؛ اگر درگاه در دسترس نبود، صفحه‌ی سفارش با امکان پرداخت دوباره."""
+
+    try:
+        redirect_url = start_payment(
+            order_id=order.pk,
+            user=request.user,
+            callback_url=request.build_absolute_uri(
+                reverse('orders:payment_callback')
+            ),
+        )
+    except ValidationError as error:
+        messages.error(
+            request,
+            f'سفارش #{order.pk} ثبت شد اما اتصال به درگاه پرداخت انجام نشد: '
+            f'{" ".join(error.messages)} از همین صفحه دوباره پرداخت کنید.',
+        )
+        return redirect('orders:order_detail', order_id=order.pk)
+
+    return redirect(redirect_url)
 
 
 @login_required
 def checkout_success(request, order_id):
-    order = get_object_or_404(
-        Order.objects.prefetch_related('seller_orders__items'),
-        pk=order_id,
-        user=request.user,
-    )
+    """صفحه‌ی میانی قدیمی حذف شده؛ نشانی‌های قدیمی به صفحه‌ی سفارش می‌روند."""
 
-    return render(request, 'orders/checkout_success.html', {
-        'order': order,
-        'is_payable': order_is_payable(order),
-    })
+    get_object_or_404(Order, pk=order_id, user=request.user)
+    return redirect('orders:order_detail', order_id=order_id)
 
 
 def _order_queryset(user):
@@ -202,6 +242,11 @@ def order_detail(request, order_id):
         seller_order.can_dispute = dispute_eligibility(seller_order, request.user)[0]
         seller_order.dispute_list = list(seller_order.disputes.all())
         seller_order.refund_list = list(seller_order.refunds.all())
+        seller_order.steps = (
+            build_steps(seller_order, seller_order.status_history.all())
+            if order.payment_status == Order.PaymentStatus.PAID
+            else None
+        )
 
     last_payment = order.payments.order_by('-created_at', '-id').first()
 

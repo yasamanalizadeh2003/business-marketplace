@@ -93,6 +93,20 @@ class SellerProfile(models.Model):
     verbose_name='پذیرش سفارش اختصاصی'
 )
 
+    # پذیرش قرارداد همکاری فروشندگان
+    agreement_version = models.CharField(
+        max_length=20,
+        blank=True,
+        default='',
+        verbose_name='نسخه‌ی قرارداد پذیرفته‌شده',
+    )
+
+    agreement_accepted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='زمان پذیرش قرارداد',
+    )
+
     # امتیاز فروشگاه
     rating_avg = models.DecimalField(max_digits=3,decimal_places=2,default=0,
     validators=[MinValueValidator(0),MaxValueValidator(5)],verbose_name='میانگین امتیاز')
@@ -158,6 +172,14 @@ class SellerProfile(models.Model):
             instance._loaded_status = values[field_names.index('status')]
 
         return instance
+
+    @property
+    def needs_agreement(self):
+        """فروشنده هنوز نسخه‌ی فعلی قرارداد همکاری را نپذیرفته است."""
+
+        from sellers.agreement import has_current_agreement
+
+        return not has_current_agreement(self)
 
     def _previous_status(self):
         if hasattr(self, '_loaded_status'):

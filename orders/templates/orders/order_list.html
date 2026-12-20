@@ -1,27 +1,15 @@
-{% extends 'base.html' %}
+{% extends 'users/panel_base.html' %}
 {% load price_tags %}
 {% load jalali %}
 
 {% block title %}سفارش‌های من{% endblock %}
+{% block page_title %}سفارش‌های من{% endblock %}
+{% block page_subtitle %}وضعیت پرداخت و ارسال سفارش‌ها را اینجا دنبال کنید.{% endblock %}
 
-{% block content %}
-<section class="min-h-screen bg-cream py-10" dir="rtl">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h1 class="text-2xl font-extrabold text-ink">سفارش‌های من</h1>
-                <p class="mt-1 text-sm text-muted">وضعیت پرداخت و ارسال سفارش‌ها را اینجا دنبال کنید.</p>
-            </div>
-
-            <a href="{% url 'home' %}"
-               class="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">
-                ادامه خرید
-            </a>
-        </div>
-
+{% block panel_content %}
+<div>
         {% if orders %}
-            <div class="mt-6 space-y-4">
+            <div class="space-y-4">
                 {% for order in orders %}
                     <a href="{% url 'orders:order_detail' order.pk %}"
                        class="block rounded-3xl border border-line bg-white p-5 shadow-sm transition hover:shadow-lg sm:p-6">
@@ -72,13 +60,12 @@
             {% endif %}
 
         {% else %}
-            <div class="mt-6 rounded-3xl border border-line bg-white px-4 py-14 text-center shadow-sm">
+            <div class="rounded-3xl border border-line bg-white px-4 py-14 text-center shadow-sm">
                 <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-cream text-2xl text-primary">✦</div>
                 <p class="font-bold text-ink">هنوز سفارشی ثبت نکرده‌اید.</p>
                 <p class="mt-2 text-sm text-muted">محصولات کسب‌وکارهای خانگی را ببینید و اولین سفارش را ثبت کنید.</p>
             </div>
         {% endif %}
 
-    </div>
-</section>
+</div>
 {% endblock %}

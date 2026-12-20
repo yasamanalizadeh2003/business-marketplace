@@ -1,0 +1,539 @@
+/*
+ * استایل‌های تکمیلی چارسو (کنار خروجی آماده‌ی Tailwind).
+ * این فایل بعد از styles.css بارگذاری می‌شود و بیرون از لایه‌های Tailwind است.
+ */
+
+:root {
+  --cs-primary: #790F29;
+  --cs-primary-dark: #570817;
+  --cs-primary-soft: #9A2941;
+  --cs-gold: #E8BD62;
+  --cs-gold-soft: #FBF0D6;
+  --cs-cream: #FBF6EE;
+  --cs-ink: #2B2622;
+  --cs-muted: #8A817A;
+  --cs-line: #ECE3D8;
+  --cs-sand: #E8DCC8;
+  --cs-hover: #FAF7F2;
+  --cs-selected: #F5E9D7;
+  --cs-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%232B2622'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+  --cs-chevron-active: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23790F29'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+  --cs-chevron-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23790F29'%3E%3Cpath fill-rule='evenodd' d='M14.77 12.79a.75.75 0 01-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================
+   فهرست‌های کشویی (select) به شکل منوهای صفحه‌ی اصلی
+   ========================================================== */
+
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #fff;
+  background-image: var(--cs-chevron);
+  background-repeat: no-repeat;
+  background-position: left 0.85rem center;
+  background-size: 1rem 1rem;
+  border-color: var(--cs-sand);
+  color: var(--cs-ink);
+  cursor: pointer;
+  padding-left: 2.5rem;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+select:not([multiple]):not([size]):hover {
+  border-color: var(--cs-primary);
+  background-image: var(--cs-chevron-active);
+}
+
+select:not([multiple]):not([size]):focus,
+select:not([multiple]):not([size]):focus-visible {
+  outline: none;
+  border-color: var(--cs-primary);
+  box-shadow: 0 0 0 4px rgba(154, 41, 65, 0.12);
+}
+
+select:not([multiple]):not([size]):disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* مرورگرهایی که فهرست قابل‌طراحی دارند (کروم و اج جدید):
+   خود فهرست باز هم مثل منوی صفحه‌ی اصلی کارت سفید با سایه است. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    display: none;
+  }
+
+  select:not([multiple]):not([size]):open {
+    border-color: var(--cs-primary);
+    background-image: var(--cs-chevron-up);
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    background: #fff;
+    border: 1px solid var(--cs-sand);
+    border-radius: 1rem;
+    box-shadow: 0 20px 25px -5px rgba(43, 38, 34, 0.12), 0 8px 10px -6px rgba(43, 38, 34, 0.1);
+    margin-block: 0.5rem;
+    max-height: min(20rem, 60vh);
+    overflow-y: auto;
+    padding: 0.5rem 0;
+    min-width: max(anchor-size(width), 11rem);
+  }
+
+  select:not([multiple]):not([size]) option {
+    background: transparent;
+    color: var(--cs-ink);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    padding: 0.6rem 1rem;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark {
+    display: none;
+  }
+
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible {
+    background: var(--cs-hover);
+    color: var(--cs-primary);
+    outline: none;
+  }
+
+  select:not([multiple]):not([size]) option:checked {
+    background: var(--cs-selected);
+    color: var(--cs-primary);
+    font-weight: 700;
+  }
+
+  select:not([multiple]):not([size]) option:disabled {
+    color: #B8AA99;
+    cursor: not-allowed;
+  }
+}
+
+/* ==========================================================
+   کارت و شبکه‌ی محصولات (جمع‌وجور)
+   ========================================================== */
+
+.cs-product-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .cs-product-grid { gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+  .cs-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1280px) {
+  .cs-product-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.cs-card {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+}
+
+.cs-card:hover {
+  border-color: var(--cs-sand);
+  box-shadow: 0 12px 24px -12px rgba(87, 8, 23, 0.25);
+  transform: translateY(-2px);
+}
+
+.cs-card-media {
+  aspect-ratio: 1 / 1;
+  background: #F5EFE6;
+  display: block;
+  overflow: hidden;
+  position: relative;
+}
+
+.cs-card-media img {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s;
+  width: 100%;
+}
+
+.cs-card:hover .cs-card-media img {
+  transform: scale(1.04);
+}
+
+.cs-card-badge {
+  border-radius: 9999px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.35rem 0.55rem;
+  position: absolute;
+  top: 0.5rem;
+}
+
+.cs-card-badge--gift { background: var(--cs-gold); color: var(--cs-ink); right: 0.5rem; }
+.cs-card-badge--made { background: rgba(255, 255, 255, 0.92); color: var(--cs-primary); left: 0.5rem; }
+
+.cs-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.65rem 0.7rem 0.75rem;
+}
+
+.cs-card-meta {
+  align-items: center;
+  color: var(--cs-muted);
+  display: flex;
+  font-size: 0.6875rem;
+  gap: 0.5rem;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.cs-card-meta > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-card-rating { color: var(--cs-ink); flex-shrink: 0; font-weight: 700; }
+.cs-card-rating b { color: var(--cs-gold); font-weight: 700; }
+
+.cs-card-title {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--cs-primary);
+  display: -webkit-box;
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.55;
+  overflow: hidden;
+}
+
+.cs-card-title:hover { color: var(--cs-primary-dark); }
+
+.cs-card-shop {
+  color: var(--cs-muted);
+  display: block;
+  font-size: 0.6875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-card-shop:hover { color: var(--cs-primary); }
+
+.cs-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.cs-card-price {
+  color: var(--cs-primary);
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.cs-card-price small {
+  color: var(--cs-muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.cs-card-note {
+  color: var(--cs-muted);
+  font-size: 0.6875rem;
+}
+
+.cs-card-note--out { color: #DC2626; }
+
+.cs-card-btn {
+  align-items: center;
+  border-radius: 9999px;
+  display: flex;
+  font-size: 0.75rem;
+  font-weight: 700;
+  justify-content: center;
+  padding: 0.55rem 0.75rem;
+  text-align: center;
+  transition: background-color 0.2s, color 0.2s;
+  width: 100%;
+}
+
+.cs-card-btn--fill { background: var(--cs-primary); color: #fff; }
+.cs-card-btn--fill:hover { background: var(--cs-primary-dark); }
+.cs-card-btn--fill:disabled { cursor: not-allowed; opacity: 0.5; }
+.cs-card-btn--line { border: 1px solid var(--cs-primary); color: var(--cs-primary); }
+.cs-card-btn--line:hover { background: var(--cs-cream); }
+
+.cs-qty {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--cs-sand);
+  border-radius: 9999px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem;
+}
+
+.cs-qty[hidden], .cs-card-btn[hidden] { display: none; }
+
+.cs-qty button {
+  align-items: center;
+  border-radius: 9999px;
+  display: flex;
+  font-size: 1.05rem;
+  font-weight: 800;
+  height: 1.9rem;
+  justify-content: center;
+  transition: background-color 0.2s;
+  width: 1.9rem;
+}
+
+.cs-qty button[data-increase] { background: var(--cs-primary); color: #fff; }
+.cs-qty button[data-increase]:hover { background: var(--cs-primary-dark); }
+.cs-qty button[data-increase]:disabled { opacity: 0.4; }
+.cs-qty button[data-decrease] { background: var(--cs-cream); color: var(--cs-primary); }
+.cs-qty button[data-decrease]:hover { background: var(--cs-sand); }
+.cs-qty span { color: var(--cs-primary); font-size: 0.875rem; font-weight: 800; }
+
+@media (min-width: 640px) {
+  .cs-card-body { padding: 0.8rem 0.85rem 0.9rem; }
+  .cs-card-title { font-size: 0.9375rem; }
+  .cs-card-price { font-size: 1rem; }
+}
+
+/* ==========================================================
+   مراحل سفارش (زبانه‌های مرحله‌ای و نوار پیشرفت)
+   ========================================================== */
+
+.cs-stage-tabs {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.cs-stage-tab {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 9999px;
+  color: var(--cs-ink);
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.55rem;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  white-space: nowrap;
+}
+
+.cs-stage-tab:hover { border-color: var(--cs-primary); color: var(--cs-primary); }
+
+.cs-stage-count {
+  background: var(--cs-cream);
+  border-radius: 9999px;
+  color: var(--cs-primary);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  min-width: 1.5rem;
+  padding: 0.15rem 0.4rem;
+  text-align: center;
+}
+
+.cs-stage-tab.is-active { background: var(--cs-primary); border-color: var(--cs-primary); box-shadow: 0 6px 14px -8px rgba(87, 8, 23, 0.6); color: #fff; }
+.cs-stage-tab.is-active .cs-stage-count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.cs-stage-tab.is-alert:not(.is-active) .cs-stage-count { background: var(--cs-gold); color: var(--cs-ink); }
+.cs-stage-tab.is-closed:not(.is-active) { color: var(--cs-muted); }
+
+.cs-stage-arrow { color: #C9B9A4; flex-shrink: 0; font-size: 0.8rem; }
+.cs-stage-gap { border-inline-start: 1px solid var(--cs-line); flex-shrink: 0; height: 1.5rem; margin: 0 0.35rem; }
+
+.cs-mini-steps { display: flex; gap: 3px; margin-top: 0.4rem; width: 5.5rem; }
+.cs-mini-steps i { background: var(--cs-line); border-radius: 9999px; flex: 1; height: 4px; }
+.cs-mini-steps i.on { background: var(--cs-primary); }
+
+.cs-steps {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  overflow-x: auto;
+  padding: 0 0 0.25rem;
+}
+
+.cs-step {
+  flex: 1 1 0;
+  min-width: 4.75rem;
+  position: relative;
+  text-align: center;
+}
+
+/* خط اتصال به مرحله‌ی قبلی (در راست‌به‌چپ، سمت راست) */
+.cs-step::before {
+  background: var(--cs-line);
+  content: "";
+  height: 3px;
+  left: 50%;
+  position: absolute;
+  top: calc(1rem - 1.5px);
+  width: 100%;
+  z-index: 0;
+}
+
+.cs-step:first-child::before { display: none; }
+.cs-step.is-done::before,
+.cs-step.is-current::before,
+.cs-step.is-skipped::before { background: var(--cs-primary); }
+.cs-step.is-stopped::before { background: #FCA5A5; }
+
+.cs-step-dot {
+  align-items: center;
+  background: #fff;
+  border: 2px solid var(--cs-line);
+  border-radius: 9999px;
+  color: var(--cs-muted);
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 800;
+  height: 2rem;
+  justify-content: center;
+  margin: 0 auto;
+  position: relative;
+  width: 2rem;
+  z-index: 1;
+}
+
+.cs-step.is-done .cs-step-dot { background: var(--cs-primary); border-color: var(--cs-primary); color: #fff; }
+.cs-step.is-current .cs-step-dot { border-color: var(--cs-primary); box-shadow: 0 0 0 5px rgba(154, 41, 65, 0.14); color: var(--cs-primary); }
+.cs-step.is-skipped .cs-step-dot { background: var(--cs-selected); border-color: var(--cs-sand); color: var(--cs-primary); }
+.cs-step.is-stopped .cs-step-dot { background: #FEE2E2; border-color: #FCA5A5; color: #DC2626; }
+
+.cs-step-label {
+  color: var(--cs-ink);
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 0.5rem;
+  white-space: nowrap;
+}
+
+.cs-step.is-current .cs-step-label { color: var(--cs-primary); }
+.cs-step.is-todo .cs-step-label { color: var(--cs-muted); font-weight: 500; }
+.cs-step.is-stopped .cs-step-label { color: #DC2626; }
+
+.cs-step-date {
+  color: var(--cs-muted);
+  display: block;
+  font-size: 0.625rem;
+  margin-top: 0.15rem;
+}
+
+/* ==========================================================
+   متن قرارداد فروشندگان
+   ========================================================== */
+
+.cs-agreement { color: var(--cs-ink); font-size: 0.875rem; line-height: 2; }
+.cs-agreement-lead { background: var(--cs-cream); border-radius: 1rem; padding: 0.9rem 1rem; }
+.cs-agreement h3 { color: var(--cs-primary); font-size: 0.9375rem; font-weight: 800; margin: 1.25rem 0 0.4rem; }
+.cs-agreement ol { counter-reset: clause; list-style: none; margin: 0; padding: 0; }
+.cs-agreement ol > li { counter-increment: clause; padding-inline-start: 1.6rem; position: relative; }
+.cs-agreement ol > li + li { margin-top: 0.35rem; }
+.cs-agreement ol > li::before {
+  color: var(--cs-muted);
+  content: counter(clause, persian) ".";
+  font-size: 0.8rem;
+  font-weight: 700;
+  inset-inline-start: 0;
+  position: absolute;
+}
+.cs-agreement-foot { color: var(--cs-muted); font-size: 0.75rem; margin-top: 1.25rem; text-align: left; }
+
+/* ==========================================================
+   فرم‌ها و پنجره‌ی متن قرارداد
+   ========================================================== */
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--cs-primary);
+}
+
+fieldset:disabled button[type="submit"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.cs-modal {
+  align-items: center;
+  background: rgba(43, 38, 34, 0.55);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 1rem;
+  position: fixed;
+  z-index: 60;
+}
+
+.cs-modal-box {
+  background: #fff;
+  border-radius: 1.5rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  max-width: 42rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.cs-modal-body {
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+
+/* ==========================================================
+   صفحه‌ی تکمیل سفارش: گزینه‌ی انتخاب‌شده (آدرس و روش ارسال) پررنگ دیده شود
+   ========================================================== */
+
+[data-checkout-form] label:has(> input[type="radio"]) {
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+
+[data-checkout-form] label:has(> input[type="radio"]):hover {
+  border-color: var(--cs-primary);
+}
+
+[data-checkout-form] label:has(> input[type="radio"]:checked) {
+  background: #FFFCF8;
+  border-color: var(--cs-primary);
+  box-shadow: 0 0 0 3px rgba(154, 41, 65, 0.08);
+}
+
+[data-checkout-form] button[type="submit"]:disabled {
+  background: #D1D5DB;
+  color: #6B7280;
+  cursor: not-allowed;
+}

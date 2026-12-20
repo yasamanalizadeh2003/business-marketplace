@@ -1030,7 +1030,27 @@ class InventoryMovement(models.Model):
 
     def __str__(self):
         return f'{self.get_movement_type_display()} - {self.inventory}'
-    
+
+
+def attribute_display_value(value):
+    """مقدار یک ویژگی (محصول یا تنوع) به شکل قابل نمایش برای خریدار."""
+
+    if value.option_id:
+        return value.option.value
+
+    if value.value_boolean is not None:
+        return 'بله' if value.value_boolean else 'خیر'
+
+    if value.value_integer is not None:
+        return f'{value.value_integer:,}'
+
+    if value.value_decimal is not None:
+        number = value.value_decimal.normalize()
+        return f'{number:f}'
+
+    return (value.value_text or '').strip()
+
+
 class ProductAttributeValue(models.Model):
     """
     ذخیره ویژگی‌های توصیفی مشترک یک محصول.
@@ -1199,6 +1219,10 @@ class ProductAttributeValue(models.Model):
                 raise ValidationError(
                     'گزینه انتخاب‌شده متعلق به این ویژگی نیست.'
                 )
+
+    @property
+    def display_value(self):
+        return attribute_display_value(self)
 
     def __str__(self):
         return f'{self.product.title} - {self.category_attribute.attribute.name}'
@@ -1370,6 +1394,10 @@ class VariantAttributeValue(models.Model):
             raise ValidationError(
                 'گزینه انتخاب‌شده متعلق به این ویژگی نیست.'
             )
+
+    @property
+    def display_value(self):
+        return attribute_display_value(self)
 
     def __str__(self):
         return (

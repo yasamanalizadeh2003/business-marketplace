@@ -223,7 +223,7 @@ class SubmitRequestTests(CustomOrderBase):
         for _ in range(3):
             self._submit(quantity=1)
 
-        with self.assertRaisesMessage(Exception, 'چند درخواست باز دارید'):
+        with self.assertRaisesMessage(Exception, 'حداکثر 3 درخواست باز'):
             self._submit(quantity=1)
 
     def test_private_images(self):

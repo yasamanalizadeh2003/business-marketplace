@@ -258,7 +258,7 @@ class OrdersAndDisputesTests(StaffPanelBase):
 
         self.client.force_login(self.buyer)
         page = self.client.get(reverse('disputes:detail', args=[dispute.pk]))
-        self.assertTemplateUsed(page, 'disputes/detail.html')
+        self.assertTemplateUsed(page, 'disputes/buyer_detail.html')
         self.assertTemplateNotUsed(page, 'staff_panel/base.html')
 
 

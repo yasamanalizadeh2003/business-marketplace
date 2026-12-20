@@ -1,67 +1,11 @@
-{% extends "base.html" %}
+{% extends "users/panel_base.html" %}
 {% load widget_tweaks %}
 
-{% block title %}حساب کاربری{% endblock %}
+{% block title %}اطلاعات حساب{% endblock %}
+{% block page_title %}اطلاعات حساب{% endblock %}
+{% block page_subtitle %}نام و رمز عبور حساب <span dir="ltr">{{ request.user.phone_number }}</span> را از اینجا تغییر دهید.{% endblock %}
 
-{% block content %}
-<section dir="rtl" class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-
-    <div class="mb-8">
-        <span class="mb-2 inline-block rounded-full bg-gold-soft px-4 py-1.5 text-xs font-semibold text-primary">
-            حساب کاربری
-        </span>
-        <h1 class="text-2xl font-bold text-ink sm:text-3xl">
-            {{ request.user.get_full_name|default:request.user.phone_number }}
-        </h1>
-        <p class="mt-2 text-sm text-muted"><span dir="ltr">{{ request.user.phone_number }}</span></p>
-    </div>
-
-    <!-- میان‌برها -->
-    <div class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <a href="{% url 'orders:order_list' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-            <span class="block text-2xl">📦</span>
-            <span class="mt-2 block text-sm font-bold text-ink">سفارش‌های من</span>
-        </a>
-        <a href="{% url 'custom_orders:list' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-            <span class="block text-2xl">✂️</span>
-            <span class="mt-2 block text-sm font-bold text-ink">سفارش‌های اختصاصی</span>
-        </a>
-        <a href="{% url 'users:address_list' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-            <span class="block text-2xl">📍</span>
-            <span class="mt-2 block text-sm font-bold text-ink">آدرس‌ها</span>
-            <span class="mt-1 block text-xs text-muted">{{ addresses_count }} آدرس فعال</span>
-        </a>
-        <a href="{% url 'disputes:list' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-            <span class="block text-2xl">⚖️</span>
-            <span class="mt-2 block text-sm font-bold text-ink">اعتراض‌های من</span>
-        </a>
-        <a href="{% url 'notifications:list' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-            <span class="block text-2xl">🔔</span>
-            <span class="mt-2 block text-sm font-bold text-ink">اعلان‌ها</span>
-            {% if notification_counts.total %}
-                <span class="mt-1 block text-xs font-bold text-primary">{{ notification_counts.total }} خوانده‌نشده</span>
-            {% endif %}
-        </a>
-        {% if seller_profile %}
-            {% if seller_profile.status == 'APPROVED' %}
-                <a href="{% url 'seller_dashboard' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-                    <span class="block text-2xl">🏪</span>
-                    <span class="mt-2 block text-sm font-bold text-ink">پنل فروشندگی</span>
-                </a>
-            {% else %}
-                <a href="{% url 'seller_status' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-                    <span class="block text-2xl">🏪</span>
-                    <span class="mt-2 block text-sm font-bold text-ink">وضعیت فروشندگی</span>
-                    <span class="mt-1 block text-xs text-muted">{{ seller_profile.get_status_display }}</span>
-                </a>
-            {% endif %}
-        {% else %}
-            <a href="{% url 'seller_signup' %}" class="card p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
-                <span class="block text-2xl">🏪</span>
-                <span class="mt-2 block text-sm font-bold text-ink">فروشنده شوید</span>
-            </a>
-        {% endif %}
-    </div>
+{% block panel_content %}
 
     {% if request.user.is_staff %}
         <div class="mb-8 flex flex-wrap gap-3">
@@ -136,5 +80,4 @@
         </div>
 
     </div>
-</section>
 {% endblock %}

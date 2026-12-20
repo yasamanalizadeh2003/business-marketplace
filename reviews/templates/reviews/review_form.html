@@ -1,11 +1,11 @@
-{% extends 'base.html' %}
+{% extends 'users/panel_base.html' %}
 
 {% block title %}نظر درباره سفارش #{{ seller_order.order_id }}{% endblock %}
+{% block page_title %}ثبت نظر و امتیاز{% endblock %}
+{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»{% endblock %}
 
-{% block content %}
-<section dir="rtl" class="min-h-screen bg-cream py-10">
-    <div class="mx-auto max-w-3xl px-4 sm:px-6">
-
+{% block panel_content %}
+<div class="max-w-3xl">
         <a href="{% url 'orders:order_detail' seller_order.order_id %}" class="text-sm font-semibold text-muted transition hover:text-primary">
             ← بازگشت به سفارش
         </a>
@@ -14,9 +14,9 @@
             {% csrf_token %}
 
             <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-                <h1 class="text-xl font-extrabold text-ink">
+                <h2 class="text-lg font-extrabold text-ink">
                     {% if is_edit %}ویرایش نظر{% else %}نظر شما درباره سفارش{% endif %}
-                </h1>
+                </h2>
                 <p class="mt-1 text-sm text-muted">از «{{ seller_order.shop_name }}» — امتیاز و نظر شما به خریداران دیگر کمک می‌کند.</p>
 
                 {% if error %}
@@ -43,6 +43,5 @@
 
             <button type="submit" class="btn btn-primary w-full">ثبت نظر</button>
         </form>
-    </div>
-</section>
+</div>
 {% endblock %}

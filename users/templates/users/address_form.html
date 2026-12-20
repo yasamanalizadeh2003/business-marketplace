@@ -1,26 +1,15 @@
-
-{% extends "base.html" %}
+{% extends "users/panel_base.html" %}
 
 {% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_subtitle %}اطلاعات محل دریافت سفارش را وارد کنید.{% endblock %}
 
-{% block content %}
-<section class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+{% block panel_content %}
 
-    <div class="mb-7">
-        <a href="{% url 'users:address_list' %}"
-           class="mb-5 inline-flex items-center gap-2 text-sm text-muted transition hover:text-primary">
-            <span>→</span>
-            بازگشت به آدرس‌های من
-        </a>
-
-        <h1 class="text-2xl font-bold text-ink">
-            {{ page_title }}
-        </h1>
-
-        <p class="mt-2 text-sm text-muted">
-            اطلاعات محل دریافت سفارش را وارد کن.
-        </p>
-    </div>
+    <a href="{% url 'users:address_list' %}"
+       class="inline-flex items-center gap-2 text-sm font-semibold text-muted transition hover:text-primary">
+        → بازگشت به آدرس‌های من
+    </a>
 
     <div class="card p-5 sm:p-8">
 
@@ -103,5 +92,4 @@
 
     </div>
 
-</section>
 {% endblock %}

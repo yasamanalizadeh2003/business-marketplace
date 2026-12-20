@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load jalali %}
+
+{% block title %}{{ terms.title }}{% endblock %}
+
+{% block content %}
+<section dir="rtl" class="min-h-screen bg-cream py-8 sm:py-12">
+  <div class="mx-auto max-w-3xl px-4 sm:px-6">
+
+    <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-8">
+      <span class="inline-block rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">نسخه‌ی {{ terms.version }}</span>
+      <h1 class="mt-3 text-xl font-extrabold text-ink sm:text-2xl">{{ terms.title }}</h1>
+
+      {% if seller_profile and seller_profile.agreement_accepted_at and not needs_acceptance %}
+        <p class="mt-3 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700">
+          شما این قرارداد را در {{ seller_profile.agreement_accepted_at|jdatetime }} پذیرفته‌اید.
+        </p>
+      {% elif needs_acceptance %}
+        <p class="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-700">
+          {% if seller_profile.agreement_accepted_at %}
+            قرارداد به‌روز شده است. لطفاً نسخه‌ی تازه را بخوانید و در پایین صفحه بپذیرید.
+          {% else %}
+            شما هنوز این قرارداد را نپذیرفته‌اید. لطفاً آن را بخوانید و در پایین صفحه بپذیرید.
+          {% endif %}
+        </p>
+      {% endif %}
+
+      <div class="mt-6">
+        {% include 'sellers/partials/agreement_text.html' %}
+      </div>
+
+      {% if needs_acceptance %}
+        <form method="post" class="mt-8 space-y-4 border-t border-line pt-6">
+          {% csrf_token %}
+          <label class="flex items-start gap-3 text-sm leading-7 text-ink">
+            <input type="checkbox" name="accept" value="1" required class="mt-1.5 size-4 shrink-0 accent-[#790F29]">
+            <span>قرارداد همکاری فروشندگان چارسو را خوانده‌ام و می‌پذیرم.</span>
+          </label>
+          <button type="submit" class="btn btn-primary w-full">پذیرش قرارداد</button>
+        </form>
+      {% elif not seller_profile %}
+        <div class="mt-8 border-t border-line pt-6 text-center">
+          <a href="{% url 'seller_signup' %}" class="btn btn-primary">ثبت‌نام فروشنده</a>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+</section>
+{% endblock %}

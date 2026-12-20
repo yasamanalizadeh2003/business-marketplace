@@ -4,11 +4,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, Prefetch, Sum
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Sum
 from django.http import Http404
 from django.shortcuts import redirect, render,get_object_or_404
 from django.views.decorators.http import require_POST
-from core.views import SORT_ORDERS, attach_cart_quantities, visible_products
+from core.views import SORT_ORDERS, prepare_product_cards, purchasable_variants, visible_products
+from products.search import search_products
+from sellers.agreement import accept_agreement, agreement_terms, has_current_agreement
+from orders import stages as order_stages
 from orders.models import (
     OPEN_SELLER_ORDER_STATUSES,
     Order,
@@ -98,6 +101,7 @@ def seller_signup(request):
             seller.approved_at = None
             seller.is_deleted = False
             seller.deleted_at = None
+            accept_agreement(seller, save=False)
 
             try:
                 with transaction.atomic():
@@ -122,8 +126,38 @@ def seller_signup(request):
     return render(
         request,
         'sellers/seller_signup.html',
-        {'form': form}
+        {'form': form, 'terms': agreement_terms()}
     )
+
+
+def seller_agreement(request):
+    """
+    متن قرارداد همکاری فروشندگان (برای همه قابل دیدن). فروشنده‌ای که نسخه‌ی فعلی را
+    نپذیرفته، از همین صفحه آن را می‌پذیرد.
+    """
+
+    seller = None
+
+    if request.user.is_authenticated:
+        seller = SellerProfile.objects.filter(user=request.user, is_deleted=False).first()
+
+    if request.method == 'POST':
+        if seller is None:
+            return redirect('seller_signup')
+
+        if request.POST.get('accept') == '1':
+            accept_agreement(seller)
+            messages.success(request, 'قرارداد همکاری فروشندگان را پذیرفتید. ممنون از همراهی‌تان.')
+            return redirect('seller_dashboard' if seller.status == SellerProfile.Status.APPROVED else 'seller_status')
+
+        messages.error(request, 'برای پذیرش، گزینه‌ی «قرارداد را خوانده‌ام و می‌پذیرم» را بزنید.')
+        return redirect('seller_agreement')
+
+    return render(request, 'sellers/agreement.html', {
+        'terms': agreement_terms(),
+        'seller_profile': seller,
+        'needs_acceptance': seller is not None and not has_current_agreement(seller),
+    })
 
 
 
@@ -165,11 +199,26 @@ def seller_dashboard(request):
         .aggregate(total=Sum(F('total_price') - F('shipping_cost')))['total']
     )
 
+    approved_products = seller.products.filter(
+        is_deleted=False,
+        status=Product.Status.APPROVED,
+    )
+
     return render(request, 'sellers/dashboard.html', {
         'seller': seller,
         'products_count': seller.products.filter(is_deleted=False).count(),
         'new_orders_count': paid_orders.filter(status=SellerOrder.Status.PENDING).count(),
         'total_sales': total_sales or 0,
+        # چرا ممکن است محصولات فروشگاه در فهرست سایت دیده نشوند
+        'visibility': {
+            'not_accepting': not seller.is_accepting_orders,
+            'no_shipping': not seller.shipping_methods.filter(is_active=True).exists(),
+            'out_of_stock': (
+                approved_products
+                .exclude(Exists(purchasable_variants().filter(product=OuterRef('pk'))))
+                .count()
+            ),
+        },
     })
 
 @seller_required
@@ -582,14 +631,14 @@ def shop_detail(request, pk):
     total_products = shop_products.count()
 
     if q:
-        shop_products = shop_products.filter(title__icontains=q)
+        shop_products = search_products(shop_products, q)
 
     page_obj = Paginator(
         shop_products.order_by(*SORT_ORDERS[sort]),
         12,
     ).get_page(request.GET.get('page'))
 
-    attach_cart_quantities(request, page_obj)
+    prepare_product_cards(request, page_obj)
 
     return render(request, 'sellers/shop_detail.html', {
         'seller': seller,
@@ -611,19 +660,6 @@ def shop_detail(request, pk):
 # سفارش‌های فروشنده
 # --------------------------------------------------
 
-SELLER_ORDER_FILTERS = {
-    'new': ('جدید', [SellerOrder.Status.PENDING]),
-    'active': ('در جریان', [
-        SellerOrder.Status.ACCEPTED,
-        SellerOrder.Status.PROCESSING,
-        SellerOrder.Status.READY,
-    ]),
-    'shipped': ('ارسال‌شده', [SellerOrder.Status.SHIPPED]),
-    'done': ('تحویل‌شده', [SellerOrder.Status.COMPLETED]),
-    'rejected': ('ردشده', [SellerOrder.Status.REJECTED, SellerOrder.Status.CANCELLED]),
-}
-
-
 def _paid_seller_orders(seller):
     """فروشنده فقط سفارش‌های پرداخت‌شده را می‌بیند (طبق داکیومنت)."""
     return SellerOrder.objects.filter(
@@ -643,23 +679,36 @@ def seller_orders(request):
         .order_by('-order__paid_at', '-id')
     )
 
-    if current in SELLER_ORDER_FILTERS:
-        orders = orders.filter(status__in=SELLER_ORDER_FILTERS[current][1])
+    statuses = order_stages.filter_statuses(current)
+
+    if statuses:
+        orders = orders.filter(status__in=statuses)
     else:
         current = ''
 
     page_obj = Paginator(orders, 15).get_page(request.GET.get('page'))
 
+    for seller_order in page_obj:
+        seller_order.stage_bars = order_stages.progress_bars(seller_order.status)
+
+    counts = {
+        row['status']: row['total']
+        for row in (
+            _paid_seller_orders(request.seller)
+            .order_by()
+            .values('status')
+            .annotate(total=Count('id'))
+        )
+    }
+
     return render(request, 'sellers/orders.html', {
         'seller': request.seller,
         'orders': page_obj,
-        'filters': [(key, label) for key, (label, _) in SELLER_ORDER_FILTERS.items()],
-        'current': current,
-        'new_orders_count': (
-            _paid_seller_orders(request.seller)
-            .filter(status=SellerOrder.Status.PENDING)
-            .count()
-        ),
+        'stage_tabs': order_stages.stage_tabs(counts, current),
+        'all_count': sum(counts.values()),
+        'all_active': not current,
+        'status_key': current,
+        'new_orders_count': counts.get(SellerOrder.Status.PENDING, 0),
     })
 
 
@@ -692,6 +741,7 @@ def seller_order_detail(request, pk):
         'seller_order': seller_order,
         'order': seller_order.order,
         'actions': actions,
+        'steps': order_stages.build_steps(seller_order, seller_order.status_history.all()),
         'items_total': seller_order.items_subtotal,
         'disputes': seller_order.disputes.all(),
         'refunds': seller_order.refunds.all(),

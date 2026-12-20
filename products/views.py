@@ -1,10 +1,53 @@
 
 from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
+from django.utils import timezone
 
-from custom_orders.services import custom_order_options
-from products.models import Product, ProductImage, ProductVariant
+from custom_orders.services import custom_order_options, free_capacity_on, request_allowance
+from products.models import (
+    Product,
+    ProductAttributeValue,
+    ProductImage,
+    ProductVariant,
+    VariantAttributeValue,
+)
 from sellers.models import SellerProfile
+
+
+def _specs(values):
+    """ویژگی‌های پرشده به ترتیب تعریف دسته‌بندی؛ برای جدول مشخصات."""
+
+    rows = []
+
+    for value in values:
+        shown = value.display_value
+
+        if shown:
+            rows.append({'name': value.category_attribute.attribute.name, 'value': shown})
+
+    return rows
+
+
+def _preorder_today(variant):
+    """
+    پیش‌سفارش با قیمت ثابت از ظرفیت «امروز» مصرف می‌کند؛ خریدار باید بداند امروز
+    چند عدد می‌تواند سفارش دهد.
+    """
+
+    if not variant or not variant.accepts_preorders or variant.preorder_pricing_type != 'FIXED':
+        return None
+
+    free = free_capacity_on(variant, timezone.localdate())
+    max_now = min(free, variant.preorder_max_qty) if variant.preorder_max_qty else free
+    min_qty = variant.preorder_min_qty or 1
+
+    return {
+        'daily': variant.daily_preorder_capacity or 0,
+        'free': free,
+        'max': max_now,
+        'min': min_qty,
+        'can_order': max_now >= min_qty,
+    }
 
 
 def product_detail(request, pk):
@@ -34,17 +77,40 @@ def product_detail(request, pk):
         pk=pk,
     )
 
-    variant = (
+    variants = list(
         ProductVariant.objects
         .filter(
             product=product,
-            is_default=True,
             is_active=True,
             is_deleted=False,
         )
         .select_related('inventory')
-        .first()
+        .prefetch_related(
+            Prefetch(
+                'attribute_values',
+                queryset=(
+                    VariantAttributeValue.objects
+                    .select_related('category_attribute__attribute', 'option')
+                    .order_by('category_attribute__sort_order', 'id')
+                ),
+            ),
+        )
+        .order_by('-is_default', 'id')
     )
+
+    variant = next((item for item in variants if item.is_default), None)
+
+    for item in variants:
+        item.specs = _specs(item.attribute_values.all())
+
+    specs = _specs(
+        ProductAttributeValue.objects
+        .filter(product=product, category_attribute__attribute__is_active=True)
+        .select_related('category_attribute__attribute', 'option')
+        .order_by('category_attribute__sort_order', 'id')
+    )
+
+    custom_options = custom_order_options(product)
 
     return render(
         request,
@@ -52,7 +118,13 @@ def product_detail(request, pk):
         {
             'product': product,
             'variant': variant,
-            'custom_options': custom_order_options(product),
+            'other_variants': [item for item in variants if not item.is_default],
+            'specs': specs,
+            'preorder_today': _preorder_today(variant),
+            'custom_options': custom_options,
+            'custom_allowance': (
+                request_allowance(request.user, product.seller) if custom_options else None
+            ),
             'reviews': (
                 product.reviews
                 .filter(is_visible=True)

@@ -9,14 +9,20 @@
 
 <a href="{% url 'seller_orders' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه سفارش‌ها</a>
 
+<!-- مراحل سفارش -->
+<section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-lg font-extrabold text-ink">مراحل سفارش</h2>
+    {% include 'orders/partials/seller_order_status_badge.html' with seller_order=seller_order %}
+  </div>
+  {% include 'orders/partials/order_steps.html' %}
+</section>
+
 <div class="grid gap-6 lg:grid-cols-2">
 
   <!-- وضعیت و عملیات -->
   <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-lg font-extrabold text-ink">وضعیت سفارش</h2>
-      {% include 'orders/partials/seller_order_status_badge.html' with seller_order=seller_order %}
-    </div>
+    <h2 class="text-lg font-extrabold text-ink">{% if actions %}مرحله‌ی بعد{% else %}وضعیت سفارش{% endif %}</h2>
 
     {% if seller_order.tracking_code %}
       <p class="mt-3 text-sm text-muted">کد رهگیری مرسوله: <span class="font-bold text-ink">{{ seller_order.tracking_code }}</span></p>
@@ -73,6 +79,10 @@
       </div>
     {% elif seller_order.status == 'SHIPPED' %}
       <p class="mt-4 text-sm text-muted">سفارش ارسال شده و منتظر تأیید دریافت توسط مشتری است.</p>
+    {% elif seller_order.status == 'COMPLETED' %}
+      <p class="mt-4 text-sm text-muted">این سفارش به مشتری تحویل شده است.</p>
+    {% elif seller_order.status == 'CANCELLED' %}
+      <p class="mt-4 text-sm text-muted">این سفارش لغو شده است.</p>
     {% endif %}
   </section>
 

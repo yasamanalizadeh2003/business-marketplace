@@ -1,0 +1,47 @@
+{% load jalali %}
+{# فهرست اعلان‌ها با صفحه‌بندی؛ در صفحه‌ی اعلان‌ها و پنل کاربری #}
+    {% if notifications %}
+        <div class="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+            {% for notification in notifications %}
+                <form method="post" action="{% url 'notifications:open' notification.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="flex w-full items-start gap-3 px-5 py-4 text-right transition hover:bg-cream {% if not notification.is_read %}bg-cream/60{% endif %}">
+                        <span class="mt-2 h-2 w-2 shrink-0 rounded-full {% if notification.is_read %}bg-transparent{% else %}bg-primary{% endif %}"></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm {% if notification.is_read %}font-semibold text-ink{% else %}font-extrabold text-ink{% endif %}">
+                                {{ notification.title }}
+                            </span>
+                            {% if notification.message %}
+                                <span class="mt-1 block text-xs leading-6 text-muted">{{ notification.message }}</span>
+                            {% endif %}
+                            <span class="mt-1 block text-[11px] text-muted">
+                                <span dir="ltr">{{ notification.created_at|jdatetime }}</span>
+                                · {{ notification.get_audience_display }}
+                            </span>
+                        </span>
+                    </button>
+                </form>
+            {% endfor %}
+        </div>
+
+        {% if notifications.has_other_pages %}
+            <nav class="mt-6 flex items-center justify-center gap-2 text-sm">
+                {% if notifications.has_previous %}
+                    <a href="?{% if audience %}audience={{ audience }}&{% endif %}page={{ notifications.previous_page_number }}"
+                       class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink transition hover:border-primary hover:text-primary">قبلی</a>
+                {% endif %}
+                <span class="px-3 text-muted">صفحه {{ notifications.number }} از {{ notifications.paginator.num_pages }}</span>
+                {% if notifications.has_next %}
+                    <a href="?{% if audience %}audience={{ audience }}&{% endif %}page={{ notifications.next_page_number }}"
+                       class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink transition hover:border-primary hover:text-primary">بعدی</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% else %}
+        <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
+            <div class="mb-3 text-4xl">🔔</div>
+            <p class="font-bold text-ink">اعلانی ندارید.</p>
+            <p class="mt-2 text-sm text-muted">تغییرات سفارش‌ها و حساب شما اینجا نمایش داده می‌شود.</p>
+        </div>
+    {% endif %}

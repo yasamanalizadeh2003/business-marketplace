@@ -36,6 +36,24 @@
                         <span class="text-muted">زودترین تحویل</span>
                         <span class="font-bold text-ink">{{ options.min_date|jdate }}</span>
                     </div>
+                    <div class="flex justify-between gap-3">
+                        <span class="text-muted">ظرفیت ساخت روزانه</span>
+                        <span class="font-bold text-ink">{{ options.variant.daily_preorder_capacity }} عدد</span>
+                    </div>
+                </div>
+
+                <div class="mt-5 rounded-2xl bg-gold-soft p-4 text-sm leading-7 text-ink">
+                    <p class="font-bold text-primary">چند درخواست می‌توانید ثبت کنید؟</p>
+                    <p class="mt-1">
+                        از هر فروشگاه حداکثر <b>{{ allowance.limit }}</b> درخواست باز (منتظر پاسخ یا منتظر پرداخت) می‌توانید داشته باشید.
+                    </p>
+                    <p class="mt-1">
+                        {% if allowance.remaining %}
+                            الان {{ allowance.used }} درخواست باز از این فروشگاه دارید؛ <b>{{ allowance.remaining }}</b> درخواست دیگر می‌توانید ثبت کنید.
+                        {% else %}
+                            الان {{ allowance.used }} درخواست باز از این فروشگاه دارید و سقف پر است.
+                        {% endif %}
+                    </p>
                 </div>
 
                 <ol class="mt-5 space-y-2 border-t border-line pt-5 text-xs leading-6 text-muted">
@@ -60,8 +78,17 @@
                 {% else %}
                     <h2 class="text-lg font-bold text-ink">جزئیات درخواست</h2>
 
-                    <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate>
+                    {% if not allowance.remaining %}
+                        <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-700">
+                            سقف درخواست‌های باز شما از این فروشگاه ({{ allowance.limit }} درخواست) پر است.
+                            وقتی فروشنده به یکی از آن‌ها پاسخ داد یا آن را لغو کردید، می‌توانید درخواست تازه ثبت کنید.
+                            <a href="{% url 'custom_orders:list' %}" class="font-bold text-primary hover:underline">درخواست‌های من ←</a>
+                        </div>
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate data-custom-request>
                         {% csrf_token %}
+                        <fieldset class="space-y-5" {% if not allowance.remaining %}disabled{% endif %}>
 
                         {% if form.non_field_errors %}
                             <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -75,7 +102,11 @@
                                 <input type="number" name="quantity" id="id_quantity" inputmode="numeric"
                                        value="{{ form.quantity.value|default_if_none:options.min_quantity }}"
                                        min="{{ options.min_quantity }}" {% if options.max_quantity %}max="{{ options.max_quantity }}"{% endif %}
+                                       data-min="{{ options.min_quantity }}" data-max="{{ options.max_quantity|default_if_none:'' }}"
                                        class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                <p class="mt-1 text-xs leading-6 text-muted" data-quantity-hint>
+                                    حداقل {{ options.min_quantity }}{% if options.max_quantity %} و حداکثر {{ options.max_quantity }}{% endif %} عدد در هر درخواست.
+                                </p>
                                 {% for error in form.quantity.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
                             </div>
 
@@ -84,8 +115,8 @@
                                 <select name="requested_delivery_date" id="id_requested_delivery_date"
                                         class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
                                     {% for day in date_choices %}
-                                        <option value="{{ day.value }}" {% if day.disabled %}disabled{% endif %} {% if day.value == selected_date %}selected{% endif %}>
-                                            {{ day.label }}{% if day.disabled %} — ظرفیت تکمیل{% endif %}
+                                        <option value="{{ day.value }}" data-free="{{ day.free }}" data-label="{{ day.label }}" {% if day.disabled %}disabled{% endif %} {% if day.value == selected_date %}selected{% endif %}>
+                                            {{ day.label }} — {% if day.free %}{{ day.free }} عدد ظرفیت آزاد{% else %}ظرفیت تکمیل{% endif %}
                                         </option>
                                     {% endfor %}
                                 </select>
@@ -145,10 +176,60 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary w-full">ثبت درخواست سفارش اختصاصی</button>
+                        </fieldset>
                     </form>
                 {% endif %}
             </div>
         </div>
     </div>
 </section>
+<script>
+// تاریخ‌هایی که ظرفیت آزادشان از تعداد انتخاب‌شده کمتر است غیرفعال می‌شوند
+// و زیر تعداد گفته می‌شود برای تاریخ انتخاب‌شده تا چند عدد می‌شود سفارش داد.
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.querySelector('[data-custom-request]');
+    if (!form) return;
+
+    const quantity = form.querySelector('#id_quantity');
+    const dates = form.querySelector('#id_requested_delivery_date');
+    const hint = form.querySelector('[data-quantity-hint]');
+    if (!quantity || !dates || !hint) return;
+
+    const min = Number(quantity.dataset.min) || 1;
+    const max = Number(quantity.dataset.max) || Infinity;
+    const toLatin = (text) => String(text).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+
+    function refresh() {
+        const wanted = Math.max(Number(toLatin(quantity.value)) || min, min);
+        let firstOpen = null;
+
+        Array.from(dates.options).forEach(function (option) {
+            const free = Number(option.dataset.free) || 0;
+            option.disabled = free < wanted;
+            if (!option.disabled && firstOpen === null) firstOpen = option;
+        });
+
+        if (dates.selectedOptions[0] && dates.selectedOptions[0].disabled && firstOpen) {
+            firstOpen.selected = true;
+        }
+
+        const chosen = dates.selectedOptions[0];
+        const free = chosen ? Number(chosen.dataset.free) || 0 : 0;
+        const limit = Math.min(free, max);
+        let text = 'حداقل ' + min + (max !== Infinity ? ' و حداکثر ' + max : '') + ' عدد در هر درخواست.';
+
+        if (chosen && !chosen.disabled) {
+            text += ' برای ' + chosen.dataset.label + ' تا ' + limit + ' عدد می‌توانید سفارش دهید.';
+        } else {
+            text += ' در این بازه روزی با ظرفیت کافی برای ' + wanted + ' عدد نیست؛ تعداد را کمتر کنید.';
+        }
+
+        hint.textContent = text;
+    }
+
+    quantity.addEventListener('input', refresh);
+    dates.addEventListener('change', refresh);
+    refresh();
+});
+</script>
 {% endblock %}

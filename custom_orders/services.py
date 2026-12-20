@@ -116,6 +116,31 @@ def free_capacity(variant, start, end):
     }
 
 
+def free_capacity_on(variant, day):
+    """ظرفیت آزاد یک روز مشخص (برای پیش‌سفارش امروز یا روز تحویل درخواستی)."""
+
+    return free_capacity(variant, day, day).get(day, variant.daily_preorder_capacity or 0)
+
+
+def request_allowance(buyer, seller):
+    """
+    هر خریدار از هر فروشگاه حداکثر چند درخواست باز می‌تواند داشته باشد و
+    چند تای دیگر می‌تواند ثبت کند.
+    """
+
+    limit = _setting('CUSTOM_ORDER_MAX_OPEN_PER_SELLER', 3)
+    used = 0
+
+    if buyer is not None and getattr(buyer, 'is_authenticated', False):
+        used = CustomOrderRequest.objects.filter(
+            buyer=buyer,
+            seller=seller,
+            status__in=CustomOrderRequest.OPEN_STATUSES,
+        ).count()
+
+    return {'limit': limit, 'used': used, 'remaining': max(0, limit - used)}
+
+
 def custom_order_options(product, today=None):
     """
     آیا برای این محصول می‌شود درخواست اختصاصی داد؟
@@ -285,15 +310,13 @@ def submit_request(
     images = list(images or [])
     _validate_images(images)
 
-    open_count = CustomOrderRequest.objects.filter(
-        buyer=buyer,
-        seller=seller,
-        status__in=CustomOrderRequest.OPEN_STATUSES,
-    ).count()
+    allowance = request_allowance(buyer, seller)
 
-    if open_count >= _setting('CUSTOM_ORDER_MAX_OPEN_PER_SELLER', 3):
+    if not allowance['remaining']:
         raise ValidationError(
-            'از این فروشگاه چند درخواست باز دارید. تا پاسخ یا پایان آن‌ها، درخواست تازه ثبت نمی‌شود.'
+            f'از هر فروشگاه حداکثر {allowance["limit"]} درخواست باز می‌توانید داشته باشید و '
+            f'الان {allowance["used"]} درخواست باز از این فروشگاه دارید. '
+            'تا پاسخ فروشنده یا پایان یکی از آن‌ها، درخواست تازه ثبت نمی‌شود.'
         )
 
     try:

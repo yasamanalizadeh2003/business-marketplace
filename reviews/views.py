@@ -12,6 +12,39 @@ from sellers.decorators import seller_required
 
 
 @login_required
+def my_reviews(request):
+    """نظرهای خریدار و سفارش‌های تحویل‌شده‌ای که هنوز نظر نگرفته‌اند (پنل کاربری)."""
+
+    from users.dashboard import reviews_due
+
+    seller_reviews = (
+        SellerReview.objects
+        .filter(user=request.user)
+        .select_related('seller', 'seller_order')
+        .order_by('-created_at', '-id')
+    )
+    page_obj = Paginator(seller_reviews, 10).get_page(request.GET.get('page'))
+
+    product_reviews = {}
+
+    for review in (
+        ProductReview.objects
+        .filter(user=request.user, order_item__seller_order__in=[item.seller_order_id for item in page_obj])
+        .select_related('product', 'order_item')
+        .order_by('id')
+    ):
+        product_reviews.setdefault(review.order_item.seller_order_id, []).append(review)
+
+    for review in page_obj:
+        review.product_list = product_reviews.get(review.seller_order_id, [])
+
+    return render(request, 'reviews/my_reviews.html', {
+        'due': reviews_due(request.user).select_related('order'),
+        'reviews': page_obj,
+    })
+
+
+@login_required
 def review_order(request, seller_order_id):
     try:
         seller_order = reviewable_seller_order(request.user, seller_order_id)

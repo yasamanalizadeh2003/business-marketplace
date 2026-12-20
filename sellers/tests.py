@@ -408,6 +408,7 @@ class SellerStatusHistoryTests(TestCase):
             'description': 'اصلاح شد',
             'city': seller.city_id,
             'address': '',
+            'accept_agreement': 'on',
         })
 
         last = SellerStatusHistory.objects.filter(seller=seller).latest('id')
@@ -428,6 +429,7 @@ class ShopPageTests(TestCase):
 
     def setUp(self):
         self.seller = make_seller()
+        make_shipping_method(self.seller)
         self.visible = make_product(self.seller, 'مربای انجیر', stock_quantity=3)
         self.pending = make_product(
             self.seller, 'ترشی پیاز', status=Product.Status.PENDING, stock_quantity=3,

@@ -1,12 +1,12 @@
-{% extends 'base.html' %}
+{% extends 'users/panel_base.html' %}
 {% load price_tags jalali %}
 
 {% block title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
+{% block page_title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
+{% block page_subtitle %}{{ req.product_title }} از {{ req.seller.shop_name }}{% endblock %}
 
-{% block content %}
-<section dir="rtl" class="min-h-screen bg-cream py-10">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-
+{% block panel_content %}
+<div>
         <a href="{% url 'custom_orders:list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">
             ← درخواست‌های اختصاصی من
         </a>
@@ -14,7 +14,7 @@
         <div class="mt-4 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-extrabold text-ink">درخواست اختصاصی #{{ req.pk }}</h1>
+                    <h2 class="text-lg font-extrabold text-ink">جزئیات درخواست</h2>
                     <p class="mt-1 text-sm text-muted">
                         {{ req.product_title }} از
                         <a href="{{ req.seller.get_absolute_url }}" class="font-semibold text-ink hover:text-primary">{{ req.seller.shop_name }}</a>
@@ -130,6 +130,5 @@
                 </div>
             {% endif %}
         </div>
-    </div>
-</section>
+</div>
 {% endblock %}

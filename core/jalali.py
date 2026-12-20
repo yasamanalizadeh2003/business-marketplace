@@ -67,6 +67,17 @@ def persian_digits(text):
     return str(text).translate(PERSIAN_DIGITS)
 
 
+def format_day_month(value):
+    """«۲۹ آذر»؛ برای جاهای کم‌جا مثل نوار مراحل سفارش."""
+
+    if not value:
+        return ''
+
+    day, _ = _as_date(value)
+    _, jm, jd = gregorian_to_jalali(day.year, day.month, day.day)
+    return persian_digits(f'{jd} {MONTHS[jm - 1]}')
+
+
 def format_date(value, *, weekday=False, with_time=False, short=False):
     if not value:
         return ''

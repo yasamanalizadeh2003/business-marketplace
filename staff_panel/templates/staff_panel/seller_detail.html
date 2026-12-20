@@ -38,6 +38,12 @@
           <dd class="mt-1 font-bold text-ink">{{ seller.city.province.name }}، {{ seller.city.name }}</dd>
         </div>
         <div>
+          <dt class="text-muted">قرارداد همکاری</dt>
+          <dd class="mt-1 font-bold {% if seller.needs_agreement %}text-amber-700{% else %}text-ink{% endif %}">
+            {% if seller.agreement_accepted_at %}نسخه‌ی {{ seller.agreement_version }} · {{ seller.agreement_accepted_at|jdatetime }}{% if seller.needs_agreement %} (نسخه‌ی تازه را نپذیرفته){% endif %}{% else %}هنوز نپذیرفته{% endif %}
+          </dd>
+        </div>
+        <div>
           <dt class="text-muted">پذیرش سفارش</dt>
           <dd class="mt-1 font-bold text-ink">
             {% if seller.is_accepting_orders %}فعال{% else %}متوقف{% endif %}

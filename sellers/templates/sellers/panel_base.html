@@ -100,6 +100,16 @@
           </div>
         </section>
 
+        {% if seller.needs_agreement %}
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-7 text-amber-700">
+            <p>
+              {% if seller.agreement_accepted_at %}قرارداد همکاری فروشندگان به‌روز شده است.{% else %}شما هنوز قرارداد همکاری فروشندگان چارسو را نپذیرفته‌اید.{% endif %}
+              لطفاً آن را بخوانید و بپذیرید.
+            </p>
+            <a href="{% url 'seller_agreement' %}" class="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark">خواندن و پذیرش قرارداد</a>
+          </div>
+        {% endif %}
+
         {% block panel_content %}{% endblock %}
       </div>
 

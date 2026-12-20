@@ -1,6 +1,6 @@
 from django import template
 
-from core.jalali import format_date
+from core.jalali import format_date, format_day_month
 
 register = template.Library()
 
@@ -27,3 +27,9 @@ def jdatetime(value):
 def jdate_short(value):
     """۱۴۰۵/۰۹/۲۹"""
     return format_date(value, short=True)
+
+
+@register.filter
+def jdate_dm(value):
+    """۲۹ آذر"""
+    return format_day_month(value)

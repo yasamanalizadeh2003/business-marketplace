@@ -18,6 +18,7 @@ from custom_orders.services import (
     accept_request,
     cancel_request,
     custom_order_options,
+    request_allowance,
     reject_request,
     submit_request,
 )
@@ -97,6 +98,7 @@ def request_create(request, product_id):
     return render(request, 'custom_orders/request_form.html', {
         'product': product,
         'options': options,
+        'allowance': request_allowance(request.user, product.seller),
         'form': form,
         'date_choices': options.date_choices(),
         'selected_date': selected_date,

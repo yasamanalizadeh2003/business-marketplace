@@ -88,6 +88,7 @@ TEMPLATES = [
                 'core.context_processors.notifications',
                 'core.context_processors.site',
                 'staff_panel.context_processors.staff_counts',
+                'users.context_processors.buyer_panel',
             ],
         },
     },

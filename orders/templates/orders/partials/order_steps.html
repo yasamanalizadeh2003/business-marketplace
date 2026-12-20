@@ -1,0 +1,17 @@
+{% load jalali %}
+{# نوار مراحل سفارش؛ ورودی: steps از orders.stages.build_steps #}
+<ol class="cs-steps" aria-label="مراحل سفارش">
+  {% for step in steps %}
+    <li class="cs-step is-{{ step.state }}">
+      <span class="cs-step-dot">
+        {% if step.state == 'done' %}✓{% elif step.state == 'stopped' %}✕{% elif step.state == 'skipped' %}–{% else %}{{ forloop.counter }}{% endif %}
+      </span>
+      <span class="cs-step-label">{{ step.label }}</span>
+      {% if step.date %}
+        <span class="cs-step-date">{{ step.date|jdate_dm }}</span>
+      {% elif step.state == 'skipped' %}
+        <span class="cs-step-date">رد شد</span>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ol>

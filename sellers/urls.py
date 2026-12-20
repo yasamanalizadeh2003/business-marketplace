@@ -23,6 +23,7 @@ from django.conf.urls.static import static
 urlpatterns = [ 
     path('signup/',views.seller_signup,name='seller_signup'),
     path('status/', views.seller_status, name='seller_status'),
+    path('agreement/', views.seller_agreement, name='seller_agreement'),
     path('dashboard/', views.seller_dashboard, name='seller_dashboard'),
     path('panel/products/', views.seller_products, name='seller_products'),
     path('dashboard-section/', views.seller_dashboard, name='dashboard'),

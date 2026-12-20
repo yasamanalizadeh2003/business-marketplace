@@ -1,20 +1,12 @@
-{% extends 'base.html' %}
+{% extends 'users/panel_base.html' %}
 {% load price_tags jalali %}
 
 {% block title %}درخواست‌های اختصاصی من{% endblock %}
+{% block page_title %}سفارش‌های اختصاصی{% endblock %}
+{% block page_subtitle %}سفارش‌هایی که با طرح و توضیح دلخواه شما ساخته می‌شوند.{% endblock %}
 
-{% block content %}
-<section dir="rtl" class="min-h-screen bg-cream py-10">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-
-        <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-                <h1 class="text-2xl font-extrabold text-ink">درخواست‌های اختصاصی من</h1>
-                <p class="mt-1 text-sm text-muted">سفارش‌هایی که با طرح و توضیح دلخواه شما ساخته می‌شوند</p>
-            </div>
-            <a href="{% url 'orders:order_list' %}" class="text-sm font-bold text-primary hover:underline">سفارش‌های من ←</a>
-        </div>
-
+{% block panel_content %}
+<div>
         {% if requests %}
             <div class="space-y-3">
                 {% for req in requests %}
@@ -59,6 +51,5 @@
                 </p>
             </div>
         {% endif %}
-    </div>
-</section>
+</div>
 {% endblock %}

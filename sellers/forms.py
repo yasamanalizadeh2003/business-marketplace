@@ -12,6 +12,15 @@ DIGITS = str.maketrans(
 
 class SellerRegistrationForm(forms.ModelForm):
 
+    accept_agreement = forms.BooleanField(
+        required=True,
+        label='قرارداد همکاری فروشندگان چارسو را خوانده‌ام و می‌پذیرم',
+        error_messages={
+            'required': 'برای ثبت درخواست فروشندگی باید قرارداد همکاری را بخوانید و بپذیرید.',
+        },
+        widget=forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+    )
+
     class Meta:
         model = SellerProfile
 

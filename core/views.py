@@ -3,6 +3,7 @@ from django.shortcuts import render
 from django.core.paginator import Paginator
 from django.db.models import (
     Count,
+    Exists,
     F,
     Prefetch,
     Q,
@@ -13,7 +14,8 @@ from django.db.models.functions import Coalesce
 
 from locations.models import City
 from products.models import Product, ProductImage, ProductVariant, Category
-from sellers.models import SellerProfile
+from products.search import search_products
+from sellers.models import SellerProfile, ShippingMethod
 from cart.models import Cart, CartItem
 
 # قیمت قابل استفاده برای مرتب‌سازی:
@@ -52,6 +54,30 @@ VISIBLE_PRODUCTS = Q(
 )
 
 
+def purchasable_variants():
+    """تنوع‌هایی که الان می‌شود سفارششان داد: موجودی آماده دارند یا سفارشی ساخته می‌شوند."""
+
+    return ProductVariant.objects.filter(
+        Q(has_stock=True, inventory__stock_quantity__gt=F('inventory__reserved_quantity'))
+        | Q(accepts_preorders=True),
+        is_active=True,
+        is_deleted=False,
+    )
+
+
+def only_available(products):
+    """
+    محصولاتی که خریدار واقعاً می‌تواند سفارش دهد: فروشنده سفارش می‌پذیرد، روش ارسال
+    فعال دارد و دست‌کم یکی از تنوع‌ها موجود یا سفارشی است.
+    """
+
+    return products.filter(
+        Exists(purchasable_variants().filter(product=OuterRef('pk'))),
+        Exists(ShippingMethod.objects.filter(seller=OuterRef('seller'), is_active=True)),
+        seller__is_accepting_orders=True,
+    )
+
+
 def visible_sellers():
     return (
         SellerProfile.objects
@@ -76,11 +102,13 @@ def visible_sellers():
 
 
 def visible_products():
-    """محصولات قابل نمایش همراه با قیمت مؤثر، تصاویر و تنوع پیش‌فرض (برای کارت محصول)."""
+    """
+    محصولات قابل نمایش و قابل سفارش همراه با قیمت مؤثر، تصاویر و تنوع‌ها (برای کارت محصول).
+    محصول ناموجود یا محصول فروشنده‌ای که سفارش نمی‌پذیرد در فهرست‌ها نمی‌آید.
+    """
 
     return (
-        Product.objects
-        .filter(VISIBLE_PRODUCTS)
+        only_available(Product.objects.filter(VISIBLE_PRODUCTS))
         .annotate(
             effective_price=Subquery(VARIANT_PRICE)
         )
@@ -104,15 +132,44 @@ def visible_products():
                 queryset=(
                     ProductVariant.objects
                     .filter(
-                        is_default=True,
                         is_active=True,
                         is_deleted=False,
                     )
                     .select_related('inventory')
+                    .order_by('-is_default', 'id')
                 ),
+                to_attr='card_variants',
             ),
         )
     )
+
+
+def _can_order(variant):
+    if variant.accepts_preorders:
+        return True
+
+    inventory = getattr(variant, 'inventory', None) if variant.has_stock else None
+    return bool(inventory and inventory.available_quantity > 0)
+
+
+def prepare_product_cards(request, products):
+    """
+    تنوعی که کارت نشان می‌دهد: تنوع پیش‌فرض اگر قابل سفارش باشد، وگرنه اولین تنوع
+    قابل سفارش. تعداد همان تنوع در سبد هم برای دکمه‌های + و − پیوست می‌شود.
+    """
+
+    for product in products:
+        variants = getattr(product, 'card_variants', None)
+
+        if variants is None:
+            variants = list(product.variants.filter(is_active=True, is_deleted=False).order_by('-is_default', 'id'))
+
+        product.card_variant = next(
+            (variant for variant in variants if _can_order(variant)),
+            variants[0] if variants else None,
+        )
+
+    attach_cart_quantities(request, products)
 
 
 def attach_cart_quantities(request, products):
@@ -142,11 +199,10 @@ def attach_cart_quantities(request, products):
                     continue
 
     for product in products:
-        for variant in product.variants.all():
-            variant.cart_quantity = cart_quantities.get(
-                variant.id,
-                0,
-            )
+        variant = getattr(product, 'card_variant', None)
+
+        if variant is not None:
+            variant.cart_quantity = cart_quantities.get(variant.id, 0)
 
 
 def home(request):
@@ -183,10 +239,7 @@ def home(request):
                 .order_by('-products_count')[:6]
             )
         else:
-            products = products.filter(
-                Q(title__icontains=q)
-                | Q(description__icontains=q)
-            )
+            products = search_products(products, q)
 
     # فیلتر دسته‌بندی و زیردسته‌ها
     selected_category_obj = None
@@ -216,8 +269,8 @@ def home(request):
     paginator = Paginator(products, 12)
     page_obj = paginator.get_page(request.GET.get('page'))
 
-    # تعداد موجود در سبد خرید برای هر تنوع پیش‌فرض
-    attach_cart_quantities(request, page_obj)
+    # تنوع نمایشی هر کارت و تعداد آن در سبد خرید
+    prepare_product_cards(request, page_obj)
 
     # دسته‌بندی‌های فعال
     active_categories = Category.objects.filter(
@@ -246,12 +299,11 @@ def home(request):
             or selected_category_obj.id
         )
 
-    # شهرهای دارای محصول قابل نمایش
+    # شهرهای دارای محصول قابل سفارش
     cities = (
         City.objects
         .filter(
-            id__in=Product.objects
-            .filter(VISIBLE_PRODUCTS)
+            id__in=only_available(Product.objects.filter(VISIBLE_PRODUCTS))
             .values('seller__city_id')
         )
         .order_by('name')
@@ -264,8 +316,8 @@ def home(request):
     )
 
     # آمار صفحه اصلی
-    total_products = Product.objects.filter(
-        VISIBLE_PRODUCTS
+    total_products = only_available(
+        Product.objects.filter(VISIBLE_PRODUCTS)
     ).count()
 
     total_sellers = SellerProfile.objects.filter(

@@ -195,7 +195,10 @@ def dispute_detail(request, pk, message_form=None, resolve_form=None):
         })
 
     # مدیر اعتراض را داخل پنل مدیریت می‌بیند؛ بدنه‌ی صفحه برای همه یکی است
-    template = 'staff_panel/dispute_detail.html' if role == 'staff' else 'disputes/detail.html'
+    template = {
+        'staff': 'staff_panel/dispute_detail.html',
+        'buyer': 'disputes/buyer_detail.html',
+    }.get(role, 'disputes/detail.html')
 
     return render(request, template, {
         'dispute': dispute,

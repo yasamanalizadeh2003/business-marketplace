@@ -7,19 +7,22 @@
 
 {% block panel_content %}
 
-<div class="flex flex-wrap items-center gap-2">
-  <a href="{% url 'seller_orders' %}"
-     class="rounded-full px-4 py-2 text-sm font-semibold transition {% if not current %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
+<!-- مراحل سفارش -->
+<nav class="cs-stage-tabs" aria-label="مراحل سفارش">
+  <a href="{% url 'seller_orders' %}" class="cs-stage-tab {% if all_active %}is-active{% endif %}">
+    <span class="cs-stage-count">{{ all_count }}</span>
     همه
   </a>
 
-  {% for key, label in filters %}
-    <a href="?status={{ key }}"
-       class="rounded-full px-4 py-2 text-sm font-semibold transition {% if current == key %}bg-primary text-white shadow-md{% else %}border border-line bg-white text-ink hover:border-primary hover:text-primary{% endif %}">
-      {{ label }}{% if key == 'new' and new_orders_count %} ({{ new_orders_count }}){% endif %}
+  {% for tab in stage_tabs %}
+    {% if tab.closed %}<span class="cs-stage-gap" aria-hidden="true"></span>{% elif not forloop.first %}<span class="cs-stage-arrow" aria-hidden="true">←</span>{% endif %}
+    <a href="?status={{ tab.key }}"
+       class="cs-stage-tab {% if tab.active %}is-active{% endif %} {% if tab.closed %}is-closed{% endif %} {% if tab.key == 'new' and tab.count %}is-alert{% endif %}">
+      <span class="cs-stage-count">{{ tab.count }}</span>
+      {{ tab.label }}
     </a>
   {% endfor %}
-</div>
+</nav>
 
 <div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
   {% if orders %}
@@ -49,6 +52,11 @@
               </td>
               <td class="px-4 py-3">
                 {% include 'orders/partials/seller_order_status_badge.html' with seller_order=seller_order %}
+                {% if seller_order.status != 'REJECTED' and seller_order.status != 'CANCELLED' %}
+                  <span class="cs-mini-steps" title="مرحله‌ی سفارش">
+                    {% for on in seller_order.stage_bars %}<i class="{% if on %}on{% endif %}"></i>{% endfor %}
+                  </span>
+                {% endif %}
               </td>
               <td class="px-4 py-3">
                 <a href="{% url 'seller_order_detail' seller_order.pk %}"
@@ -65,11 +73,11 @@
     {% if orders.has_other_pages %}
       <div class="flex items-center justify-center gap-3 border-t border-line px-4 py-3 text-sm">
         {% if orders.has_previous %}
-          <a href="?{% if current %}status={{ current }}&{% endif %}page={{ orders.previous_page_number }}" class="font-semibold text-primary hover:underline">قبلی</a>
+          <a href="?{% if status_key %}status={{ status_key }}&{% endif %}page={{ orders.previous_page_number }}" class="font-semibold text-primary hover:underline">قبلی</a>
         {% endif %}
         <span class="text-muted">صفحه {{ orders.number }} از {{ orders.paginator.num_pages }}</span>
         {% if orders.has_next %}
-          <a href="?{% if current %}status={{ current }}&{% endif %}page={{ orders.next_page_number }}" class="font-semibold text-primary hover:underline">بعدی</a>
+          <a href="?{% if status_key %}status={{ status_key }}&{% endif %}page={{ orders.next_page_number }}" class="font-semibold text-primary hover:underline">بعدی</a>
         {% endif %}
       </div>
     {% endif %}

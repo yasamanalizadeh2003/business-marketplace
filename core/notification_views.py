@@ -24,7 +24,10 @@ def notification_list(request):
 
     page_obj = Paginator(notifications, 20).get_page(request.GET.get('page'))
 
-    return render(request, 'core/notifications.html', {
+    # اعلان‌های خرید داخل پنل کاربری نمایش داده می‌شوند.
+    template = 'users/notifications.html' if audience == Notification.Audience.BUYER else 'core/notifications.html'
+
+    return render(request, template, {
         'notifications': page_obj,
         'audience': audience,
         'audiences': Notification.Audience.choices,

@@ -34,6 +34,10 @@ class NotificationCounts:
         return self.by_audience.get(Notification.Audience.SELLER, 0)
 
     @property
+    def buyer(self):
+        return self.by_audience.get(Notification.Audience.BUYER, 0)
+
+    @property
     def admin(self):
         return self.by_audience.get(Notification.Audience.ADMIN, 0)
 
