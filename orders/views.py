@@ -23,12 +23,6 @@ from orders.models import (
 from orders.payment_services import order_is_payable, process_callback, start_payment
 from orders.stages import build_steps
 from orders.services import create_order
-from orders.workflow import (
-    ACTION_LABELS,
-    BUYER,
-    allowed_transitions,
-    change_seller_order_status,
-)
 from sellers.models import ShippingMethod
 from users.models import CustomerAddress
 
@@ -233,11 +227,10 @@ def order_detail(request, order_id):
     )
 
     for seller_order in seller_orders:
-        seller_order.buyer_actions = [
-            (status, ACTION_LABELS[status])
-            for status in allowed_transitions(seller_order, BUYER)
-        ]
-        seller_order.can_review = seller_order.status == SellerOrder.Status.COMPLETED
+        seller_order.can_review = seller_order.status in (
+            SellerOrder.Status.SHIPPED,
+            SellerOrder.Status.COMPLETED,
+        )
         seller_order.has_review = seller_order.pk in reviewed
         seller_order.can_dispute = dispute_eligibility(seller_order, request.user)[0]
         seller_order.dispute_list = list(seller_order.disputes.all())
@@ -332,31 +325,3 @@ def fake_gateway(request, authority):
         'success_url': f'{callback_url}?Authority={authority}&Status=OK',
         'cancel_url': f'{callback_url}?Authority={authority}&Status=NOK',
     })
-
-
-@login_required
-@require_POST
-def confirm_delivery(request, seller_order_id):
-    try:
-        seller_order = change_seller_order_status(
-            seller_order_id=seller_order_id,
-            to_status=SellerOrder.Status.COMPLETED,
-            actor=request.user,
-            role=BUYER,
-        )
-    except SellerOrder.DoesNotExist:
-        raise Http404
-    except ValidationError as error:
-        messages.error(request, ' '.join(error.messages))
-        order_id = (
-            SellerOrder.objects
-            .filter(pk=seller_order_id, order__user=request.user)
-            .values_list('order_id', flat=True)
-            .first()
-        )
-        if order_id is None:
-            raise Http404
-        return redirect('orders:order_detail', order_id=order_id)
-
-    messages.success(request, 'دریافت سفارش ثبت شد. ممنون از خرید شما.')
-    return redirect('orders:order_detail', order_id=seller_order.order_id)

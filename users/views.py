@@ -16,9 +16,26 @@ from .forms import AccountForm, RegisterForm, LoginForm, CustomerAddressForm
 
 
 
+def _safe_next(request, value):
+    """نشانی بازگشت فقط اگر داخل همین سایت باشد."""
+
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    if value and url_has_allowed_host_and_scheme(
+        value,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return value
+
+    return ''
+
+
 def register_view(request):
+    next_url = _safe_next(request, request.POST.get('next') or request.GET.get('next'))
+
     if request.user.is_authenticated:
-        return redirect('home')
+        return redirect(next_url or 'home')
 
     if request.method == 'POST':
         form = RegisterForm(request.POST)
@@ -42,12 +59,13 @@ def register_view(request):
                 'ثبت‌نام شما با موفقیت انجام شد.'
             )
 
-            return redirect('home')
+            # مثلاً از «فروشنده شوید» آمده: ادامه‌ی ثبت‌نام فروشنده
+            return redirect(next_url or 'home')
 
     else:
         form = RegisterForm()
 
-    return render(request, 'users/register.html', {'form': form})
+    return render(request, 'users/register.html', {'form': form, 'next': next_url})
 
 
 def login_view(request):
@@ -93,7 +111,7 @@ def login_view(request):
 
     return render(request, 'users/login.html', {
         'form': form,
-        'next': request.GET.get('next', '')
+        'next': _safe_next(request, request.POST.get('next') or request.GET.get('next')),
     })
 
 

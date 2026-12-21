@@ -219,4 +219,28 @@ class CustomerAddress(models.Model):
 
     def __str__(self):
         return f'{self.title} - {self.profile.user}'
+
+    @staticmethod
+    def make_title(address_text, city=None):
+        """
+        عنوان کوتاه از روی خود آدرس (خریدار دیگر عنوانی مثل «خانه» وارد نمی‌کند).
+        مثلاً «خیابان آزادی، کوچه یک» یا اگر آدرس خالی بود نام شهر.
+        """
+
+        text = ' '.join((address_text or '').split())
+
+        if not text:
+            return (getattr(city, 'name', '') or 'آدرس')[:50]
+
+        return text if len(text) <= 50 else text[:47].rstrip(' ،,') + '…'
+
+    def save(self, *args, **kwargs):
+        if not (self.title or '').strip():
+            self.title = self.make_title(self.address, self.city if self.city_id else None)
+
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None and 'title' not in update_fields:
+                kwargs['update_fields'] = list(update_fields) + ['title']
+
+        super().save(*args, **kwargs)
     

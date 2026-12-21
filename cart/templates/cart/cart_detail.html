@@ -288,6 +288,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const giftTotalElement = document.getElementById('cart-gift-total');
 
     function updateSummary(data) {
+        document.dispatchEvent(new CustomEvent('cart:changed', { detail: data }));
+
         if (totalItemsElement && data.total_items !== undefined) {
             totalItemsElement.textContent =
                 Number(data.total_items).toLocaleString('fa-IR');

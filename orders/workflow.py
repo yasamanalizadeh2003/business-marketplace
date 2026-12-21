@@ -40,9 +40,17 @@ TRANSITIONS = {
     },
 }
 
+# سفارش اختصاصی مرحله‌به‌مرحله پیش می‌رود: تا «شروع آماده‌سازی» زده نشده، «آماده ارسال» نمی‌آید.
+CUSTOM_SELLER_TRANSITIONS = {
+    S.PENDING: (S.ACCEPTED, S.REJECTED),
+    S.ACCEPTED: (S.PROCESSING,),
+    S.PROCESSING: (S.READY,),
+    S.READY: (S.SHIPPED,),
+}
+
 FINAL_STATUSES = (S.COMPLETED, S.REJECTED, S.CANCELLED)
 
-# برچسب دکمه‌ها در پنل فروشنده و صفحه سفارش خریدار
+# برچسب دکمه‌ها در پنل فروشنده (تحویل را خریدار دیگر دستی ثبت نمی‌کند؛ بعد از چند روز خودکار ثبت می‌شود)
 ACTION_LABELS = {
     S.ACCEPTED: 'پذیرش سفارش',
     S.REJECTED: 'رد سفارش',
@@ -56,9 +64,20 @@ ACTION_LABELS = {
 NEEDS_REFUND_SELLER_STATUSES = (S.REJECTED,)
 
 
+def is_custom_order(seller_order):
+    """سفارشی که از درخواست سفارش اختصاصی ساخته شده است."""
+
+    from custom_orders.models import CustomOrderRequest
+
+    return CustomOrderRequest.objects.filter(order_id=seller_order.order_id).exists()
+
+
 def allowed_transitions(seller_order, role):
     if seller_order.order.payment_status != Order.PaymentStatus.PAID:
         return ()
+
+    if role == SELLER and is_custom_order(seller_order):
+        return CUSTOM_SELLER_TRANSITIONS.get(seller_order.status, ())
 
     return TRANSITIONS[role].get(seller_order.status, ())
 
@@ -142,8 +161,8 @@ def change_seller_order_status(
 
             refund_for_rejected_order(seller_order, actor)
 
-        elif to_status == S.COMPLETED:
-            # طلب فروشنده ثبت و دوره نگهداری پول شروع می‌شود
+        elif to_status in (S.SHIPPED, S.COMPLETED):
+            # با ثبت ارسال، سهم فروشنده ثبت و قابل تسویه می‌شود (تکرار هنگام تحویل بی‌اثر است)
             from finance.services import record_sale
 
             record_sale(seller_order, now)
@@ -157,7 +176,7 @@ BUYER_MESSAGES = {
     S.REJECTED: 'فروشنده سفارش شما را رد کرد. مبلغ این بخش از سفارش برگردانده می‌شود.',
     S.PROCESSING: 'آماده‌سازی سفارش شما شروع شد.',
     S.READY: 'سفارش شما آماده ارسال است.',
-    S.SHIPPED: 'سفارش شما ارسال شد. بعد از دریافت، تحویل آن را تأیید کنید.',
+    S.SHIPPED: 'سفارش شما ارسال شد. بعد از دریافت می‌توانید درباره‌ی آن نظر بدهید.',
 }
 
 

@@ -367,6 +367,26 @@ def current_cart_items(request):
     return session_cart_items(request)
 
 
+def cart_item_count(request):
+    """تعداد کالاهای سبد برای نشان روی دکمه‌ی سبد خرید."""
+
+    from django.db.models import Sum
+
+    if request.user.is_authenticated:
+        return (
+            CartItem.objects
+            .filter(cart__user=request.user)
+            .aggregate(total=Sum('quantity'))['total']
+            or 0
+        )
+
+    return sum(
+        int(data.get('quantity') or 0)
+        for data in get_session_cart(request).values()
+        if isinstance(data, dict)
+    )
+
+
 def cart_totals(items):
     """تعداد کل، مبلغ کل و هزینه بسته‌بندی هدیه اقلام سبد (مدل یا دیکشنری)."""
 

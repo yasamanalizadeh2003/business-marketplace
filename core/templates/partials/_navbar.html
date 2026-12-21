@@ -18,14 +18,14 @@
     <div class="bg-[#570817] text-white">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 text-[10px] sm:text-xs">
 
-            <a href="{% url 'seller_signup' %}"
+            <a href="{% if request.user.is_authenticated %}{% url 'seller_signup' %}{% else %}{% url 'users:register' %}?next={% url 'seller_signup' %}{% endif %}"
                class="shrink-0 font-semibold text-gold transition hover:text-white">
                 فروشنده شوید
             </a>
 
             <p class="flex items-center gap-1.5 text-white/90">
                 <span class="text-gold">◆</span>
-                <span>خرید مستقیم از سازنده، بدون واسطه</span>
+                <span>خرید مستقیم از تولیدکننده، بدون واسطه</span>
             </p>
 
         </div>
@@ -89,10 +89,12 @@
         <!-- Header Actions -->
         <div class="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2" dir="ltr">
 
-            <!-- Desktop Cart (برای مهمان‌ها هم؛ سبد مهمان در Session نگه داشته می‌شود) -->
+            <!-- سبد خرید (برای مهمان‌ها هم؛ سبد مهمان در Session نگه داشته می‌شود). با کلیک، پنجره‌ی سبد باز می‌شود. -->
             <a
                 href="{% url 'cart:detail' %}"
-                class="hidden items-center gap-2 rounded-full border border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink transition hover:border-gold hover:text-primary xl:flex"
+                data-cart-open
+                aria-label="سبد خرید"
+                class="relative flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink transition hover:border-gold hover:text-primary"
             >
                 <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -106,7 +108,8 @@
                     <circle cx="10" cy="20" r="1"/>
                     <circle cx="18" cy="20" r="1"/>
                 </svg>
-                <span>سبد خرید</span>
+                <span class="cs-cart-label">سبد خرید</span>
+                <span data-cart-count class="cs-cart-badge" {% if not cart_badge.count %}hidden{% endif %}>{{ cart_badge.count }}</span>
             </a>
 
 
@@ -131,20 +134,20 @@
                 <!-- Desktop User Information -->
                 <div class="hidden items-center gap-2 lg:flex xl:gap-3" dir="rtl">
 
-                    <a href="{% url 'users:dashboard' %}" class="text-right transition hover:text-primary">
+                    <div class="text-right">
                         <p class="text-sm font-bold text-ink">
                             {{ request.user.first_name|default:request.user.username }}
                         </p>
                         <p class="text-[11px] text-muted">
-                            پنل کاربری
+                            خوش آمدید
                         </p>
-                    </a>
+                    </div>
 
                     <a
-                        href="{% url 'orders:order_list' %}"
+                        href="{% url 'users:dashboard' %}"
                         class="rounded-full border border-line px-2.5 py-2 text-xs font-semibold text-ink transition hover:border-primary hover:text-primary"
                     >
-                        سفارش‌های من
+                        حساب کاربری
                     </a>
 
                     {% if request.user.is_staff %}
@@ -377,17 +380,12 @@
 
             <a
                 href="{% url 'cart:detail' %}"
+                data-cart-open
                 class="block rounded-xl px-4 py-3 text-sm font-semibold text-primary transition hover:bg-cream"
             >
-                🛒 سبد خرید
+                🛒 سبد خرید{% if cart_badge.count %} ({{ cart_badge.count }}){% endif %}
             </a>
 
-            <a
-                href="{% url 'orders:order_list' %}"
-                class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
-            >
-                📦 سفارش‌های من
-            </a>
 
             <a
                 href="{% url 'notifications:list' %}"
@@ -400,7 +398,7 @@
                 href="{% url 'users:dashboard' %}"
                 class="block rounded-xl px-4 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
             >
-                👤 پنل کاربری
+                👤 حساب کاربری
             </a>
 
             {% if user.is_approved_seller %}
@@ -438,9 +436,10 @@
 
             <a
                 href="{% url 'cart:detail' %}"
+                data-cart-open
                 class="block rounded-xl px-4 py-3 text-sm font-semibold text-primary transition hover:bg-cream"
             >
-                🛒 سبد خرید
+                🛒 سبد خرید{% if cart_badge.count %} ({{ cart_badge.count }}){% endif %}
             </a>
 
             <div class="border-t border-line pt-3">

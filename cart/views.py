@@ -76,6 +76,21 @@ def cart_detail(request):
     })
 
 
+def cart_drawer(request):
+    """محتوای پنجره‌ی سبد خرید (بدون قالب کامل صفحه)؛ با هر باز شدن پنجره خوانده می‌شود."""
+
+    items = current_cart_items(request)
+
+    for item in items:
+        variant = item['variant'] if isinstance(item, dict) else item.variant
+        variant.drawer_image = next(iter(variant.product.images.all()), None)
+
+    return render(request, 'cart/partials/drawer.html', {
+        'items': items,
+        **cart_totals(items),
+    })
+
+
 def wants_json(request):
     return 'application/json' in request.headers.get('Accept', '')
 

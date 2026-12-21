@@ -86,15 +86,11 @@
                         </div>
                     {% endif %}
 
-                    <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate data-custom-request>
+                    <form method="post" enctype="multipart/form-data" class="mt-5 space-y-5" novalidate data-custom-request data-ajax-form>
                         {% csrf_token %}
                         <fieldset class="space-y-5" {% if not allowance.remaining %}disabled{% endif %}>
 
-                        {% if form.non_field_errors %}
-                            <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
-                            </div>
-                        {% endif %}
+                        {% include 'partials/form_errors.html' %}
 
                         <div class="grid gap-5 sm:grid-cols-2">
                             <div>
@@ -107,7 +103,7 @@
                                 <p class="mt-1 text-xs leading-6 text-muted" data-quantity-hint>
                                     حداقل {{ options.min_quantity }}{% if options.max_quantity %} و حداکثر {{ options.max_quantity }}{% endif %} عدد در هر درخواست.
                                 </p>
-                                {% for error in form.quantity.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                <div data-error-for="quantity">{% for error in form.quantity.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                             </div>
 
                             <div>
@@ -120,7 +116,7 @@
                                         </option>
                                     {% endfor %}
                                 </select>
-                                {% for error in form.requested_delivery_date.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                <div data-error-for="requested_delivery_date">{% for error in form.requested_delivery_date.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                             </div>
                         </div>
 
@@ -130,15 +126,19 @@
                                       placeholder="مثلاً طرح، رنگ، طعم، متن روی کیک، اندازه یا هر جزئیاتی که فروشنده باید بداند"
                                       class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ form.description.value|default_if_none:'' }}</textarea>
                             <p class="mt-1 text-xs text-muted">بین {{ min_description }} تا {{ max_description }} حرف</p>
-                            {% for error in form.description.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            <div data-error-for="description">{% for error in form.description.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                         </div>
 
                         <div>
                             <label for="id_images" class="mb-2 block text-sm font-semibold text-ink">تصویر نمونه (اختیاری)</label>
                             <input type="file" name="images" id="id_images" accept="image/*" multiple
+                                   data-image-picker data-max="{{ max_images }}" data-max-mb="5" data-counter="images-counter"
                                    class="w-full rounded-xl border border-dashed border-line bg-white px-4 py-3 text-sm text-muted">
-                            <p class="mt-1 text-xs text-muted">حداکثر {{ max_images }} تصویر، هر کدام تا ۵ مگابایت. فقط شما و فروشنده آن‌ها را می‌بینید.</p>
-                            {% for error in form.images.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                            <p class="mt-1 text-xs text-muted">
+                                تا {{ max_images }} عکس، هر کدام تا ۵ مگابایت. می‌توانید چند بار عکس اضافه کنید. فقط شما و فروشنده آن‌ها را می‌بینید.
+                                <span id="images-counter" class="font-bold text-ink"></span>
+                            </p>
+                            <div data-error-for="images">{% for error in form.images.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                         </div>
 
                         <div class="grid gap-5 sm:grid-cols-2">
@@ -149,7 +149,7 @@
                                             class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
                                         {% for address in form.fields.address.queryset %}
                                             <option value="{{ address.pk }}" {% if form.address.value|stringformat:"s" == address.pk|stringformat:"s" %}selected{% endif %}>
-                                                {{ address.title }} — {{ address.city.name }}
+                                                {{ address.city.name }} — {{ address.address|truncatechars:40 }}
                                             </option>
                                         {% endfor %}
                                     </select>
@@ -158,7 +158,7 @@
                                 {% endif %}
                                 <a href="{% url 'users:address_create' %}?next={{ request.path|urlencode }}"
                                    class="mt-2 inline-block text-xs font-bold text-primary hover:underline">+ افزودن آدرس جدید</a>
-                                {% for error in form.address.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                <div data-error-for="address">{% for error in form.address.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                             </div>
 
                             <div>
@@ -171,7 +171,7 @@
                                         </option>
                                     {% endfor %}
                                 </select>
-                                {% for error in form.shipping_method.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                <div data-error-for="shipping_method">{% for error in form.shipping_method.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}</div>
                             </div>
                         </div>
 

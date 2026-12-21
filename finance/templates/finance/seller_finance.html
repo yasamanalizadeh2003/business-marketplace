@@ -2,15 +2,20 @@
 {% load price_tags jalali %}
 
 {% block page_title %}درآمد و تسویه{% endblock %}
-{% block page_subtitle %}مبلغ فروش‌ها، دوره نگهداری، حساب بانکی و واریزهای فروشگاه{% endblock %}
+{% block page_subtitle %}درآمد فروشگاه، حساب بانکی و واریزهایی که به شما شده است{% endblock %}
 
 {% block panel_content %}
 
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
   <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
-    <p class="text-sm text-muted">در دوره نگهداری</p>
-    <p class="mt-2 text-2xl font-extrabold text-ink">{{ balances.holding|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
-    <p class="mt-1 text-xs text-muted">سفارش‌های تحویل‌شده‌ی {{ holding_days }} روز اخیر</p>
+    <p class="text-sm text-muted">{% if holding_days %}در دوره نگهداری{% else %}فروش این ماه{% endif %}</p>
+    {% if holding_days %}
+      <p class="mt-2 text-2xl font-extrabold text-ink">{{ balances.holding|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+      <p class="mt-1 text-xs text-muted">سفارش‌های ارسال‌شده‌ی {{ holding_days }} روز اخیر</p>
+    {% else %}
+      <p class="mt-2 text-2xl font-extrabold text-ink">{{ month_sales|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
+      <p class="mt-1 text-xs text-muted">سهم شما از سفارش‌های ارسال‌شده در ۳۰ روز اخیر</p>
+    {% endif %}
   </div>
   <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
     <p class="text-sm text-muted">قابل تسویه</p>
@@ -20,6 +25,9 @@
     {% else %}
       <p class="mt-2 text-2xl font-extrabold text-primary">{{ balances.available|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
       <p class="mt-1 text-xs text-muted">حداقل تسویه: {{ payout_min_amount|price }} تومان</p>
+    {% endif %}
+    {% if balances.disputed > 0 %}
+      <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-6 text-amber-700">{{ balances.disputed|price }} تومان مربوط به سفارش‌هایی است که اعتراض باز دارند و تا روشن شدن نتیجه تسویه نمی‌شود.</p>
     {% endif %}
   </div>
   <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
@@ -37,9 +45,9 @@
 <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
   <h2 class="text-lg font-extrabold text-ink">تسویه چطور انجام می‌شود؟</h2>
   <ol class="mt-3 space-y-2 text-sm leading-7 text-muted">
-    <li class="flex gap-3"><span class="font-extrabold text-primary">۱</span><span>پرداخت خریدار تا تحویل سفارش نزد چارسو می‌ماند.</span></li>
-    <li class="flex gap-3"><span class="font-extrabold text-primary">۲</span><span>بعد از تأیید تحویل توسط خریدار (یا تأیید خودکار، اگر خریدار پس از ارسال تأیید نکند)، مبلغ سفارش منهای کمیسیون {{ holding_days }} روز در دوره نگهداری می‌ماند تا اعتراض‌های احتمالی بررسی شود.</span></li>
-    <li class="flex gap-3"><span class="font-extrabold text-primary">۳</span><span>بعد از آن مبلغ «قابل تسویه» می‌شود و وقتی به {{ payout_min_amount|price }} تومان برسد، به حساب پیش‌فرض تأییدشده‌ی شما واریز می‌شود.</span></li>
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۱</span><span>پرداخت خریدار تا ارسال سفارش نزد چارسو می‌ماند.</span></li>
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۲</span><span>وقتی سفارش را در پنل «ارسال‌شده» ثبت کنید، سهم شما (مبلغ کالاها منهای کمیسیون، به‌علاوه‌ی هزینه‌ی ارسال و بسته‌بندی هدیه){% if holding_days %} پس از {{ holding_days }} روز{% else %} همان لحظه{% endif %} «قابل تسویه» می‌شود.</span></li>
+    <li class="flex gap-3"><span class="font-extrabold text-primary">۳</span><span>وقتی مبلغ قابل تسویه به {{ payout_min_amount|price }} تومان برسد، مدیر آن را به حساب بانکی تأییدشده‌ی شما واریز می‌کند. سهم سفارشی که اعتراض باز دارد تا روشن شدن نتیجه تسویه نمی‌شود، و اگر بعد از تسویه بازپرداختی لازم شود، از فروش‌های بعدی کم می‌شود.</span></li>
   </ol>
   {% if not default_account %}
     <p class="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold leading-7 text-amber-700">

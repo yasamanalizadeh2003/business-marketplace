@@ -26,7 +26,7 @@ ST = SellerOrder.SettlementStatus
 
 
 def holding_days():
-    return getattr(settings, 'FINANCE_HOLDING_DAYS', 7)
+    return getattr(settings, 'FINANCE_HOLDING_DAYS', 0)
 
 
 def auto_complete_days():
@@ -74,8 +74,9 @@ def _entry(*, key, seller, entry_type, description, debit=0, credit=0, **links):
 
 def record_sale(seller_order, now=None):
     """
-    سفارش تحویل شد: طلب فروشنده و کمیسیون ثبت و دوره نگهداری شروع می‌شود.
-    باید داخل تراکنشی صدا زده شود که سفارش فروشنده در آن قفل است.
+    سفارش ارسال شد: طلب فروشنده و کمیسیون ثبت می‌شود. اگر دوره‌ی نگهداری صفر باشد
+    (پیش‌فرض)، سهم فروشنده بلافاصله قابل تسویه است. دوباره صدا زدن (مثلاً هنگام تحویل)
+    چیزی را تکرار نمی‌کند. باید داخل تراکنشی صدا زده شود که سفارش فروشنده در آن قفل است.
     """
 
     now = now or timezone.now()
@@ -98,9 +99,10 @@ def record_sale(seller_order, now=None):
     )
 
     if seller_order.settlement_status == ST.NONE:
-        delivered = seller_order.delivered_at or now
-        seller_order.settlement_status = ST.HOLDING
-        seller_order.settlement_available_at = delivered + timedelta(days=holding_days())
+        shipped = seller_order.shipped_at or seller_order.delivered_at or now
+        days = holding_days()
+        seller_order.settlement_status = ST.HOLDING if days > 0 else ST.SETTLEABLE
+        seller_order.settlement_available_at = shipped + timedelta(days=days)
         seller_order.save(update_fields=['settlement_status', 'settlement_available_at', 'updated_at'])
 
     # بازپرداخت‌هایی که پیش از تحویل انجام شده‌اند (مثلاً اعتراض با بازپرداخت جزئی)
@@ -158,16 +160,27 @@ def _total(queryset):
     return (totals['credit'] or 0) - (totals['debit'] or 0)
 
 
+def _disputed_settleable(seller):
+    """سفارش‌های قابل تسویه‌ای که اعتراض باز یا بازپرداخت در انتظار دارند؛ تا روشن شدن نتیجه تسویه نمی‌شوند."""
+
+    return (
+        SellerOrder.objects
+        .filter(seller=seller, settlement_status=ST.SETTLEABLE)
+        .filter(_open_dispute_or_refund())
+    )
+
+
 def seller_balances(seller):
-    """در دوره نگهداری، قابل تسویه، در انتظار واریز و واریزشده."""
+    """در دوره نگهداری، قابل تسویه، کنار گذاشته به خاطر اعتراض باز، در انتظار واریز و واریزشده."""
 
     entries = LedgerEntry.objects.filter(seller=seller)
     holding = _total(entries.filter(seller_order__settlement_status=ST.HOLDING))
+    disputed = _total(entries.filter(seller_order__in=_disputed_settleable(seller)))
     available = _total(
         entries.filter(
             Q(seller_order__isnull=True) | ~Q(seller_order__settlement_status=ST.HOLDING)
         )
-    )
+    ) - disputed
 
     pending_payouts = (
         Payout.objects
@@ -185,6 +198,7 @@ def seller_balances(seller):
     return {
         'holding': holding,
         'available': available,
+        'disputed': disputed,
         'pending_payouts': pending_payouts,
         'paid': paid,
     }
@@ -202,7 +216,7 @@ def _open_dispute_or_refund():
 
 
 def auto_complete_shipped_orders(now=None):
-    """سفارش ارسال‌شده‌ای که خریدار چند روز تأییدش نکرده و اعتراضی ندارد، تحویل‌شده حساب می‌شود."""
+    """سفارش ارسال‌شده‌ای که چند روز از ارسالش گذشته و اعتراض بازی ندارد، تحویل‌شده ثبت می‌شود."""
 
     from orders.workflow import _sync_order_status
 
@@ -248,18 +262,10 @@ def auto_complete_shipped_orders(now=None):
                 notify(
                     seller_order.order.user,
                     f'سفارش #{seller_order.order_id} تحویل‌شده ثبت شد',
-                    f'{auto_complete_days()} روز از ارسال گذشت و تأیید تحویل خودکار ثبت شد. '
+                    f'{auto_complete_days()} روز از ارسال گذشت و سفارش تحویل‌شده ثبت شد. '
                     'اگر سفارش به دستتان نرسیده، اعتراض ثبت کنید.',
                     reverse('orders:order_detail', args=[seller_order.order_id]),
                     audience=BUYER,
-                )
-                notify(
-                    seller_order.seller.user,
-                    f'سفارش #{seller_order.pk} تحویل‌شده ثبت شد',
-                    'خریدار تحویل را تأیید نکرده بود و تأیید خودکار ثبت شد؛ '
-                    f'مبلغ آن {holding_days()} روز در دوره نگهداری می‌ماند.',
-                    reverse('seller_order_detail', args=[seller_order.pk]),
-                    audience=SELLER,
                 )
         except Exception:
             logger.exception('Auto-completing seller order #%s failed', seller_order_id)
@@ -454,10 +460,12 @@ def create_payout(*, seller, created_by=None, minimum=None):
     if account is None:
         raise ValidationError('فروشنده حساب بانکی تأییدشده پیش‌فرض ندارد.')
 
+    # سفارشی که اعتراض باز یا بازپرداخت در انتظار دارد، تا روشن شدن نتیجه تسویه نمی‌شود
     orders = list(
         SellerOrder.objects
         .select_for_update()
         .filter(seller=seller, settlement_status=ST.SETTLEABLE)
+        .exclude(_open_dispute_or_refund())
     )
 
     # مبلغ دقیقاً از همین سفارش‌های قفل‌شده و ردیف‌های قبلی حساب می‌شود؛ سفارشی که

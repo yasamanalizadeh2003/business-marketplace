@@ -9,11 +9,6 @@ urlpatterns = [
     path('<int:order_id>/pay/', views.payment_start, name='payment_start'),
     path('payment/callback/', views.payment_callback, name='payment_callback'),
     path('payment/test-gateway/<str:authority>/', views.fake_gateway, name='fake_gateway'),
-    path(
-        'seller-orders/<int:seller_order_id>/confirm-delivery/',
-        views.confirm_delivery,
-        name='confirm_delivery',
-    ),
     path('checkout/', views.checkout, name='checkout'),
     path(
         'success/<int:order_id>/',

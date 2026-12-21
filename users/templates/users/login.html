@@ -48,7 +48,7 @@
        <!-- تب ورود / ثبت‌نام -->
       <div class="mb-8 grid grid-cols-2 gap-1 rounded-full bg-cream p-1.5 text-center text-sm font-bold">
         
-        <a href="{% url 'users:register' %}" class="rounded-full py-3 text-ink transition hover:text-primary">ثبت نام</a>
+        <a href="{% url 'users:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="rounded-full py-3 text-ink transition hover:text-primary">ثبت نام</a>
         <span class="rounded-full bg-primary py-3 text-white shadow">ورود</span>
       </div>
 
@@ -114,7 +114,7 @@
 
       <div class="mt-7 border-t border-line pt-6 text-center text-sm text-muted">
         هنوز حساب کاربری ندارید؟
-        <a href="{% url 'users:register' %}" class="font-bold text-primary hover:underline">
+        <a href="{% url 'users:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="font-bold text-primary hover:underline">
           ثبت‌نام کنید
         </a>
       </div>

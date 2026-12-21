@@ -6,22 +6,37 @@
 
 {% block panel_content %}
 
-{% if visibility.not_accepting or visibility.no_shipping or visibility.out_of_stock %}
-  <!-- دیده شدن محصولات -->
-  <section class="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-700">
-    <p class="font-bold text-ink">چرا بعضی محصولات شما در سایت دیده نمی‌شوند؟</p>
-    <ul class="mt-2 space-y-1">
-      {% if visibility.not_accepting %}
-        <li>• «پذیرش سفارش» خاموش است؛ تا روشنش نکنید هیچ محصولی از فروشگاه در فهرست‌ها نمی‌آید. <a href="{% url 'seller_profile' %}" class="font-bold text-primary hover:underline">روشن کردن ←</a></li>
-      {% endif %}
-      {% if visibility.no_shipping %}
-        <li>• روش ارسال فعالی ندارید؛ خریدار بدون روش ارسال نمی‌تواند سفارش دهد. <a href="{% url 'seller_profile' %}" class="font-bold text-primary hover:underline">افزودن روش ارسال ←</a></li>
-      {% endif %}
-      {% if visibility.out_of_stock %}
-        <li>• {{ visibility.out_of_stock }} محصول تأییدشده موجودی ندارد و تا شارژ موجودی در فهرست‌ها نمایش داده نمی‌شود. <a href="{% url 'seller_products' %}" class="font-bold text-primary hover:underline">مدیریت محصولات ←</a></li>
-      {% endif %}
-    </ul>
+{% if getting_started_done < getting_started|length %}
+  <!-- شروع کار -->
+  <section class="rounded-3xl border border-primary bg-white p-5 shadow-sm sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-extrabold text-ink">شروع کار در چارسو</h2>
+        <p class="mt-1 text-xs text-muted">این چند قدم را انجام دهید تا مشتری‌ها محصولاتتان را ببینند و خرید کنند.</p>
+      </div>
+      <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-primary">{{ getting_started_done }} از {{ getting_started|length }} انجام شده</span>
+    </div>
+    <ol class="mt-4 space-y-2">
+      {% for step in getting_started %}
+        <li class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm {% if step.done %}bg-cream{% endif %}">
+          <span class="flex items-center gap-3 {% if step.done %}text-muted{% else %}font-bold text-ink{% endif %}">
+            <span class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-extrabold {% if step.done %}bg-primary text-white{% else %}border border-line text-muted{% endif %}">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+            {{ step.label }}
+          </span>
+          {% if not step.done %}
+            <a href="{{ step.url }}" class="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark">{{ step.action }}</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
   </section>
+{% endif %}
+
+{% if visibility.out_of_stock %}
+  <p class="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-7 text-amber-700">
+    {{ visibility.out_of_stock }} محصول تأییدشده‌ی شما موجودی ندارد و تا شارژ موجودی در فهرست سایت نمایش داده نمی‌شود.
+    <a href="{% url 'seller_products' %}" class="font-bold text-primary hover:underline">مدیریت محصولات ←</a>
+  </p>
 {% endif %}
 
 <!-- کارت‌های آمار -->

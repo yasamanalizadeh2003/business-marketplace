@@ -61,11 +61,24 @@ class SellerRegistrationForm(forms.ModelForm):
             'sample_photo': forms.ClearableFileInput(attrs={
                 'class': 'form-input',
                 'accept': 'image/*',
+                'data-image-picker': '',
+                'data-max': '1',
+                'data-max-mb': '5',
             }),
             'accepts_custom_orders': forms.CheckboxInput(attrs={
                 'class': 'form-checkbox',
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['sample_photo'].label = 'یک عکس از کارهایتان (اختیاری)'
+        self.fields['sample_photo'].help_text = (
+            'عکس یکی از محصولاتی که خودتان ساخته‌اید؛ مثلاً یک ظرف شیرینی یا یک کیف دوخته‌شده. '
+            'با گوشی و در نور روز بگیرید، روی زمینه‌ی ساده و بدون نوشته. حداکثر ۵ مگابایت. '
+            'این عکس فقط برای بررسی درخواست شما توسط مدیر است و در سایت نمایش داده نمی‌شود.'
+        )
 
     def _is_taken(self, **lookup):
         return (

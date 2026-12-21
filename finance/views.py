@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Sum
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from finance.forms import BankAccountForm
@@ -45,6 +48,13 @@ def _render_finance(request, form=None, status=200):
     balances = seller_balances(seller)
     balances['debt'] = -balances['available'] if balances['available'] < 0 else 0
 
+    # سهم فروشنده از سفارش‌هایی که در ۳۰ روز اخیر ارسال شده‌اند
+    month_totals = LedgerEntry.objects.filter(
+        seller=seller,
+        seller_order__shipped_at__gte=timezone.now() - timedelta(days=30),
+    ).aggregate(credit=Sum('credit'), debit=Sum('debit'))
+    month_sales = (month_totals['credit'] or 0) - (month_totals['debit'] or 0)
+
     return render(request, 'finance/seller_finance.html', {
         'seller': seller,
         'balances': balances,
@@ -55,6 +65,7 @@ def _render_finance(request, form=None, status=200):
         'entries': Paginator(entries, 20).get_page(request.GET.get('page')),
         'form': form or BankAccountForm(),
         'holding_days': holding_days(),
+        'month_sales': month_sales,
         'payout_min_amount': payout_min_amount(),
     }, status=status)
 

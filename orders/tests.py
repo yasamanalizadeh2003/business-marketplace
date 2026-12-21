@@ -570,7 +570,7 @@ class CustomerOrderPagesTests(TestCase):
 
         self.assertContains(response, reverse('orders:payment_start', args=[self.order.pk]))
 
-    def test_buyer_confirms_delivery(self):
+    def test_shipped_order_has_no_delivery_button_and_is_payable(self):
         pay_order(self.order)
         seller_order = self.order.seller_orders.get()
         for status in (SellerOrder.Status.ACCEPTED, SellerOrder.Status.SHIPPED):
@@ -579,15 +579,12 @@ class CustomerOrderPagesTests(TestCase):
                 actor=self.seller.user, role=SELLER,
             )
 
-        response = self.client.post(reverse('orders:confirm_delivery', args=[seller_order.pk]))
+        response = self.client.get(reverse('orders:order_detail', args=[self.order.pk]))
 
-        self.assertRedirects(
-            response,
-            reverse('orders:order_detail', args=[self.order.pk]),
-            fetch_redirect_response=False,
-        )
+        self.assertNotContains(response, 'confirm-delivery')
+        self.assertNotContains(response, 'تحویل گرفتم')
         seller_order.refresh_from_db()
-        self.assertEqual(seller_order.status, SellerOrder.Status.COMPLETED)
+        self.assertEqual(seller_order.settlement_status, SellerOrder.SettlementStatus.SETTLEABLE)
 
 
 # --------------------------------------------------

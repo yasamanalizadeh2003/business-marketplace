@@ -50,19 +50,20 @@
       <!-- تب ورود / ثبت‌نام -->
       <div class="mb-8 grid grid-cols-2 gap-1 rounded-full bg-cream p-1.5 text-center text-sm font-bold">
         <span class="rounded-full bg-primary py-3 text-white shadow">ثبت‌نام</span>
-        <a href="{% url 'users:login' %}" class="rounded-full py-3 text-ink transition hover:text-primary">ورود</a>
+        <a href="{% url 'users:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="rounded-full py-3 text-ink transition hover:text-primary">ورود</a>
       </div>
+
+      {% if next and '/sellers/' in next %}
+        <p class="mb-5 rounded-2xl bg-gold-soft px-4 py-3 text-sm leading-7 text-ink">
+          برای فروشنده شدن اول یک حساب کاربری بسازید؛ بعد از ثبت‌نام، مستقیم به فرم فروشندگی می‌روید.
+        </p>
+      {% endif %}
 
       <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
 
-        {% if form.non_field_errors %}
-          <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-            {% for error in form.non_field_errors %}
-              <p>{{ error }}</p>
-            {% endfor %}
-          </div>
-        {% endif %}
+        {% include 'partials/form_errors.html' %}
 
         {% for field in form %}
           <div>
@@ -89,7 +90,7 @@
 
       <div class="mt-7 border-t border-line pt-6 text-center text-sm text-muted">
         قبلاً حساب ساخته‌اید؟
-        <a href="{% url 'users:login' %}" class="font-bold text-primary hover:underline">وارد شوید</a>
+        <a href="{% url 'users:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="font-bold text-primary hover:underline">وارد شوید</a>
       </div>
 
     </section>

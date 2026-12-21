@@ -136,26 +136,37 @@ class IbanTests(TestCase):
 
 class SaleAndHoldingTests(FinanceBase):
 
-    def test_delivery_records_sale_and_starts_holding(self):
-        self._deliver()
+    def test_shipping_records_sale_and_makes_it_payable_at_once(self):
+        self._ship()
 
         entries = {e.entry_type: e for e in LedgerEntry.objects.filter(seller_order=self.seller_order)}
         self.assertEqual(entries[T.SALE].credit, ORDER_TOTAL)
         self.assertEqual(entries[T.COMMISSION].debit, COMMISSION)
 
-        self.assertEqual(self.seller_order.settlement_status, ST.HOLDING)
-        self.assertEqual(
-            self.seller_order.settlement_available_at,
-            self.seller_order.delivered_at + timedelta(days=7),
-        )
-        self.assertEqual(seller_balances(self.seller)['holding'], NET)
-        self.assertEqual(seller_balances(self.seller)['available'], 0)
+        self.seller_order.refresh_from_db()
+        self.assertEqual(self.seller_order.settlement_status, ST.SETTLEABLE)
+        self.assertEqual(seller_balances(self.seller)['holding'], 0)
+        self.assertEqual(seller_balances(self.seller)['available'], NET)
 
-        # ثبت دوباره همان فروش بی‌اثر است
+        # ثبت دوباره همان فروش (مثلاً هنگام تحویل) بی‌اثر است
         from finance.services import record_sale
 
         record_sale(self.seller_order)
+        self._step(self.seller_order, S.COMPLETED, role=BUYER)
         self.assertEqual(LedgerEntry.objects.count(), 2)
+        self.assertEqual(seller_balances(self.seller)['available'], NET)
+
+    @override_settings(FINANCE_HOLDING_DAYS=7)
+    def test_optional_holding_period_starts_at_shipping(self):
+        self._ship()
+        self.seller_order.refresh_from_db()
+
+        self.assertEqual(self.seller_order.settlement_status, ST.HOLDING)
+        self.assertEqual(
+            self.seller_order.settlement_available_at,
+            self.seller_order.shipped_at + timedelta(days=7),
+        )
+        self.assertEqual(seller_balances(self.seller)['holding'], NET)
 
     def test_delivery_notification_uses_seller_audience(self):
         self._deliver()
@@ -163,8 +174,8 @@ class SaleAndHoldingTests(FinanceBase):
         notification = Notification.objects.filter(user=self.seller.user, title__contains='تحویل شد').get()
         self.assertEqual(notification.audience, Notification.Audience.SELLER)
 
-    def test_undelivered_or_rejected_orders_have_no_entries(self):
-        self._ship()
+    def test_unshipped_or_rejected_orders_have_no_entries(self):
+        self._step(self.seller_order, S.ACCEPTED)
         self.assertFalse(LedgerEntry.objects.exists())
 
         rejected = self._paid_order()
@@ -174,6 +185,7 @@ class SaleAndHoldingTests(FinanceBase):
         )
         self.assertFalse(LedgerEntry.objects.exists())
 
+    @override_settings(FINANCE_HOLDING_DAYS=7)
     def test_release_after_holding_period(self):
         self._deliver()
 
@@ -184,6 +196,7 @@ class SaleAndHoldingTests(FinanceBase):
         balances = seller_balances(self.seller)
         self.assertEqual((balances['holding'], balances['available']), (0, NET))
 
+    @override_settings(FINANCE_HOLDING_DAYS=7)
     def test_open_dispute_or_pending_refund_blocks_release(self):
         self._deliver()
         dispute = open_dispute(
@@ -211,7 +224,7 @@ class SaleAndHoldingTests(FinanceBase):
         self.assertEqual(LedgerEntry.objects.get(entry_type=T.COMMISSION_REVERSAL).credit, 8696)
         self.assertEqual(seller_balances(self.seller)['available'], NET - 100000 + 8696)
 
-    def test_refund_before_delivery_is_counted_at_delivery(self):
+    def test_refund_after_shipping_is_deducted_from_payable(self):
         self._ship()
         dispute = open_dispute(
             user=self.buyer, seller_order_id=self.seller_order.pk,
@@ -222,12 +235,9 @@ class SaleAndHoldingTests(FinanceBase):
             resolution='تخفیف جزئی بابت رنگ.', refund_amount=50000,
         )
         complete_refund(refund_id=Refund.objects.get().pk, by=self.staff, reference='RF-2')
-        self.assertFalse(LedgerEntry.objects.exists())
-
-        self._step(self.seller_order, S.COMPLETED, role=BUYER)
 
         self.assertEqual(LedgerEntry.objects.get(entry_type=T.REFUND).debit, 50000)
-        self.assertEqual(seller_balances(self.seller)['holding'], NET - 50000 + 4348)
+        self.assertEqual(seller_balances(self.seller)['available'], NET - 50000 + 4348)
 
     def test_full_refund_leaves_nothing(self):
         self._deliver()
@@ -261,14 +271,13 @@ class AutoCompleteTests(FinanceBase):
         self.seller_order.refresh_from_db()
         self.assertEqual(self.seller_order.status, S.COMPLETED)
         self.assertEqual(self.seller_order.order.status, 'COMPLETED')
-        self.assertEqual(self.seller_order.settlement_status, ST.HOLDING)
+        self.assertEqual(self.seller_order.settlement_status, ST.SETTLEABLE)
 
         history = self.seller_order.status_history.latest('id')
         self.assertIsNone(history.changed_by)
         self.assertIn('تأیید خودکار', history.note)
 
         self.assertTrue(Notification.objects.filter(user=self.buyer, title__contains='تحویل‌شده ثبت شد').exists())
-        self.assertTrue(Notification.objects.filter(user=self.seller.user, title__contains='تحویل‌شده ثبت شد').exists())
 
         recent.refresh_from_db()
         disputed.refresh_from_db()
@@ -349,6 +358,32 @@ class PayoutTests(FinanceBase):
         self.assertEqual(payout.status, Payout.Status.PAID)
         self.assertEqual(seller_balances(self.seller)['paid'], NET)
         self.assertTrue(Notification.objects.filter(user=self.seller.user, message__contains='PAYA-123').exists())
+
+    def test_open_dispute_keeps_order_out_of_payout(self):
+        self._ship()
+        self._verified_account()
+        dispute = open_dispute(
+            user=self.buyer, seller_order_id=self.seller_order.pk,
+            reason=Dispute.Reason.DAMAGED, description='کیف پاره رسیده است.',
+        )
+
+        balances = seller_balances(self.seller)
+        self.assertEqual((balances['available'], balances['disputed']), (0, NET))
+        with self.assertRaises(ValidationError):
+            create_payout(seller=self.seller, minimum=0)
+
+        self.client.force_login(self.seller.user)
+        response = self.client.get(reverse('finance:seller_finance'))
+        self.assertContains(response, 'اعتراض باز دارند')
+
+        resolve_dispute(
+            dispute_id=dispute.pk, staff=self.staff, outcome='seller',
+            resolution='کیف سالم ارسال شده بود.',
+        )
+
+        balances = seller_balances(self.seller)
+        self.assertEqual((balances['available'], balances['disputed']), (NET, 0))
+        self.assertEqual(create_payout(seller=self.seller).amount, NET)
 
     def test_cancel_returns_money(self):
         self._settleable()

@@ -1,0 +1,58 @@
+{% load price_tags %}
+{# محتوای پنجره‌ی سبد خرید؛ cart_drawer.js آن را می‌خواند و دکمه‌هایش را راه می‌اندازد. #}
+<div class="cs-drawer-body" data-cart-total-items="{{ total_items }}">
+
+  {% if items %}
+    <ul class="cs-drawer-items">
+      {% for item in items %}
+        <li class="cs-drawer-item"
+            data-drawer-item
+            data-update-url="{% url 'cart:update' item.variant.id item.supply_type %}"
+            data-remove-url="{% url 'cart:remove' item.variant.id item.supply_type %}"
+            data-quantity="{{ item.quantity }}">
+
+          <a href="{{ item.variant.product.get_absolute_url }}" class="cs-drawer-thumb">
+            {% if item.variant.drawer_image %}
+              <img src="{{ item.variant.drawer_image.image.url }}" alt="" loading="lazy">
+            {% endif %}
+          </a>
+
+          <div class="cs-drawer-info">
+            <a href="{{ item.variant.product.get_absolute_url }}" class="cs-drawer-title">{{ item.variant.product.title }}</a>
+            <p class="cs-drawer-meta">
+              {{ item.variant.product.seller.shop_name }}
+              {% if item.supply_type == 'PREORDER' %} · پیش‌سفارش{% endif %}
+            </p>
+
+            <div class="cs-drawer-row">
+              <div class="cs-qty cs-qty--sm">
+                <button type="button" data-drawer-step="1" aria-label="افزایش تعداد">+</button>
+                <span>{{ item.quantity }}</span>
+                <button type="button" data-drawer-step="-1" aria-label="{% if item.quantity == 1 %}حذف از سبد{% else %}کاهش تعداد{% endif %}">{% if item.quantity == 1 %}🗑{% else %}−{% endif %}</button>
+              </div>
+              <span class="cs-drawer-price">{{ item.total_price|price }} <small>تومان</small></span>
+            </div>
+            <p class="cs-drawer-error" data-drawer-error hidden></p>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="cs-drawer-foot">
+      <div class="cs-drawer-total">
+        <span>جمع سبد ({{ total_items }} کالا)</span>
+        <b>{{ total_price|price }} <small>تومان</small></b>
+      </div>
+      <p class="cs-drawer-hint">هزینه‌ی ارسال در مرحله‌ی بعد اضافه می‌شود.</p>
+      <a href="{% url 'orders:checkout' %}" class="cs-card-btn cs-card-btn--fill">ادامه و تکمیل خرید</a>
+      <a href="{% url 'cart:detail' %}" class="cs-card-btn cs-card-btn--line">مشاهده‌ی سبد خرید و بسته‌بندی هدیه</a>
+    </div>
+  {% else %}
+    <div class="cs-drawer-empty">
+      <p class="cs-drawer-empty-icon">🛒</p>
+      <p>سبد خرید شما خالی است.</p>
+      <a href="{% url 'home' %}#products" class="cs-card-btn cs-card-btn--line" data-drawer-close>دیدن محصولات</a>
+    </div>
+  {% endif %}
+
+</div>

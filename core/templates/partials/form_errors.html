@@ -1,0 +1,10 @@
+{# فهرست همه‌ی خطاهای فرم بالای آن؛ ajax_form.js همین کادر را بعد از فرستادن بی‌بارگذاری هم پر می‌کند. #}
+<div class="cs-form-errors" data-form-errors role="alert" {% if not form.errors %}hidden{% endif %}>
+    {% if form.errors %}
+        <p class="cs-form-errors-title">لطفاً این موارد را درست کنید:</p>
+        <ul>
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+        </ul>
+    {% endif %}
+</div>

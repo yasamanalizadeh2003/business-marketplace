@@ -112,6 +112,18 @@
 
     </main>
 
+    <!-- پنجره‌ی سبد خرید -->
+    <div id="cart-drawer" class="cs-drawer" data-url="{% url 'cart:drawer' %}" hidden>
+        <aside class="cs-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
+            {% csrf_token %}
+            <header class="cs-drawer-head">
+                <h2 id="cart-drawer-title">سبد خرید</h2>
+                <button type="button" class="cs-drawer-close" data-drawer-close aria-label="بستن">✕</button>
+            </header>
+            <div data-drawer-content></div>
+        </aside>
+    </div>
+
     {% block footer %}
         {% comment %}
         {% include "partials/_footer.html" %}
@@ -175,6 +187,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const addUrl = control.dataset.addUrl;
         const updateUrl = control.dataset.updateUrl;
+        // پیش‌سفارش حداقل تعداد دارد؛ کمتر از آن یعنی حذف از سبد
+        const supplyType = control.dataset.supplyType || 'STOCK';
+        const minQuantity = Math.max(Number(control.dataset.minQuantity) || 1, 1);
 
         let quantity = Number(quantityElement.textContent.trim()) || 0;
         let maxQuantity = Number(control.dataset.maxQuantity) || 0;
@@ -226,6 +241,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
 
                 quantity = Number(result.quantity) || 0;
+                document.dispatchEvent(new CustomEvent('cart:changed', { detail: result }));
 
                 if (result.max_quantity !== null) {
                     maxQuantity = Number(result.max_quantity) || 0;
@@ -243,15 +259,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
         addButton.addEventListener('click', function () {
             sendRequest(addUrl, {
-                supply_type: 'STOCK',
-                quantity: 1
+                supply_type: supplyType,
+                quantity: minQuantity
             });
         });
 
         increaseButton.addEventListener('click', function () {
             if (quantity < maxQuantity) {
                 sendRequest(addUrl, {
-                    supply_type: 'STOCK',
+                    supply_type: supplyType,
                     quantity: 1
                 });
             }
@@ -260,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
         decreaseButton.addEventListener('click', function () {
             if (quantity > 0) {
                 sendRequest(updateUrl, {
-                    quantity: quantity - 1
+                    quantity: quantity - 1 < minQuantity ? 0 : quantity - 1
                 });
             }
         });
@@ -273,5 +289,8 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 {% endblock %}
 
+    <script src="{% static 'core/cart_drawer.js' %}" defer></script>
+    <script src="{% static 'core/ajax_form.js' %}" defer></script>
+    <script src="{% static 'core/image_picker.js' %}" defer></script>
 </body>
 </html>

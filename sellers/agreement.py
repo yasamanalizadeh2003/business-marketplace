@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from core.models import PlatformSetting
 
-AGREEMENT_VERSION = '1405.1'
+AGREEMENT_VERSION = '1405.2'
 AGREEMENT_TITLE = 'قرارداد همکاری فروشندگان چارسو'
 
 

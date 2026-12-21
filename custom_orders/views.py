@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.ajax_forms import ajax_errors, ajax_redirect, wants_ajax
 from custom_orders.forms import AcceptRequestForm, CustomOrderRequestForm, RejectRequestForm
 from custom_orders.models import CustomOrderImage, CustomOrderRequest
 from custom_orders.services import (
@@ -91,7 +92,15 @@ def request_create(request, product_id):
                     request,
                     'درخواست شما برای فروشنده فرستاده شد. نتیجه را از همین صفحه و اعلان‌ها دنبال کنید.',
                 )
+
+                if wants_ajax(request):
+                    return ajax_redirect(request_obj.get_absolute_url())
+
                 return redirect(request_obj.get_absolute_url())
+
+        # فرستادن بدون بارگذاری دوباره: عکس‌های انتخاب‌شده با خطای فرم از بین نمی‌روند.
+        if request.method == 'POST' and wants_ajax(request):
+            return ajax_errors(form)
 
     selected_date = form['requested_delivery_date'].value() if form else None
 

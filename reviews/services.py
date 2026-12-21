@@ -58,8 +58,9 @@ def reviewable_seller_order(user, seller_order_id):
     except SellerOrder.DoesNotExist:
         raise SellerOrder.DoesNotExist
 
-    if seller_order.status != SellerOrder.Status.COMPLETED:
-        raise ValidationError('بعد از تحویل سفارش می‌توانید نظر بدهید.')
+    # خریدار دیگر تحویل را تأیید نمی‌کند؛ از زمان ارسال می‌تواند نظر بدهد.
+    if seller_order.status not in (SellerOrder.Status.SHIPPED, SellerOrder.Status.COMPLETED):
+        raise ValidationError('بعد از ارسال سفارش می‌توانید نظر بدهید.')
 
     return seller_order
 

@@ -106,16 +106,13 @@
         enctype="multipart/form-data"
         class="auth-form space-y-5"
         novalidate
+        data-ajax-form
         x-data="{ agreementOpen: false }"
         @keydown.escape.window="agreementOpen = false"
       >
         {% csrf_token %}
 
-        {% if form.non_field_errors %}
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {{ form.non_field_errors }}
-        </div>
-        {% endif %}
+        {% include 'partials/form_errors.html' %}
 
         {% for field in form %}
         {% if field.widget_type == 'checkbox' %}
@@ -137,9 +134,11 @@
           <p class="mt-1.5 text-xs leading-6 text-muted">{{ field.help_text }}</p>
           {% endif %}
 
+          <div data-error-for="{{ field.name }}">
           {% for error in field.errors %}
-          <p class="mt-1.5 text-xs text-red-600">{{ error }}</p>
+          <p class="cs-field-error">{{ error }}</p>
           {% endfor %}
+          </div>
         </div>
         {% else %}
         <div>
@@ -156,9 +155,11 @@
           <p class="mt-1.5 text-xs leading-6 text-muted">{{ field.help_text }}</p>
           {% endif %}
 
+          <div data-error-for="{{ field.name }}">
           {% for error in field.errors %}
-          <p class="mt-1.5 text-xs text-red-600">{{ error }}</p>
+          <p class="cs-field-error">{{ error }}</p>
           {% endfor %}
+          </div>
         </div>
         {% endif %}
         {% endfor %}

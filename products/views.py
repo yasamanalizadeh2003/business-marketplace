@@ -3,6 +3,7 @@ from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from cart.views import current_quantity
 from custom_orders.services import custom_order_options, free_capacity_on, request_allowance
 from products.models import (
     Product,
@@ -102,6 +103,11 @@ def product_detail(request, pk):
 
     for item in variants:
         item.specs = _specs(item.attribute_values.all())
+        # تعداد فعلی در سبد برای دکمه‌های + و −
+        item.cart_quantity = current_quantity(request, item.id, 'STOCK')
+        item.preorder_cart_quantity = (
+            current_quantity(request, item.id, 'PREORDER') if item.accepts_preorders else 0
+        )
 
     specs = _specs(
         ProductAttributeValue.objects

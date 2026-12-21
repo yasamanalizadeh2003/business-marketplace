@@ -174,6 +174,21 @@ class SellerProfile(models.Model):
         return instance
 
     @property
+    def new_orders_count(self):
+        """سفارش‌های پرداخت‌شده‌ای که فروشنده هنوز بررسی نکرده (برای نشان کنار منوی سفارش‌ها)."""
+
+        if not hasattr(self, '_new_orders_count'):
+            from orders.models import Order, SellerOrder
+
+            self._new_orders_count = SellerOrder.objects.filter(
+                seller=self,
+                status=SellerOrder.Status.PENDING,
+                order__payment_status=Order.PaymentStatus.PAID,
+            ).count()
+
+        return self._new_orders_count
+
+    @property
     def needs_agreement(self):
         """فروشنده هنوز نسخه‌ی فعلی قرارداد همکاری را نپذیرفته است."""
 

@@ -95,8 +95,8 @@ class CustomerAddressForm(forms.ModelForm):
 
     class Meta:
         model = CustomerAddress
+        # عنوان آدرس دیگر پرسیده نمی‌شود؛ از خود آدرس ساخته می‌شود (CustomerAddress.save).
         fields = [
-            'title',
             'city',
             'address',
             'postal_code',
@@ -106,7 +106,6 @@ class CustomerAddressForm(forms.ModelForm):
         ]
 
         labels = {
-            'title': 'عنوان آدرس',
             'city': 'شهر',
             'address': 'آدرس کامل',
             'postal_code': 'کد پستی',
@@ -116,9 +115,6 @@ class CustomerAddressForm(forms.ModelForm):
         }
 
         widgets = {
-            'title': forms.TextInput(attrs={
-                'placeholder': 'مثلاً خانه یا محل کار',
-            }),
             'city': forms.Select(),
             'address': forms.Textarea(attrs={
                 'rows': 3,
@@ -148,7 +144,15 @@ class CustomerAddressForm(forms.ModelForm):
         self.fields['is_default'].widget.attrs['class'] = (
             'h-4 w-4 accent-primary'
 )
-    
+
+    def save(self, commit=True):
+        address = super().save(commit=False)
+        address.title = CustomerAddress.make_title(address.address, address.city if address.city_id else None)
+
+        if commit:
+            address.save()
+
+        return address
 
 
 class AccountForm(forms.ModelForm):

@@ -23,11 +23,14 @@ def paid_seller_orders(user):
 
 
 def reviews_due(user):
-    """سفارش‌های تحویل‌شده‌ای که خریدار هنوز برایشان نظر نداده است."""
+    """سفارش‌های ارسال‌شده یا تحویل‌شده‌ای که خریدار هنوز برایشان نظر نداده است."""
 
     return (
         paid_seller_orders(user)
-        .filter(status=SellerOrder.Status.COMPLETED, review__isnull=True)
+        .filter(
+            status__in=(SellerOrder.Status.SHIPPED, SellerOrder.Status.COMPLETED),
+            review__isnull=True,
+        )
         .order_by('-id')
     )
 

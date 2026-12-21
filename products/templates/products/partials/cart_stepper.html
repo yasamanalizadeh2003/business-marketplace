@@ -1,0 +1,19 @@
+{# دکمه‌ی «افزودن به سبد» که بعد از افزودن به + / − با تعداد وسطش تبدیل می‌شود (اسکریپت data-cart-control در base.html). #}
+<button
+    type="button"
+    data-add-button
+    class="cs-card-btn {% if outline %}cs-card-btn--line{% else %}cs-card-btn--fill{% endif %} {% if not small %}cs-btn-lg{% endif %}"
+    {% if count > 0 %}hidden{% endif %}
+>{{ label }}</button>
+
+<div data-quantity-control class="cs-qty {% if small %}cs-qty--sm{% else %}cs-qty--lg{% endif %}" {% if count <= 0 %}hidden{% endif %}>
+    <button type="button" data-increase aria-label="افزایش تعداد" {% if count >= max %}disabled{% endif %}>+</button>
+    <span data-quantity>{{ count }}</span>
+    <button type="button" data-decrease aria-label="کاهش تعداد">−</button>
+</div>
+
+<p data-cart-error class="mt-2 hidden text-xs text-red-600" role="alert"></p>
+
+{% if not small %}
+    <button type="button" data-cart-open class="cs-pdp-cartlink">در سبد خرید شماست · مشاهده‌ی سبد ←</button>
+{% endif %}

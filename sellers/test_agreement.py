@@ -97,6 +97,10 @@ class SellerVisibilityHintTests(TestCase):
 
         page = self.client.get(reverse('seller_dashboard'))
 
-        self.assertContains(page, '«پذیرش سفارش» خاموش است')
-        self.assertContains(page, 'روش ارسال فعالی ندارید')
-        self.assertContains(page, '1 محصول تأییدشده موجودی ندارد')
+        steps = {step['action']: step['done'] for step in page.context['getting_started']}
+        self.assertEqual(steps['روشن کردن'], False)
+        self.assertEqual(steps['افزودن روش ارسال'], False)
+        self.assertEqual(steps['افزودن محصول'], True)
+        self.assertEqual(steps['خواندن قرارداد'], True)
+        self.assertContains(page, 'شروع کار در چارسو')
+        self.assertContains(page, '1 محصول تأییدشده‌ی شما موجودی ندارد')

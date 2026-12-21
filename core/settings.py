@@ -89,6 +89,7 @@ TEMPLATES = [
                 'core.context_processors.site',
                 'staff_panel.context_processors.staff_counts',
                 'users.context_processors.buyer_panel',
+                'cart.context_processors.cart_badge',
             ],
         },
     },
@@ -232,8 +233,8 @@ CUSTOM_ORDER_MAX_OPEN_PER_SELLER = 3      # سقف درخواست باز هر خ
 DISPUTE_WINDOW_DAYS = 7
 
 # حساب فروشندگان و تسویه
-FINANCE_HOLDING_DAYS = 7           # پول هر سفارش تا چند روز بعد از تحویل نگه داشته می‌شود
-FINANCE_AUTO_COMPLETE_DAYS = 10    # اگر خریدار تحویل را تأیید نکند، چند روز بعد از ارسال خودکار ثبت می‌شود
+FINANCE_HOLDING_DAYS = 0           # سهم فروشنده تا چند روز بعد از ارسال نگه داشته می‌شود (۰ = بلافاصله قابل تسویه)
+FINANCE_AUTO_COMPLETE_DAYS = 10    # چند روز بعد از ارسال، سفارش خودکار «تحویل‌شده» ثبت می‌شود
 FINANCE_PAYOUT_MIN_AMOUNT = 100000 # حداقل مبلغ تسویه (تومان)
 
 

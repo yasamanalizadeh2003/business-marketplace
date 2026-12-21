@@ -6,9 +6,11 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, F, OuterRef, Prefetch, Sum
 from django.http import Http404
-from django.shortcuts import redirect, render,get_object_or_404
+from django.shortcuts import redirect, render, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from core.views import SORT_ORDERS, prepare_product_cards, purchasable_variants, visible_products
+from core.ajax_forms import ajax_errors, ajax_redirect, wants_ajax
 from products.search import search_products
 from sellers.agreement import accept_agreement, agreement_terms, has_current_agreement
 from orders import stages as order_stages
@@ -118,7 +120,15 @@ def seller_signup(request):
                     request,
                     'درخواست فروشندگی شما ثبت شد. وضعیت آن را از همین بخش دنبال کنید.'
                 )
+
+                if wants_ajax(request):
+                    return ajax_redirect(reverse('seller_status'))
+
                 return redirect('seller_status')
+
+        # فرستادن بدون بارگذاری دوباره: عکس انتخاب‌شده با خطای فرم از بین نمی‌رود.
+        if wants_ajax(request):
+            return ajax_errors(form)
 
     else:
         form = SellerRegistrationForm(instance=instance)
@@ -203,6 +213,43 @@ def seller_dashboard(request):
         is_deleted=False,
         status=Product.Status.APPROVED,
     )
+    has_shipping = seller.shipping_methods.filter(is_active=True).exists()
+
+    from finance.models import SellerBankAccount
+
+    # قدم‌های شروع کار؛ تا همه انجام نشده، بالای داشبورد نمایش داده می‌شود.
+    getting_started = [
+        {
+            'done': not seller.needs_agreement,
+            'label': 'قرارداد همکاری را بخوانید و بپذیرید',
+            'url': reverse('seller_agreement'),
+            'action': 'خواندن قرارداد',
+        },
+        {
+            'done': has_shipping,
+            'label': 'روش ارسال تعریف کنید (مثلاً پیک یا پست) و هزینه‌اش را بنویسید',
+            'url': reverse('seller_profile') + '#shipping',
+            'action': 'افزودن روش ارسال',
+        },
+        {
+            'done': seller.products.filter(is_deleted=False).exists(),
+            'label': 'اولین محصولتان را اضافه کنید',
+            'url': reverse('seller_product_create'),
+            'action': 'افزودن محصول',
+        },
+        {
+            'done': SellerBankAccount.objects.filter(seller=seller, is_active=True).exists(),
+            'label': 'شماره شبای حسابتان را برای دریافت پول ثبت کنید',
+            'url': reverse('finance:seller_finance'),
+            'action': 'ثبت حساب بانکی',
+        },
+        {
+            'done': seller.is_accepting_orders,
+            'label': '«پذیرش سفارش» را روشن کنید تا مشتری‌ها بتوانند خرید کنند',
+            'url': reverse('seller_profile'),
+            'action': 'روشن کردن',
+        },
+    ]
 
     return render(request, 'sellers/dashboard.html', {
         'seller': seller,
@@ -210,9 +257,11 @@ def seller_dashboard(request):
         'new_orders_count': paid_orders.filter(status=SellerOrder.Status.PENDING).count(),
         'total_sales': total_sales or 0,
         # چرا ممکن است محصولات فروشگاه در فهرست سایت دیده نشوند
+        'getting_started': getting_started,
+        'getting_started_done': sum(step['done'] for step in getting_started),
         'visibility': {
             'not_accepting': not seller.is_accepting_orders,
-            'no_shipping': not seller.shipping_methods.filter(is_active=True).exists(),
+            'no_shipping': not has_shipping,
             'out_of_stock': (
                 approved_products
                 .exclude(Exists(purchasable_variants().filter(product=OuterRef('pk'))))

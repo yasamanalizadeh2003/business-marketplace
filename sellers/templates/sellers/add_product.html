@@ -6,7 +6,7 @@
 
 {% with input_cls="w-full rounded-full border-2 border-[#E8DCC8] bg-white px-5 py-4 text-base text-ink outline-none transition placeholder:text-muted/60 focus:border-primary group-[.is-invalid]:border-red-300" area_cls="w-full resize-none rounded-[28px] border-2 border-[#E8DCC8] bg-white px-5 py-4 text-base leading-8 text-ink outline-none transition placeholder:text-muted/60 focus:border-primary group-[.is-invalid]:border-red-300" bare_cls="min-w-0 flex-1 bg-transparent px-5 py-4 text-xl font-extrabold text-ink outline-none placeholder:text-base placeholder:font-normal placeholder:text-muted/60" chip_cls="flex items-center justify-center rounded-full border-2 border-[#E8DCC8] bg-white px-3 py-3.5 text-sm font-bold text-ink transition hover:border-primary/50 peer-checked:border-primary peer-checked:bg-[#FBF1EF] peer-checked:text-primary" %}
 
-<div class="mx-auto max-w-2xl">
+<div class="mx-auto max-w-2xl px-4">
 
     <!-- عنوان صفحه -->
     <div class="my-5 flex items-center justify-between gap-3">
@@ -18,6 +18,16 @@
            class="text-sm font-bold text-muted transition hover:text-primary">
             انصراف و بازگشت
         </a>
+    </div>
+
+    <!-- راهنمای کوتاه -->
+    <div id="wizard-anchor" class="mb-4 rounded-3xl border border-line bg-white p-4 text-sm leading-7 text-ink shadow-sm">
+        <p class="font-extrabold text-primary">افزودن محصول در ۳ قدم ساده</p>
+        <p class="mt-1 text-muted">
+            ۱) عکس، اسم و دسته‌بندی ‌ ۲) قیمت و تعداد ‌ ۳) توضیح کوتاه و ثبت.
+            هر جا مطمئن نبودید، متن خاکستری زیر همان قسمت را بخوانید. فیلدهایی که «اختیاری» نوشته شده‌اند را می‌توانید خالی بگذارید.
+            محصول بعد از بررسی مدیر در سایت نمایش داده می‌شود.
+        </p>
     </div>
 
     <!-- نوار مراحل -->
@@ -219,7 +229,7 @@
 
                 <label for="{{ variant_form.unit.id_for_label }}"
                        class="mb-2 block text-sm font-extrabold text-ink">
-                    واحد فروش محصول
+                    محصول را به چه واحدی می‌فروشید؟
                 </label>
 
                 {% render_field variant_form.unit class=input_cls %}
@@ -262,7 +272,7 @@
 
                         <label for="{{ variant_form.stock_price.id_for_label }}"
                                class="mb-2 block text-sm font-extrabold text-ink">
-                            قیمت هر واحد آماده
+                            قیمت فروش هر واحد (تومان)
                         </label>
 
                         <div class="flex overflow-hidden rounded-full border-2 border-[#E8DCC8] bg-white transition focus-within:border-primary group-[.is-invalid]:border-red-300">
@@ -287,7 +297,7 @@
 
                         <label for="{{ variant_form.stock_quantity.id_for_label }}"
                                class="mb-2 block text-sm font-extrabold text-ink">
-                            تعداد موجودی آماده
+                            الان چند تا آماده دارید؟
                         </label>
 
                         {% render_field variant_form.stock_quantity class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲۰" %}
@@ -333,7 +343,7 @@
 
                         <label for="{{ variant_form.preorder_pricing_type.id_for_label }}"
                                class="mb-2 block text-sm font-extrabold text-ink">
-                            روش قیمت‌گذاری سفارش سفارشی
+                            قیمت سفارشی را چطور تعیین می‌کنید؟
                         </label>
 
                         {% render_field variant_form.preorder_pricing_type class=input_cls %}
@@ -348,7 +358,7 @@
 
                         <label for="{{ variant_form.preorder_price.id_for_label }}"
                                class="mb-2 block text-sm font-extrabold text-ink">
-                            قیمت هر واحد سفارشی
+                            قیمت هر واحد سفارشی (تومان)
                         </label>
 
                         <div class="flex overflow-hidden rounded-full border-2 border-[#E8DCC8] bg-white transition focus-within:border-primary group-[.is-invalid]:border-red-300">
@@ -395,7 +405,7 @@
 
                         <label for="{{ variant_form.daily_preorder_capacity.id_for_label }}"
                                class="mb-2 block text-sm font-extrabold text-ink">
-                            روزی چند عدد سفارش سفارشی می‌پذیرید؟
+                            روزی حداکثر چند عدد می‌توانید بسازید؟
                         </label>
 
                         {% render_field variant_form.daily_preorder_capacity class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۵" %}
@@ -407,15 +417,17 @@
                         {% include 'includes/field_error.html' with field=variant_form.daily_preorder_capacity %}
                     </div>
 
-                    <!-- حداقل و حداکثر سفارش -->
-                    <div class="grid grid-cols-2 gap-3">
+                    <!-- حداقل و حداکثر سفارش (اختیاری؛ جمع‌شده) -->
+                    <details class="cs-more" {% if variant_form.preorder_min_qty.errors or variant_form.preorder_max_qty.errors or variant_form.preorder_min_qty.value or variant_form.preorder_max_qty.value %}open{% endif %}>
+                    <summary>محدودیت تعداد هر سفارش (اختیاری)</summary>
+                    <div class="mt-3 grid grid-cols-2 gap-3">
 
                         <div class="group {% if variant_form.preorder_min_qty.errors %}is-invalid{% endif %}"
                              data-field="preorder_min_qty">
 
                             <label for="{{ variant_form.preorder_min_qty.id_for_label }}"
                                    class="mb-2 block text-sm font-extrabold text-ink">
-                                حداقل تعداد سفارش
+                                حداقل تعداد در هر سفارش
                             </label>
 
                             {% render_field variant_form.preorder_min_qty class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲" %}
@@ -428,7 +440,7 @@
 
                             <label for="{{ variant_form.preorder_max_qty.id_for_label }}"
                                    class="mb-2 block text-sm font-extrabold text-ink">
-                                حداکثر تعداد سفارش
+                                حداکثر تعداد در هر سفارش
                             </label>
 
                             {% render_field variant_form.preorder_max_qty class=input_cls data-numeric="1" inputmode="numeric" placeholder="مثلاً: ۲۰" %}
@@ -438,9 +450,10 @@
 
                     </div>
 
-                    <p class="text-xs leading-6 text-muted">
-                        محدودیت حداقل و حداکثر اختیاری است. اگر محدودیتی ندارید، این فیلدها را خالی بگذارید.
+                    <p class="mt-2 text-xs leading-6 text-muted">
+                        اگر محدودیتی ندارید، این دو را خالی بگذارید.
                     </p>
+                    </details>
 
                 </div>
             </div>
@@ -730,6 +743,10 @@
         const p = $('[data-error="' + name + '"]');
 
         if (p) {
+            // اگر فیلد در بخش جمع‌شده‌ی «اختیاری» است، باز شود تا خطا دیده شود.
+            const folded = p.closest('details');
+            if (folded) folded.open = true;
+
             setTimeout(() => {
                 p.scrollIntoView({
                     behavior: 'smooth',
@@ -954,9 +971,12 @@
         }
 
         if (scroll !== false) {
-            $('#wizard-top').scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
+            // نوار مراحل چسبان است و scrollIntoView روی آن کاری نمی‌کند؛
+            // برای همین تا بالای فرم (بالای راهنما) برمی‌گردیم تا مرحله‌ی تازه از ابتدا دیده شود.
+            requestAnimationFrame(() => {
+                const anchor = $('#wizard-anchor') || form;
+                const top = anchor.getBoundingClientRect().top + window.scrollY - 90;
+                window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' });
             });
         }
     }

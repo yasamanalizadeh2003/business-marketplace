@@ -187,16 +187,6 @@
                         </div>
                     {% endif %}
 
-                    {% for status, label in seller_order.buyer_actions %}
-                        <form method="post" action="{% url 'orders:confirm_delivery' seller_order.pk %}" class="mt-4">
-                            {% csrf_token %}
-                            <button type="submit"
-                                    onclick="return confirm('دریافت سفارش را تأیید می‌کنید؟');"
-                                    class="w-full rounded-full bg-primary px-6 py-3 font-bold text-white transition hover:bg-primary-dark">
-                                {{ label }}
-                            </button>
-                        </form>
-                    {% endfor %}
 
                     {% if seller_order.status_history.all %}
                         <div class="mt-4 border-t border-line pt-4">
@@ -216,7 +206,7 @@
         <div class="mt-6 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
             <h2 class="font-extrabold text-ink">آدرس تحویل</h2>
             <p class="mt-3 text-sm leading-7 text-muted">
-                {{ order.address_title }} — {{ order.province_name }}، {{ order.city_name }}، {{ order.address_text }}{% if order.plaque %}، پلاک {{ order.plaque }}{% endif %}{% if order.unit %}، واحد {{ order.unit }}{% endif %}{% if order.postal_code %}، کد پستی {{ order.postal_code }}{% endif %}
+                {{ order.province_name }}، {{ order.city_name }}، {{ order.address_text }}{% if order.plaque %}، پلاک {{ order.plaque }}{% endif %}{% if order.unit %}، واحد {{ order.unit }}{% endif %}{% if order.postal_code %}، کد پستی {{ order.postal_code }}{% endif %}
             </p>
 
             {% if order.customer_note %}
