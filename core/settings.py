@@ -5,6 +5,7 @@
 (نمونه کامل: .env.example). راهنمای راه‌اندازی روی سرور: DEPLOY.md
 """
 
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -120,6 +121,11 @@ DATABASES = {
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
+
+# فقط هنگام «manage.py test»: رمزنگاری سریع برای کاربرهای آزمایشی تا تست‌ها چند برابر
+# سریع‌تر اجرا شوند. روی سایت واقعی هیچ اثری ندارد.
+if len(sys.argv) > 1 and sys.argv[1] == 'test':
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 # همان قوانین جنگو با پیام‌های فارسی (users/password_validation.py)
 AUTH_PASSWORD_VALIDATORS = [

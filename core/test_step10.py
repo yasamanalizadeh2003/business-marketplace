@@ -444,3 +444,19 @@ class StaffCreateTests(TestCase):
         response = self.client.post(reverse('staff:order_create'), self._order_data(variant, **{'items-0-supply_type': 'PREORDER'}))
         self.assertContains(response, 'این محصول آماده موجود است')
         self.assertFalse(Order.objects.exists())
+
+
+class PostgresLockTests(TestCase):
+    """
+    روی PostgreSQL، قفل (FOR UPDATE) روی سمت تهیِ LEFT JOIN خطا می‌دهد و تست‌های
+    SQLite این را نشان نمی‌دهند؛ درخواست پشتیبانیِ بدون سفارش باید فقط ردیف خودش را قفل کند.
+    """
+
+    def test_support_request_locks_only_its_own_row(self):
+        import inspect
+
+        from disputes import services
+
+        for func in (services.add_message, services.withdraw_dispute):
+            with self.subTest(func=func.__name__):
+                self.assertIn("select_for_update(of=('self',))", inspect.getsource(func))

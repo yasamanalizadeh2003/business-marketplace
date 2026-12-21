@@ -449,9 +449,11 @@ def user_role(dispute, user):
 
 @transaction.atomic
 def add_message(*, dispute_id, sender, message, image=None):
+    # درخواست کلی سفارش ندارد و پیوند سفارش LEFT JOIN است؛ PostgreSQL قفل روی سمت
+    # تهیِ چنین پیوندی را نمی‌پذیرد، پس فقط ردیف خود درخواست قفل می‌شود.
     dispute = (
         Dispute.objects
-        .select_for_update()
+        .select_for_update(of=('self',))
         .select_related('user', 'seller_order__seller__user')
         .get(pk=dispute_id)
     )
@@ -508,7 +510,7 @@ def withdraw_dispute(*, dispute_id, user):
 
     dispute = (
         Dispute.objects
-        .select_for_update()
+        .select_for_update(of=('self',))
         .select_related('seller_order__seller__user')
         .get(pk=dispute_id, user=user)
     )
