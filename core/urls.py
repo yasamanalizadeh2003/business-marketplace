@@ -11,6 +11,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path('', views.home, name='home'),
+    path('about/', views.about, name='about'),
 
     path('sellers/', include('sellers.urls')),
     path('accounts/', include('users.urls')),

@@ -1,0 +1,387 @@
+{% extends 'base.html' %}
+
+{% block title %}راهنمای سفارش اختصاصی{% endblock %}
+
+{% block content %}
+
+<!-- سرصفحه -->
+<section class="cs-pg-hero" dir="rtl">
+    <div class="cs-pg-hero-inner">
+        <span class="cs-pg-eyebrow">✦ راهنما</span>
+
+        <h1>راهنمای <em>سفارش اختصاصی</em></h1>
+
+        <p>
+            محصولی با طرح، رنگ، اندازه یا نوشته‌ی دلخواه خودتان می‌خواهید؟ اینجا می‌بینید درخواست را چطور ثبت کنید،
+            فروشنده تا کی جواب می‌دهد و کی باید پرداخت کنید.
+        </p>
+
+        <div class="cs-pg-actions">
+            <a href="#buyers" class="cs-pg-btn cs-pg-btn-gold">برای خریداران</a>
+            <a href="#sellers" class="cs-pg-btn cs-pg-btn-ghost">برای فروشندگان</a>
+        </div>
+    </div>
+</section>
+
+
+<!-- تعریف -->
+<section class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">تعریف</span>
+        <h2>سفارش اختصاصی یعنی چه؟</h2>
+        <p>
+            یعنی محصولی را مطابق سلیقه و نیاز خودتان از فروشنده بخواهید؛ با توضیح نوشتاری و در صورت نیاز چند عکس نمونه.
+            فروشنده درخواست را بررسی می‌کند و اگر بپذیرد، قیمت و تاریخ تحویل قطعی را اعلام می‌کند.
+        </p>
+
+        <div class="cs-pg-chips">
+            <span class="cs-pg-chip">کیک تولد با طرح دلخواه</span>
+            <span class="cs-pg-chip">بافتنی با رنگ و اندازه‌ی خاص</span>
+            <span class="cs-pg-chip">هدیه با نام یا نوشته‌ی دلخواه</span>
+            <span class="cs-pg-chip">سفارش تعداد بالا برای مراسم</span>
+        </div>
+
+        <p class="cs-pg-note">
+            سفارش اختصاصی وارد سبد خرید نمی‌شود: اول درخواست می‌دهید و فقط بعد از پذیرش فروشنده و پرداخت شما به سفارش تبدیل می‌شود.
+        </p>
+    </div>
+</section>
+
+
+<!-- سه راه سفارش -->
+<section class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">مقایسه</span>
+        <h2>سه راه سفارش در چارسو</h2>
+        <p>در صفحه‌ی هر محصول، بسته به تنظیم فروشنده، یک یا چند روش زیر را می‌بینید.</p>
+    </div>
+
+    <div class="cs-pg-grid cs-pg-grid-3">
+
+        <article class="cs-pg-card cs-pg-way">
+            <span class="cs-pg-way-tag">آماده ارسال</span>
+            <h3>موجودی آماده</h3>
+            <p>محصول همین حالا آماده است و فروشنده بعد از پذیرش سفارش، آن را برایتان می‌فرستد.</p>
+            <dl class="cs-pg-facts">
+                <div><dt>دکمه</dt><dd>«افزودن به سبد خرید»</dd></div>
+                <div><dt>قیمت</dt><dd>ثابت و روی صفحه‌ی محصول</dd></div>
+                <div><dt>پرداخت</dt><dd>هنگام ثبت سفارش</dd></div>
+            </dl>
+        </article>
+
+        <article class="cs-pg-card cs-pg-way">
+            <span class="cs-pg-way-tag">ساخت بعد از سفارش</span>
+            <h3>پیش‌سفارش با قیمت ثابت</h3>
+            <p>اگر موجودی آماده نباشد، همان محصول را با قیمت ثابت سفارش می‌دهید و فروشنده بعد از سفارش شما آن را می‌سازد. هر روز ظرفیت ساخت محدودی دارد.</p>
+            <dl class="cs-pg-facts">
+                <div><dt>دکمه</dt><dd>«افزودن پیش‌سفارش به سبد»</dd></div>
+                <div><dt>زمان</dt><dd>به اندازه‌ی «زمان آماده‌سازی» محصول</dd></div>
+                <div><dt>پرداخت</dt><dd>هنگام ثبت سفارش</dd></div>
+            </dl>
+        </article>
+
+        <article class="cs-pg-card cs-pg-way cs-pg-way-featured">
+            <span class="cs-pg-way-badge">موضوع این راهنما</span>
+            <span class="cs-pg-way-tag">با طرح شما</span>
+            <h3>سفارش اختصاصی</h3>
+            <p>طرح، رنگ، اندازه یا توضیح دلخواهتان را می‌نویسید و عکس نمونه می‌فرستید؛ فروشنده قیمت و تاریخ تحویل را اعلام می‌کند.</p>
+            <dl class="cs-pg-facts">
+                <div><dt>دکمه</dt><dd>«ثبت درخواست سفارش اختصاصی»</dd></div>
+                <div><dt>قیمت</dt><dd>ثابت، یا توافقی و با اعلام فروشنده</dd></div>
+                <div><dt>پرداخت</dt><dd>بعد از پذیرش فروشنده، تا {{ rules.payment_hours|fa }} ساعت</dd></div>
+            </dl>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- مراحل برای خریدار -->
+<section id="buyers" class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">برای خریداران</span>
+        <h2>قدم‌به‌قدم تا رسیدن سفارش اختصاصی</h2>
+    </div>
+
+    <ol class="cs-pg-timeline">
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>محصول را پیدا کنید</h3>
+                <p>
+                    در صفحه‌ی محصولی که فروشنده‌اش سفارش اختصاصی می‌پذیرد، دکمه‌ی «ثبت درخواست سفارش اختصاصی» را می‌بینید؛
+                    برای محصولاتی که قیمت ثابت دارند، اسم این دکمه «سفارش با طرح و توضیح دلخواه» است.
+                    برای ثبت درخواست باید وارد حساب کاربری‌تان شوید.
+                </p>
+            </div>
+        </li>
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>درخواست را کامل کنید</h3>
+                <ul class="cs-pg-list">
+                    <li><b>تعداد:</b> در بازه‌ای که فروشنده تعیین کرده است.</li>
+                    <li>
+                        <b>تاریخ تحویل:</b> زودترین روز به اندازه‌ی زمان آماده‌سازی محصول است و تا {{ rules.max_lead_days|fa }} روز بعد را
+                        می‌توانید انتخاب کنید. روزهایی که ظرفیت فروشنده پر شده، انتخاب‌شدنی نیستند.
+                    </li>
+                    <li><b>توضیحات:</b> بین {{ rules.min_description|fa }} تا {{ rules.max_description|fa }} حرف؛ هرچه دقیق‌تر، بهتر.</li>
+                    <li><b>عکس نمونه:</b> اختیاری؛ تا {{ rules.max_images|fa }} عکس و هر کدام حداکثر {{ rules.max_image_mb|fa }} مگابایت.</li>
+                    <li><b>آدرس و روش ارسال:</b> آدرس باید کد پستی داشته باشد و هزینه‌ی روش ارسالی که انتخاب می‌کنید به مبلغ سفارش اضافه می‌شود.</li>
+                </ul>
+            </div>
+        </li>
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>فروشنده پاسخ می‌دهد</h3>
+                <p>
+                    فروشنده تا {{ rules.response_hours|fa }} ساعت فرصت دارد درخواست را بپذیرد یا با ذکر دلیل رد کند. هنگام پذیرش،
+                    تاریخ تحویل قطعی را اعلام می‌کند و برای محصولات توافقی قیمت هر عدد را هم می‌نویسد. اگر در این مهلت پاسخ ندهد،
+                    درخواست منقضی می‌شود. تا اینجا هیچ پولی پرداخت نکرده‌اید.
+                </p>
+            </div>
+        </li>
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>پرداخت کنید</h3>
+                <p>
+                    با پذیرش فروشنده، سفارشی منتظر پرداخت برایتان ساخته می‌شود. تا {{ rules.payment_hours|fa }} ساعت فرصت دارید از صفحه‌ی
+                    همان درخواست، دکمه‌ی «پرداخت و قطعی‌کردن سفارش» را بزنید؛ پرداخت شما همان تأیید نهایی است. اگر قیمت یا تاریخ
+                    مناسب نبود، پیش از پرداخت لغو کنید. اگر پرداخت نکنید، با تمام شدن مهلت سفارش خودبه‌خود لغو می‌شود.
+                </p>
+            </div>
+        </li>
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>ساخت و ارسال</h3>
+                <p>
+                    سفارش پرداخت‌شده از همان اول «پذیرفته‌شده» است و فروشنده آن را مرحله‌به‌مرحله جلو می‌برد:
+                    در حال آماده‌سازی، آماده ارسال، ارسال شده. هر تغییر را در زنگوله‌ی اعلان‌ها می‌بینید و وضعیت را در
+                    «سفارش‌های من» دنبال می‌کنید.
+                </p>
+            </div>
+        </li>
+
+        <li>
+            <div class="cs-pg-card">
+                <h3>بعد از ارسال</h3>
+                <p>
+                    به فروشنده و محصول امتیاز بدهید و نظرتان را بنویسید. اگر سفارش نرسید یا با توضیحاتتان فرق داشت، تا
+                    {{ rules.support_days|fa }} روز بعد از ارسال از صفحه‌ی همان سفارش، «درخواست پشتیبانی» بدهید.
+                </p>
+            </div>
+        </li>
+
+    </ol>
+</section>
+
+
+<!-- وضعیت‌ها -->
+<section class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">وضعیت‌ها</span>
+        <h2>وضعیت درخواست شما چه معنایی دارد؟</h2>
+        <p>
+            درخواست‌هایتان را در «حساب کاربری ← سفارش‌های اختصاصی» می‌بینید.
+        </p>
+    </div>
+
+    <div class="cs-pg-card cs-pg-narrow">
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.PENDING %}
+            <p>درخواست ثبت شده و فروشنده تا {{ rules.response_hours|fa }} ساعت فرصت پاسخ دارد.</p>
+        </div>
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.ACCEPTED %}
+            <p>فروشنده پذیرفته و سفارش تا {{ rules.payment_hours|fa }} ساعت منتظر پرداخت شماست.</p>
+        </div>
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.CONVERTED %}
+            <p>پرداخت انجام شده؛ از این به بعد سفارش را در «سفارش‌های من» دنبال کنید.</p>
+        </div>
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.REJECTED %}
+            <p>فروشنده درخواست را نپذیرفته است؛ دلیلش را در صفحه‌ی درخواست می‌بینید.</p>
+        </div>
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.CANCELLED %}
+            <p>درخواست پیش از پرداخت لغو شده است.</p>
+        </div>
+        <div class="cs-pg-status">
+            {% include 'custom_orders/partials/status_badge.html' with req=badge.EXPIRED %}
+            <p>فروشنده در مهلت پاسخ نداده یا مهلت پرداخت تمام شده است. می‌توانید دوباره درخواست بدهید.</p>
+        </div>
+    </div>
+</section>
+
+
+<!-- قانون‌ها و نکته‌ها -->
+<section class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-grid cs-pg-grid-2">
+
+        <div class="cs-pg-card">
+            <span class="cs-pg-kicker">پیش از ثبت درخواست بدانید</span>
+            <h2 class="cs-pg-h2">قانون‌های مهم</h2>
+            <ul class="cs-pg-checks">
+                <li>از هر فروشگاه حداکثر <b>{{ rules.max_open_per_seller|fa }} درخواست باز</b> (منتظر پاسخ یا منتظر پرداخت) می‌توانید داشته باشید.</li>
+                <li>تا پیش از پرداخت هر وقت خواستید درخواست را لغو کنید؛ <b>بعد از پرداخت لغو ممکن نیست</b> و برای هر مشکلی باید از پشتیبانی کمک بگیرید.</li>
+                <li>درخواست ثبت‌شده ویرایش نمی‌شود؛ اگر چیزی را اشتباه نوشتید، تا پیش از پاسخ فروشنده لغو کنید و درخواست تازه بفرستید.</li>
+                <li>ظرفیت روز تحویل هنگام پذیرش فروشنده برای شما رزرو می‌شود و اگر پرداخت نکنید آزاد می‌شود.</li>
+                <li>عکس‌هایی که می‌فرستید خصوصی است: فقط شما، همان فروشنده و پشتیبانی چارسو آن‌ها را می‌بینید.</li>
+                <li>پرداخت فقط در خود سایت انجام می‌شود؛ فروشنده نباید بیرون از چارسو از شما پول بگیرد.</li>
+            </ul>
+        </div>
+
+        <div class="cs-pg-card">
+            <span class="cs-pg-kicker">پیشنهاد</span>
+            <h2 class="cs-pg-h2">نکته‌هایی برای یک درخواست خوب</h2>
+            <ul class="cs-pg-checks cs-pg-checks-tip">
+                <li>اندازه، رنگ، طعم، نوشته یا هر جزئیات دیگری را دقیق و کامل بنویسید.</li>
+                <li>اگر نمونه‌ای در ذهن دارید، عکسش را بفرستید؛ عکس خیلی از سؤال‌ها را جواب می‌دهد.</li>
+                <li>تاریخ تحویل را با کمی فاصله تا روز مراسم انتخاب کنید.</li>
+                <li>پیش از درخواست، امتیاز و نظرهای فروشگاه را ببینید.</li>
+                <li>توضیح فروشنده هنگام پذیرش را با دقت بخوانید؛ تاریخ تحویل قطعی ممکن است با تاریخ درخواستی شما فرق کند.</li>
+            </ul>
+        </div>
+
+    </div>
+</section>
+
+
+<!-- پرسش‌های پرتکرار -->
+<section class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">پرسش‌های پرتکرار</span>
+        <h2>شاید برای شما هم سؤال باشد</h2>
+    </div>
+
+    <div class="cs-pg-faq">
+        <details>
+            <summary>تا وقتی فروشنده جواب نداده، پولی از من کم می‌شود؟</summary>
+            <p>نه. پرداخت فقط بعد از پذیرش فروشنده و با تصمیم خودتان انجام می‌شود.</p>
+        </details>
+        <details>
+            <summary>اگر قیمت یا تاریخ اعلام‌شده را نخواهم چه کنم؟</summary>
+            <p>درخواست را پیش از پرداخت لغو کنید. اگر پرداخت هم نکنید، بعد از {{ rules.payment_hours|fa }} ساعت سفارش خودبه‌خود لغو می‌شود.</p>
+        </details>
+        <details>
+            <summary>اگر فروشنده جواب ندهد چه می‌شود؟</summary>
+            <p>بعد از {{ rules.response_hours|fa }} ساعت درخواست منقضی می‌شود و می‌توانید از همان فروشنده یا فروشنده‌ی دیگری دوباره درخواست بدهید.</p>
+        </details>
+        <details>
+            <summary>درخواست‌هایم را کجا ببینم؟</summary>
+            <p>
+                در «حساب کاربری ← <a href="{% url 'custom_orders:list' %}">سفارش‌های اختصاصی</a>».
+                بعد از پرداخت، سفارش در «سفارش‌های من» هم دیده می‌شود.
+            </p>
+        </details>
+        <details>
+            <summary>اگر محصولی که رسید با درخواستم فرق داشت؟</summary>
+            <p>
+                تا {{ rules.support_days|fa }} روز بعد از ارسال، از صفحه‌ی همان سفارش درخواست پشتیبانی بدهید و عکس بفرستید.
+                اگر حق با شما باشد، تمام یا بخشی از مبلغ برگردانده می‌شود.
+            </p>
+        </details>
+        <details>
+            <summary>چرا دکمه‌ی سفارش اختصاصی را برای یک محصول نمی‌بینم؟</summary>
+            <p>فروشنده‌ی آن محصول سفارش اختصاصی نمی‌پذیرد یا فعلاً سفارش نمی‌گیرد. محصولات یا فروشگاه‌های دیگر را ببینید.</p>
+        </details>
+    </div>
+</section>
+
+
+<!-- برای فروشندگان -->
+<section id="sellers" class="cs-pg-section" dir="rtl">
+    <div class="cs-pg-head">
+        <span class="cs-pg-kicker">برای فروشندگان</span>
+        <h2>سفارش اختصاصی بگیرید، بدون پیام‌های پراکنده</h2>
+        <p>درخواست، قیمت، تاریخ تحویل و پرداخت همه در یک جا ثبت می‌شود و قابل پیگیری است.</p>
+    </div>
+
+    <div class="cs-pg-card cs-pg-narrow">
+        <ol class="cs-pg-steps">
+            <li>
+                <h4>روشن کردن سفارش سفارشی برای محصول</h4>
+                <p>
+                    در «افزودن محصول»، مرحله‌ی «قیمت و موجودی»، گزینه‌ی «پذیرش سفارش سفارشی» را روشن کنید و نوع قیمت،
+                    مدت آماده‌سازی و ظرفیت تولید روزانه را بنویسید. حداقل و حداکثر تعداد هر سفارش اختیاری است.
+                </p>
+                <ul class="cs-pg-list">
+                    <li><b>قیمت توافقی:</b> خریدار فقط با درخواست اختصاصی سفارش می‌دهد و شما قیمت را هنگام پذیرش اعلام می‌کنید.</li>
+                    <li>
+                        <b>قیمت ثابت:</b> وقتی موجودی آماده نداشته باشید یا تمام شود، خریدار همین محصول را با همین قیمت پیش‌سفارش می‌دهد.
+                        اگر در «اطلاعات فروشگاه» پذیرش درخواست اختصاصی را روشن کنید، درخواست با طرح دلخواه خریدار هم برایتان می‌آید.
+                    </li>
+                </ul>
+            </li>
+            <li>
+                <h4>پاسخ تا {{ rules.response_hours|fa }} ساعت</h4>
+                <p>
+                    درخواست‌ها در بخش «سفارش اختصاصی» پنل فروشنده می‌آیند و با اعلان خبرتان می‌کنیم. تا {{ rules.response_hours|fa }} ساعت
+                    فرصت پاسخ دارید؛ بعد از آن درخواست منقضی می‌شود.
+                </p>
+            </li>
+            <li>
+                <h4>پذیرش یا رد</h4>
+                <p>
+                    برای پذیرش، تاریخ تحویل قطعی را انتخاب کنید (ظرفیت همان روز برای این سفارش رزرو می‌شود)، برای محصولات توافقی
+                    قیمت هر عدد را بنویسید و اگر خواستید توضیحی برای خریدار بگذارید. برای رد، یکی از دلیل‌های آماده را انتخاب کنید
+                    یا دلیل خودتان را بنویسید:
+                </p>
+                <div class="cs-pg-reasons">
+                    {% for reason in rules.rejection_reasons %}<span>{{ reason }}</span>{% endfor %}
+                </div>
+            </li>
+            <li>
+                <h4>بعد از پرداخت خریدار</h4>
+                <p>
+                    خریدار {{ rules.payment_hours|fa }} ساعت برای پرداخت فرصت دارد و اگر پرداخت نکند، ظرفیت رزروشده آزاد می‌شود.
+                    با پرداخت او، سفارش با وضعیت «پذیرفته‌شده» در «سفارش‌ها» می‌آید و آن را یکی‌یکی جلو می‌برید:
+                    در حال آماده‌سازی، آماده ارسال، ارسال شده.
+                </p>
+            </li>
+            <li>
+                <h4>درآمد</h4>
+                <p>
+                    سهم شما بعد از ارسال سفارش{% if rules.holding_days %} و گذشت {{ rules.holding_days|fa }} روز{% endif %}
+                    در «درآمد و تسویه» قابل تسویه می‌شود.
+                </p>
+            </li>
+        </ol>
+
+        <div class="cs-pg-actions cs-pg-actions-start">
+            {% if user.is_authenticated and user.is_seller %}
+                <a href="{% url 'custom_orders:seller_list' %}" class="cs-pg-btn cs-pg-btn-primary">درخواست‌های اختصاصی فروشگاه</a>
+                <a href="{% url 'seller_products' %}" class="cs-pg-btn cs-pg-btn-line">محصولات من</a>
+            {% else %}
+                <a href="{% url 'seller_signup' %}" class="cs-pg-btn cs-pg-btn-primary">فروشنده شوید</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+
+<!-- پشتیبانی -->
+<section class="cs-pg-section cs-pg-section-last" dir="rtl">
+    <div class="cs-pg-promo cs-pg-promo-dark cs-pg-narrow">
+        <div>
+            <h3>جواب سؤالتان را پیدا نکردید؟</h3>
+            <p>از بخش پشتیبانی برای ما بنویسید؛ پاسخ را در همان گفتگو می‌بینید.</p>
+        </div>
+        <div class="cs-pg-actions cs-pg-actions-start">
+            <a href="{% url 'disputes:new' %}" class="cs-pg-btn cs-pg-btn-gold">ارسال درخواست پشتیبانی</a>
+            {% if user.is_authenticated %}
+                <a href="{% url 'custom_orders:list' %}" class="cs-pg-btn cs-pg-btn-ghost">سفارش‌های اختصاصی من</a>
+            {% else %}
+                <a href="{% url 'home' %}#products" class="cs-pg-btn cs-pg-btn-ghost">دیدن محصولات</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+{% include 'partials/_footer.html' %}
+
+{% endblock %}

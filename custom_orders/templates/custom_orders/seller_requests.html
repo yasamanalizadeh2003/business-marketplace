@@ -2,7 +2,7 @@
 {% load price_tags jalali %}
 
 {% block page_title %}سفارش‌های اختصاصی{% endblock %}
-{% block page_subtitle %}درخواست‌های خریداران را بررسی کنید؛ با پذیرش شما سفارش برای پرداخت خریدار ساخته می‌شود.{% endblock %}
+{% block page_subtitle %}درخواست‌های خریداران را بررسی کنید؛ با پذیرش شما سفارش برای پرداخت خریدار ساخته می‌شود. <a href="{% url 'custom_orders:guide' %}#sellers" class="font-bold text-gold underline">راهنما</a>{% endblock %}
 
 {% block panel_content %}
 
@@ -72,6 +72,9 @@
       <p class="font-bold text-ink">درخواستی در این بخش نیست.</p>
       <p class="mt-2 text-sm leading-7 text-muted">
         خریداران برای محصولات «سفارشی» شما (پیش‌سفارش با قیمت توافقی، یا قیمت ثابت وقتی «پذیرش سفارش اختصاصی» روشن است) درخواست می‌فرستند.
+      </p>
+      <p class="mt-4">
+        <a href="{% url 'custom_orders:guide' %}#sellers" class="cs-guide-link">راهنمای سفارش اختصاصی برای فروشندگان</a>
       </p>
     </div>
   {% endif %}

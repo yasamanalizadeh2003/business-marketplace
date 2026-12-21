@@ -30,6 +30,9 @@
             {% endif %}
         </p>
     {% endif %}
+    <p class="mt-2">
+        <a href="{% url 'custom_orders:guide' %}" class="cs-guide-link">سفارش اختصاصی چطور کار می‌کند؟</a>
+    </p>
 {% else %}
     <p class="text-sm text-red-600">{{ custom_options.reason }}</p>
 {% endif %}

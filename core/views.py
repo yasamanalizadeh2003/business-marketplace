@@ -365,3 +365,13 @@ def home(request):
             'total_sellers': total_sellers,
         },
     )
+
+
+def about(request):
+    """صفحه‌ی «درباره ما»؛ مهلت پشتیبانی از همان تنظیمی خوانده می‌شود که قانون را اجرا می‌کند."""
+
+    from disputes.services import dispute_window_days
+
+    return render(request, 'core/about.html', {
+        'support_days': dispute_window_days(),
+    })

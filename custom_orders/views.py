@@ -19,6 +19,7 @@ from custom_orders.services import (
     accept_request,
     cancel_request,
     custom_order_options,
+    guide_rules,
     request_allowance,
     reject_request,
     submit_request,
@@ -28,6 +29,19 @@ from products.models import Product
 from sellers.decorators import seller_required
 
 S = CustomOrderRequest.Status
+
+
+# نمونه‌ی هر وضعیت برای نشان‌دادن همان برچسب‌های رنگی فهرست درخواست‌ها در راهنما
+STATUS_SAMPLES = {code: {'status': code} for code in S.values}
+
+
+def guide(request):
+    """راهنمای سفارش اختصاصی برای همه (بدون نیاز به ورود)."""
+
+    return render(request, 'custom_orders/guide.html', {
+        'rules': guide_rules(),
+        'badge': STATUS_SAMPLES,
+    })
 
 
 def _apply_service_error(form, exc):

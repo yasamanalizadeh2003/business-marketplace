@@ -5,6 +5,9 @@ from custom_orders import views
 app_name = 'custom_orders'
 
 urlpatterns = [
+    # راهنمای عمومی
+    path('guide/', views.guide, name='guide'),
+
     # خریدار
     path('', views.my_requests, name='list'),
     path('new/<int:product_id>/', views.request_create, name='create'),

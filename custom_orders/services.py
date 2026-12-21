@@ -194,6 +194,30 @@ def custom_order_options(product, today=None):
     return options
 
 
+def guide_rules():
+    """
+    عددهای «راهنمای سفارش اختصاصی»؛ از همان تنظیم‌ها و ثابت‌هایی خوانده می‌شوند که
+    قانون‌ها را اجرا می‌کنند تا راهنما با رفتار واقعی سایت یکی بماند.
+    """
+
+    from disputes.services import dispute_window_days
+    from finance.services import holding_days
+
+    return {
+        'response_hours': _setting('CUSTOM_ORDER_SELLER_RESPONSE_HOURS', 24),
+        'payment_hours': _setting('CUSTOM_ORDER_PAYMENT_HOURS', 24),
+        'max_lead_days': _setting('CUSTOM_ORDER_MAX_LEAD_DAYS', 60),
+        'max_open_per_seller': _setting('CUSTOM_ORDER_MAX_OPEN_PER_SELLER', 3),
+        'min_description': MIN_DESCRIPTION,
+        'max_description': MAX_DESCRIPTION,
+        'max_images': MAX_IMAGES,
+        'max_image_mb': MAX_IMAGE_BYTES // (1024 * 1024),
+        'support_days': dispute_window_days(),
+        'holding_days': holding_days(),
+        'rejection_reasons': REJECTION_REASONS,
+    }
+
+
 # --------------------------------------------------
 # تاریخچه و اعلان‌ها
 # --------------------------------------------------

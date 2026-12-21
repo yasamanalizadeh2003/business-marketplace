@@ -69,13 +69,13 @@
                     </li>
 
                     <li>
-                        <a href="#" class="transition hover:text-[#E8BD62]">
+                        <a href="{% url 'home' %}#products" class="transition hover:text-[#E8BD62]">
                             همه محصولات
                         </a>
                     </li>
 
                     <li>
-                        <a href="#" class="transition hover:text-[#E8BD62]">
+                        <a href="{% url 'about' %}" class="transition hover:text-[#E8BD62]">
                             درباره چارسو
                         </a>
                     </li>
@@ -97,6 +97,12 @@
                 </h3>
 
                 <ul class="space-y-4 text-sm text-white/70">
+
+                    <li>
+                        <a href="{% url 'custom_orders:guide' %}" class="transition hover:text-[#E8BD62]">
+                            راهنمای سفارش اختصاصی
+                        </a>
+                    </li>
 
                     <li>
                         <a href="#" class="transition hover:text-[#E8BD62]">

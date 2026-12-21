@@ -1011,3 +1011,726 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
 }
 
 .cs-notif-list form + form { border-top: 1px solid var(--cs-line); }
+
+/* ==========================================================
+   صفحه‌های محتوایی: «درباره ما» و «راهنمای سفارش اختصاصی»
+   (پیشوند cs-pg تا با کارت‌های محصول و بقیه‌ی کلاس‌ها قاطی نشود)
+   ========================================================== */
+
+.cs-pg-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--cs-primary);
+  color: #fff;
+  border-radius: 0 0 40px 40px;
+}
+
+.cs-pg-hero::before,
+.cs-pg-promo-dark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--cs-gold) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.cs-pg-hero::after {
+  content: '';
+  position: absolute;
+  top: -7rem;
+  inset-inline-start: -8rem;
+  width: 24rem;
+  height: 24rem;
+  border-radius: 999px;
+  background: rgba(232, 189, 98, 0.16);
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.cs-pg-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 3.25rem 1.25rem 3.75rem;
+  text-align: center;
+}
+
+.cs-pg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid rgba(232, 189, 98, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cs-gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.4rem 1rem;
+}
+
+.cs-pg-hero h1 {
+  margin-top: 1.25rem;
+  text-wrap: balance;
+  font-size: clamp(1.55rem, 4.4vw, 2.6rem);
+  font-weight: 900;
+  line-height: 1.75;
+}
+
+.cs-pg-hero h1 em {
+  color: var(--cs-gold);
+  font-style: normal;
+}
+
+.cs-pg-hero p {
+  max-width: 40rem;
+  margin: 0.9rem auto 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+  line-height: 2.1;
+}
+
+.cs-pg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.9rem;
+}
+
+.cs-pg-actions-start { justify-content: flex-start; margin-top: 1.25rem; }
+
+.cs-pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 0.75rem 1.5rem;
+  text-align: center;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
+}
+
+.cs-pg-btn:hover { transform: translateY(-1px); }
+.cs-pg-btn-gold { background: var(--cs-gold); color: var(--cs-primary-dark); }
+.cs-pg-btn-gold:hover { background: #fff; }
+.cs-pg-btn-ghost { border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+.cs-pg-btn-ghost:hover { border-color: var(--cs-gold); color: var(--cs-gold); }
+.cs-pg-btn-primary { background: var(--cs-primary); color: #fff; }
+.cs-pg-btn-primary:hover { background: var(--cs-primary-dark); }
+.cs-pg-btn-line { border-color: var(--cs-sand); background: #fff; color: var(--cs-ink); }
+.cs-pg-btn-line:hover { border-color: var(--cs-primary); color: var(--cs-primary); }
+
+.cs-pg-section {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 3.5rem 1rem 0;
+  scroll-margin-top: 5.5rem;
+}
+
+.cs-pg-section-last { padding-bottom: 3.5rem; }
+
+.cs-pg-head {
+  max-width: 42rem;
+  margin: 0 auto 2rem;
+  text-align: center;
+}
+
+.cs-pg-kicker {
+  color: var(--cs-primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.cs-pg-kicker::before {
+  content: '✦ ';
+  color: var(--cs-gold);
+}
+
+.cs-pg-head h2,
+.cs-pg-h2 {
+  margin-top: 0.35rem;
+  text-wrap: balance;
+  color: var(--cs-ink);
+  font-size: clamp(1.3rem, 2.8vw, 1.75rem);
+  font-weight: 900;
+  line-height: 1.8;
+}
+
+.cs-pg-head p {
+  margin-top: 0.5rem;
+  color: var(--cs-muted);
+  font-size: 0.92rem;
+  line-height: 2.05;
+}
+
+.cs-pg-prose p {
+  color: #4A423C;
+  font-size: 0.95rem;
+  line-height: 2.15;
+}
+
+.cs-pg-prose p + p { margin-top: 0.9rem; }
+.cs-pg-h2 + .cs-pg-prose { margin-top: 1rem; }
+
+.cs-pg-card {
+  border: 1px solid var(--cs-line);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(43, 38, 34, 0.04);
+  padding: 1.4rem;
+}
+
+.cs-pg-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.cs-pg-narrow {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.cs-pg-card > .cs-pg-h2 {
+  margin-bottom: 1rem;
+  font-size: clamp(1.15rem, 2.2vw, 1.35rem);
+}
+.cs-pg-card > .cs-pg-steps:first-child { margin-top: 0; }
+.cs-pg-promo .cs-pg-actions { margin-top: 0; }
+
+.cs-pg-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--cs-ink);
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.cs-pg-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 16px;
+  background: #FBE5E3;
+  color: var(--cs-primary);
+}
+
+.cs-pg-icon svg { width: 1.35rem; height: 1.35rem; }
+.cs-pg-icon-gold { background: var(--cs-gold-soft); }
+
+/* داستان و اسم چارسو */
+.cs-pg-name {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #F1DFB5;
+  border-radius: 28px;
+  background: var(--cs-gold-soft);
+  padding: 1.75rem;
+}
+
+.cs-pg-name-letter {
+  position: absolute;
+  bottom: -3rem;
+  inset-inline-end: -0.25rem;
+  color: rgba(121, 15, 41, 0.07);
+  font-size: 11rem;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cs-pg-name h3 {
+  color: var(--cs-primary);
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.cs-pg-name p {
+  position: relative;
+  margin-top: 0.75rem;
+  color: var(--cs-ink);
+  font-size: 0.93rem;
+  line-height: 2.1;
+}
+
+/* مرحله‌های شماره‌دار کوتاه */
+.cs-pg-steps {
+  display: grid;
+  gap: 1.1rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: cs-pg-step;
+}
+
+.cs-pg-steps > li {
+  position: relative;
+  min-height: 2.25rem;
+  padding-inline-start: 3rem;
+  counter-increment: cs-pg-step;
+}
+
+.cs-pg-steps > li::before {
+  content: counter(cs-pg-step, persian);
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  background: var(--cs-gold-soft);
+  color: var(--cs-primary);
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.cs-pg-steps h4 {
+  color: var(--cs-ink);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.cs-pg-steps p {
+  margin-top: 0.2rem;
+  color: var(--cs-muted);
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+.cs-pg-steps a,
+.cs-pg-timeline a,
+.cs-pg-faq a,
+.cs-pg-list a {
+  color: var(--cs-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* کارت‌های ویژگی (اعتماد) */
+.cs-pg-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.cs-pg-feature h3 {
+  color: var(--cs-ink);
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.cs-pg-feature p {
+  margin-top: 0.35rem;
+  color: var(--cs-muted);
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+/* کادرهای دعوت به اقدام */
+.cs-pg-promo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 1.75rem;
+}
+
+.cs-pg-promo > * { position: relative; }
+
+.cs-pg-promo h3 {
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.8;
+}
+
+.cs-pg-promo p {
+  margin-top: 0.4rem;
+  font-size: 0.92rem;
+  line-height: 2;
+}
+
+.cs-pg-promo-dark { background: var(--cs-primary); color: #fff; }
+.cs-pg-promo-dark h3 { color: var(--cs-gold); }
+.cs-pg-promo-dark p { color: rgba(255, 255, 255, 0.82); }
+.cs-pg-promo-light { border: 1px solid var(--cs-line); background: #fff; }
+.cs-pg-promo-light h3 { color: var(--cs-ink); }
+.cs-pg-promo-light p { color: var(--cs-muted); }
+
+/* راهنما: نمونه‌ها و یادداشت */
+.cs-pg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.cs-pg-chip {
+  border: 1px solid var(--cs-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--cs-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.45rem 0.95rem;
+}
+
+.cs-pg-note {
+  margin-top: 1.5rem;
+  text-align: start;
+  border-radius: 18px;
+  border-inline-start: 4px solid var(--cs-gold);
+  background: var(--cs-gold-soft);
+  color: var(--cs-ink);
+  font-size: 0.9rem;
+  line-height: 2;
+  padding: 0.9rem 1.2rem;
+}
+
+/* راهنما: سه راه سفارش */
+.cs-pg-way {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.cs-pg-way-featured {
+  border: 2px solid var(--cs-primary);
+  box-shadow: 0 18px 40px -24px rgba(121, 15, 41, 0.45);
+}
+
+.cs-pg-way-badge {
+  position: absolute;
+  top: -0.8rem;
+  inset-inline-start: 1.25rem;
+  border-radius: 999px;
+  background: var(--cs-primary);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.25rem 0.75rem;
+}
+
+.cs-pg-way-tag {
+  align-self: flex-start;
+  border-radius: 999px;
+  background: var(--cs-cream);
+  color: var(--cs-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.25rem 0.75rem;
+}
+
+.cs-pg-way h3 {
+  margin-top: 0.85rem;
+  color: var(--cs-ink);
+  font-size: 1.08rem;
+  font-weight: 900;
+}
+
+.cs-pg-way > p {
+  margin-top: 0.4rem;
+  margin-bottom: 1rem;
+  color: var(--cs-muted);
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+.cs-pg-facts {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: auto;
+  border-top: 1px dashed var(--cs-sand);
+  padding-top: 0.9rem;
+}
+
+
+.cs-pg-facts div {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  line-height: 1.85;
+}
+
+.cs-pg-facts dt { color: var(--cs-muted); }
+.cs-pg-facts dd { color: var(--cs-ink); font-weight: 700; }
+
+/* راهنما: مسیر قدم‌به‌قدم */
+.cs-pg-timeline {
+  display: grid;
+  gap: 1rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  counter-reset: cs-pg-tl;
+}
+
+.cs-pg-timeline > li {
+  position: relative;
+  padding-inline-start: 3.4rem;
+  counter-increment: cs-pg-tl;
+}
+
+.cs-pg-timeline > li::before {
+  content: counter(cs-pg-tl, persian);
+  position: absolute;
+  z-index: 1;
+  top: 1rem;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 4px solid var(--cs-cream);
+  border-radius: 999px;
+  background: var(--cs-primary);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.cs-pg-timeline > li::after {
+  content: '';
+  position: absolute;
+  top: 3.5rem;
+  bottom: -1rem;
+  inset-inline-start: calc(1.25rem - 1px);
+  width: 2px;
+  background: var(--cs-sand);
+}
+
+.cs-pg-timeline > li:last-child::after { display: none; }
+
+.cs-pg-timeline h3 {
+  color: var(--cs-ink);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.cs-pg-timeline p {
+  margin-top: 0.4rem;
+  color: #5B524B;
+  font-size: 0.9rem;
+  line-height: 2;
+}
+
+.cs-pg-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-pg-list li {
+  position: relative;
+  padding-inline-start: 1.1rem;
+  color: #5B524B;
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+.cs-pg-list li::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  inset-inline-start: 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--cs-gold);
+}
+
+.cs-pg-list b { color: var(--cs-ink); }
+
+/* راهنما: وضعیت‌های درخواست */
+.cs-pg-status {
+  display: grid;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--cs-line);
+  padding: 0.95rem 0;
+}
+
+.cs-pg-status:first-child { padding-top: 0; }
+.cs-pg-status:last-child { border-bottom: 0; padding-bottom: 0; }
+.cs-pg-status > span:first-child { justify-self: start; }
+
+.cs-pg-status p {
+  color: #5B524B;
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+/* راهنما: فهرست تیک‌دار قانون‌ها و نکته‌ها */
+.cs-pg-checks {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-pg-checks li {
+  position: relative;
+  padding-inline-start: 2.1rem;
+  color: #4A423C;
+  font-size: 0.9rem;
+  line-height: 2;
+}
+
+.cs-pg-checks li::before {
+  content: '✓';
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  background: #E9F6EC;
+  color: #1F7A3A;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.cs-pg-checks-tip li::before {
+  content: '★';
+  background: var(--cs-gold-soft);
+  color: #B7832A;
+}
+
+.cs-pg-checks b { color: var(--cs-ink); }
+
+/* راهنما: پرسش‌های پرتکرار */
+.cs-pg-faq {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+.cs-pg-faq details {
+  border: 1px solid var(--cs-line);
+  border-radius: 18px;
+  background: #fff;
+  transition: border-color 0.2s;
+}
+
+.cs-pg-faq details[open] { border-color: var(--cs-sand); }
+
+.cs-pg-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--cs-ink);
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.9;
+  list-style: none;
+  padding: 0.95rem 1.25rem;
+}
+
+.cs-pg-faq summary::-webkit-details-marker { display: none; }
+
+.cs-pg-faq summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  background: var(--cs-chevron) center / contain no-repeat;
+  transition: transform 0.2s;
+}
+
+.cs-pg-faq details[open] summary { color: var(--cs-primary); }
+.cs-pg-faq details[open] summary::after {
+  background-image: var(--cs-chevron-active);
+  transform: rotate(180deg);
+}
+
+.cs-pg-faq details p {
+  color: #5B524B;
+  font-size: 0.9rem;
+  line-height: 2;
+  padding: 0 1.25rem 1.1rem;
+}
+
+/* راهنما: دلیل‌های آماده‌ی رد */
+.cs-pg-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+
+.cs-pg-reasons span {
+  border: 1px solid var(--cs-line);
+  border-radius: 12px;
+  background: var(--cs-cream);
+  color: var(--cs-ink);
+  font-size: 0.8rem;
+  line-height: 1.8;
+  padding: 0.3rem 0.7rem;
+}
+
+/* لینک کوچک راهنما کنار دکمه‌ها و فرم‌ها */
+.cs-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--cs-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cs-guide-link:hover { color: var(--cs-primary-dark); }
+
+@media (min-width: 640px) {
+  .cs-pg-section { padding-inline: 1.5rem; }
+}
+
+@media (min-width: 768px) {
+  .cs-pg-hero { border-radius: 0 0 64px 64px; }
+  .cs-pg-hero-inner { padding: 4.5rem 1.5rem 5rem; }
+  .cs-pg-card { padding: 1.75rem; }
+  .cs-pg-grid { gap: 1.25rem; }
+  .cs-pg-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-pg-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cs-pg-grid-story {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 2.5rem;
+  }
+  .cs-pg-promo { padding: 2rem; }
+  .cs-pg-status {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cs-pg-section { padding: 4.5rem 2rem 0; }
+  .cs-pg-section-last { padding-bottom: 4.5rem; }
+}
