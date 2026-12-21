@@ -3,7 +3,7 @@
 
 {% block title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
 {% block page_title %}درخواست اختصاصی #{{ req.pk }}{% endblock %}
-{% block page_subtitle %}{{ req.product_title }} از {{ req.seller.shop_name }}{% endblock %}
+{% block page_subtitle %}{{ req.product_title }} از {{ req.seller.shop_name|shop }}{% endblock %}
 
 {% block panel_content %}
 <div>
@@ -17,7 +17,7 @@
                     <h2 class="text-lg font-extrabold text-ink">جزئیات درخواست</h2>
                     <p class="mt-1 text-sm text-muted">
                         {{ req.product_title }} از
-                        <a href="{{ req.seller.get_absolute_url }}" class="font-semibold text-ink hover:text-primary">{{ req.seller.shop_name }}</a>
+                        <a href="{{ req.seller.get_absolute_url }}" class="font-semibold text-ink hover:text-primary">{{ req.seller.shop_name|shop }}</a>
                     </p>
                 </div>
                 {% include 'custom_orders/partials/status_badge.html' %}

@@ -125,7 +125,7 @@ class SellerOrderAdmin(admin.ModelAdmin):
     )
     list_filter = ('status', NeedsRefundFilter, 'created_at')
     search_fields = ('shop_name', 'contact_phone', 'order__id')
-    readonly_fields = ('created_at', 'updated_at', 'shipped_at', 'delivered_at')
+    readonly_fields = ('created_at', 'updated_at', 'shipped_at')
     inlines = [OrderItemInline, SellerOrderStatusHistoryInline]
 
 

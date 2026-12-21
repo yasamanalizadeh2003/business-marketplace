@@ -53,7 +53,7 @@
 
                                 <p class="mt-2 text-sm text-[#8A817A]">
                                     فروشگاه:
-                                    <a href="{{ item.variant.product.seller.get_absolute_url }}" class="hover:text-[#790F29] hover:underline">{{ item.variant.product.seller.shop_name }}</a>
+                                    <a href="{{ item.variant.product.seller.get_absolute_url }}" class="hover:text-[#790F29] hover:underline">{{ item.variant.product.seller.shop_name|shop }}</a>
                                 </p>
 
                                 <span class="mt-3 inline-flex rounded-full bg-[#F8EFE8] px-3 py-1 text-xs font-medium text-[#790F29]">

@@ -103,6 +103,57 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
     except CustomerAddress.DoesNotExist:
         raise ValidationError('آدرس انتخاب‌شده معتبر نیست.')
 
+    lines = [
+        OrderLine(
+            variant_id=item.variant_id,
+            supply_type=item.supply_type,
+            quantity=item.quantity,
+            gift_packaging=item.gift_packaging,
+        )
+        for item in cart_items
+    ]
+
+    order = build_order(user, address, lines, shipping_methods, customer_note)
+
+    # پاک‌کردن سبد فقط پس از ایجاد کامل سفارش
+    cart.items.all().delete()
+
+    return order
+
+
+@dataclass
+class OrderLine:
+    """یک قلم سفارش: از سبد خرید یا از فرم ثبت سفارش در پنل مدیریت."""
+
+    variant_id: int
+    supply_type: str
+    quantity: int
+    gift_packaging: bool = False
+
+
+def build_order(
+    user,
+    address,
+    lines,
+    shipping_methods,
+    customer_note='',
+    *,
+    created_by=None,
+    payment_minutes=PAYMENT_TIMEOUT_MINUTES,
+):
+    """
+    ساخت سفارش «در انتظار پرداخت» و رزرو موجودی یا ظرفیت پیش‌سفارش.
+    باید داخل تراکنش صدا زده شود؛ address باید قفل‌شده و متعلق به user باشد.
+    """
+
+    if not lines:
+        raise ValidationError('سفارش هیچ قلمی ندارد.')
+
+    if not (address.postal_code or '').strip():
+        raise ValidationError(
+            'کد پستی آدرس انتخاب‌شده ثبت نشده است؛ اول آدرس را ویرایش کنید و کد پستی را بنویسید.'
+        )
+
     try:
         setting = PlatformSetting.objects.select_for_update().get(
             singleton_key=1
@@ -114,7 +165,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
 
     commission_rate = setting.commission_rate
 
-    variant_ids = {item.variant_id for item in cart_items}
+    variant_ids = {line.variant_id for line in lines}
 
     variants = list(
         ProductVariant.objects
@@ -127,7 +178,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
     variant_map = {variant.pk: variant for variant in variants}
 
     if len(variant_map) != len(variant_ids):
-        raise ValidationError('یکی از تنوع‌های سبد خرید پیدا نشد.')
+        raise ValidationError('یکی از تنوع‌های سفارش پیدا نشد.')
 
     seller_ids = {
         variant.product.seller_id
@@ -152,11 +203,11 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
 
     today = timezone.localdate()
     now = timezone.now()
-    expires_at = now + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
+    expires_at = now + timedelta(minutes=payment_minutes)
 
     # اعتبارسنجی محصولات و قفل موجودی یا ظرفیت
-    for cart_item in cart_items:
-        variant = variant_map[cart_item.variant_id]
+    for key, line in enumerate(lines):
+        variant = variant_map[line.variant_id]
         product = variant.product
         category = product.category
         seller = seller_map[product.seller_id]
@@ -185,12 +236,12 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 f'فروشگاه «{seller.shop_name}» در حال حاضر سفارش نمی‌پذیرد.'
             )
 
-        quantity = cart_item.quantity
+        quantity = line.quantity
 
         if quantity < 1:
-            raise ValidationError('تعداد یکی از اقلام سبد نامعتبر است.')
+            raise ValidationError('تعداد یکی از اقلام سفارش نامعتبر است.')
 
-        if cart_item.supply_type == CartItem.SupplyType.STOCK:
+        if line.supply_type == CartItem.SupplyType.STOCK:
             if not variant.has_stock:
                 raise ValidationError(
                     f'محصول «{product.title}» موجودی آماده ندارد.'
@@ -213,9 +264,9 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 )
 
             unit_price = variant.stock_price
-            inventory_map[cart_item.pk] = inventory
+            inventory_map[key] = inventory
 
-        elif cart_item.supply_type == CartItem.SupplyType.PREORDER:
+        elif line.supply_type == CartItem.SupplyType.PREORDER:
             if not variant.accepts_preorders:
                 raise ValidationError(
                     f'محصول «{product.title}» پیش‌سفارش نمی‌پذیرد.'
@@ -264,7 +315,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                 )
 
             unit_price = variant.preorder_price
-            capacity_map[cart_item.pk] = capacity
+            capacity_map[key] = capacity
 
         else:
             raise ValidationError('نوع عرضه یکی از اقلام نامعتبر است.')
@@ -277,15 +328,15 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
         # بسته‌بندی هدیه فقط وقتی حساب می‌شود که محصول هنوز آن را ارائه کند؛
         # همان قاعده‌ای که سبد خرید برای نمایش مبلغ استفاده می‌کند.
         gift_packaging = bool(
-            cart_item.gift_packaging and product.supports_gift_packaging
+            line.gift_packaging and product.supports_gift_packaging
         )
         gift_fee = product.gift_packaging_fee if gift_packaging else 0
 
         grouped_items[seller.pk].append({
-            'cart_item': cart_item,
+            'key': key,
             'variant': variant,
             'seller': seller,
-            'supply_type': cart_item.supply_type,
+            'supply_type': line.supply_type,
             'quantity': quantity,
             'unit_price': unit_price,
             'total_price': unit_price * quantity,
@@ -323,7 +374,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
             )
         except ShippingMethod.DoesNotExist:
             raise ValidationError(
-                f'روش ارسال انتخاب‌شده برای «{seller.shop_name}» معتبر نیست.'
+                f'روش ارسال انتخاب‌شده برای فروشگاه «{seller.shop_name}» معتبر نیست.'
             )
 
         # کمیسیون فقط از مبلغ کالاها گرفته می‌شود؛ هزینه ارسال و بسته‌بندی هدیه
@@ -386,7 +437,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
         )
 
         for item_data in data['items']:
-            cart_item = item_data['cart_item']
+            key = item_data['key']
             variant = item_data['variant']
             quantity = item_data['quantity']
 
@@ -411,7 +462,7 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
             )
 
             if item_data['supply_type'] == CartItem.SupplyType.STOCK:
-                inventory = inventory_map[cart_item.pk]
+                inventory = inventory_map[key]
 
                 stock_before = inventory.stock_quantity
                 reserved_before = inventory.reserved_quantity
@@ -440,11 +491,11 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                     reserved_before=reserved_before,
                     reserved_after=reserved_after,
                     reason=f'رزرو برای سفارش #{order.pk}',
-                    created_by=user,
+                    created_by=created_by or user,
                 )
 
             else:
-                capacity = capacity_map[cart_item.pk]
+                capacity = capacity_map[key]
                 capacity.reserved_quantity += quantity
                 capacity.save(update_fields=[
                     'reserved_quantity',
@@ -457,9 +508,6 @@ def create_order(user, address_id, shipping_methods, customer_note=''):
                     quantity=quantity,
                     expires_at=expires_at,
                 )
-
-    # پاک‌کردن سبد فقط پس از ایجاد کامل سفارش
-    cart.items.all().delete()
 
     return order
 

@@ -1,0 +1,16 @@
+{% extends "sellers/panel_base.html" %}
+
+{% block page_title %}درخواست پشتیبانی{% endblock %}
+{% block page_subtitle %}پشتیبانی چارسو پاسخ را در همین بخش برایتان می‌نویسد.{% endblock %}
+
+{% block panel_content %}
+<div class="max-w-3xl space-y-4">
+  <a href="{% url 'disputes:seller_list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← پشتیبانی فروشگاه</a>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">درخواست تازه</h2>
+    <p class="mt-1 mb-5 text-sm text-muted">اگر درباره‌ی سفارش خاصی است، شماره‌ی سفارش را در توضیح بنویسید.</p>
+    {% include 'disputes/partials/request_form.html' %}
+  </section>
+</div>
+{% endblock %}

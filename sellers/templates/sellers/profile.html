@@ -227,7 +227,7 @@
   <div x-show="open" x-cloak class="mt-5 border-t border-line pt-5">
     {% if open_orders_count %}
       <p class="rounded-2xl bg-amber-50 p-3 text-sm leading-7 text-amber-700">
-        شما {{ open_orders_count }} سفارش باز دارید. تا وقتی این سفارش‌ها تحویل، رد یا لغو نشده‌اند، امکان غیرفعال کردن حساب وجود ندارد.
+        شما {{ open_orders_count }} سفارش باز دارید. تا وقتی این سفارش‌ها ارسال، رد یا لغو نشده‌اند، امکان غیرفعال کردن حساب وجود ندارد.
       </p>
     {% else %}
       <form method="post" action="{% url 'seller_deactivate' %}" class="space-y-3">

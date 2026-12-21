@@ -7,6 +7,9 @@
 
 {% block panel_content %}
 
+{% url 'staff:seller_create' as add_url %}
+{% include "staff_panel/partials/add_button.html" with url=add_url label="افزودن فروشنده" hint="فروشگاه را خودتان ثبت کنید؛ همان لحظه تأییدشده است." %}
+
 {% include "staff_panel/partials/tabs.html" %}
 {% include "staff_panel/partials/search.html" with placeholder="نام فروشگاه، موبایل، کد ملی یا نام صاحب فروشگاه" %}
 
@@ -28,7 +31,7 @@
           {% for seller in sellers %}
             <tr class="transition hover:bg-cream/50">
               <td class="px-4 py-3">
-                <a href="{% url 'staff:seller_detail' seller.pk %}" class="font-bold text-ink transition hover:text-primary">{{ seller.shop_name }}</a>
+                <a href="{% url 'staff:seller_detail' seller.pk %}" class="font-bold text-ink transition hover:text-primary">{{ seller.shop_name|shop }}</a>
               </td>
               <td class="px-4 py-3">
                 <p class="text-ink">{{ seller.user.get_full_name|default:"—" }}</p>

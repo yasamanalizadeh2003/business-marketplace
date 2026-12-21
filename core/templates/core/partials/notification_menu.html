@@ -1,0 +1,33 @@
+{% load jalali %}
+{# محتوای منوی کشویی زنگوله‌ی هدر؛ با fetch بارگذاری می‌شود (core/notification_menu.js). #}
+<div class="cs-notif-head">
+    <p class="cs-notif-title">اعلان‌ها{% if unread_count %} <span data-notif-unread>{{ unread_count }} خوانده‌نشده</span>{% endif %}</p>
+    {% if unread_count %}
+        <button type="button" class="cs-notif-readall" data-notif-readall data-url="{% url 'notifications:read_all' %}">خواندن همه</button>
+    {% endif %}
+</div>
+
+{% if notifications %}
+    <div class="cs-notif-list">
+        {% for notification in notifications %}
+            <form method="post" action="{% url 'notifications:open' notification.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="cs-notif-item{% if not notification.is_read %} is-unread{% endif %}">
+                    <span class="cs-notif-dot" aria-hidden="true"></span>
+                    <span class="cs-notif-text">
+                        <span class="cs-notif-item-title">{{ notification.title }}</span>
+                        {% if notification.message %}<span class="cs-notif-item-message">{{ notification.message|truncatechars:110 }}</span>{% endif %}
+                        <span class="cs-notif-item-meta">{{ notification.created_at|jdatetime }} · {{ notification.get_audience_display }}</span>
+                    </span>
+                </button>
+            </form>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="cs-notif-empty">
+        <p class="font-bold text-ink">اعلانی ندارید.</p>
+        <p class="mt-1 text-xs text-muted">تغییرات سفارش‌ها و حساب شما اینجا نمایش داده می‌شود.</p>
+    </div>
+{% endif %}
+
+<a href="{% url 'notifications:list' %}" class="cs-notif-all">مشاهده‌ی همه‌ی اعلان‌ها ←</a>

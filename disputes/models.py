@@ -10,37 +10,60 @@ from custom_orders.storage import PrivateStorage
 
 
 class Dispute(models.Model):
-    """اعتراض خریدار به یک سفارش فروشنده؛ مدیر رسیدگی و تصمیم‌گیری می‌کند."""
+    """
+    درخواست پشتیبانی.
+
+    خریدار درباره‌ی یکی از سفارش‌هایش یا موضوعی کلی، و فروشنده درباره‌ی فروشگاهش
+    با پشتیبانی چارسو گفتگو می‌کند. در درخواستِ مربوط به سفارش، فروشنده‌ی همان
+    سفارش هم گفتگو را می‌بیند و پاسخ می‌دهد و مدیر می‌تواند بازپرداخت ثبت کند یا
+    سفارش را لغو کند. (نام مدل و جدول از نسخه‌ی قبلی، «اعتراض»، مانده است.)
+    """
 
     class Reason(models.TextChoices):
-        NOT_DELIVERED = 'NOT_DELIVERED', 'سفارش به دستم نرسیده یا دیر شده'
+        # مشکل یک سفارش (درخواست خریدار درباره‌ی سفارشش)
+        NOT_DELIVERED = 'NOT_DELIVERED', 'سفارش نرسیده یا دیر شده'
         DAMAGED = 'DAMAGED', 'کالا آسیب‌دیده رسیده'
         NOT_AS_DESCRIBED = 'NOT_AS_DESCRIBED', 'کالا با توضیحات یا سفارش من مطابقت ندارد'
         WRONG_ITEM = 'WRONG_ITEM', 'کالای اشتباه یا ناقص ارسال شده'
+        ORDER_CHANGE = 'ORDER_CHANGE', 'تغییر یا لغو سفارش'
+        # موضوع‌های کلی
+        PAYMENT = 'PAYMENT', 'پرداخت و بازپرداخت'
+        PAYOUT = 'PAYOUT', 'درآمد و تسویه'
+        SHOP = 'SHOP', 'فروشگاه و محصولات'
+        ACCOUNT = 'ACCOUNT', 'حساب کاربری'
+        SUGGESTION = 'SUGGESTION', 'پیشنهاد یا انتقاد'
         OTHER = 'OTHER', 'سایر'
 
     class Status(models.TextChoices):
-        OPEN = 'OPEN', 'در حال رسیدگی'
-        RESOLVED_BUYER = 'RESOLVED_BUYER', 'به نفع خریدار بسته شد'
-        RESOLVED_SELLER = 'RESOLVED_SELLER', 'به نفع فروشنده بسته شد'
-        WITHDRAWN = 'WITHDRAWN', 'خریدار پس گرفت'
+        OPEN = 'OPEN', 'در حال پیگیری'
+        CLOSED = 'CLOSED', 'بسته شد'
+        WITHDRAWN = 'WITHDRAWN', 'بسته‌شده توسط کاربر'
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name='disputes',
-        verbose_name='خریدار',
+        verbose_name='کاربر',
+    )
+
+    from_seller = models.BooleanField(
+        default=False,
+        verbose_name='از طرف فروشنده',
+        help_text='درخواستی که فروشنده از پنل فروشندگی فرستاده است.',
     )
 
     seller_order = models.ForeignKey(
         'orders.SellerOrder',
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name='disputes',
-        verbose_name='سفارش فروشنده',
+        verbose_name='سفارش',
     )
 
-    reason = models.CharField(max_length=20, choices=Reason.choices, verbose_name='دلیل')
-    description = models.TextField(verbose_name='شرح اعتراض')
+    subject = models.CharField(max_length=150, blank=True, verbose_name='موضوع')
+    reason = models.CharField(max_length=20, choices=Reason.choices, verbose_name='دسته')
+    description = models.TextField(verbose_name='شرح درخواست')
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -48,7 +71,10 @@ class Dispute(models.Model):
         verbose_name='وضعیت',
     )
 
-    resolution = models.TextField(blank=True, verbose_name='نتیجه رسیدگی')
+    # آخرین پیام از طرف پشتیبانی بوده و منتظر پاسخ کاربر است
+    answered = models.BooleanField(default=False, verbose_name='پاسخ پشتیبانی داده شده')
+
+    resolution = models.TextField(blank=True, verbose_name='پاسخ پایانی')
 
     resolved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -56,19 +82,19 @@ class Dispute(models.Model):
         null=True,
         blank=True,
         related_name='resolved_disputes',
-        verbose_name='رسیدگی‌کننده',
+        verbose_name='بسته‌شده توسط',
     )
 
-    resolved_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان رسیدگی')
+    resolved_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان بستن')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان ثبت')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخرین تغییر')
 
     class Meta:
-        verbose_name = 'اعتراض'
-        verbose_name_plural = 'اعتراض‌ها'
-        ordering = ['-created_at', '-id']
+        verbose_name = 'درخواست پشتیبانی'
+        verbose_name_plural = 'درخواست‌های پشتیبانی'
+        ordering = ['-updated_at', '-id']
         constraints = [
-            # هر سفارش فروشنده در هر لحظه فقط یک اعتراض باز دارد
+            # هر سفارش فروشنده در هر لحظه فقط یک درخواست پشتیبانی باز دارد
             models.UniqueConstraint(
                 fields=['seller_order'],
                 condition=Q(status='OPEN'),
@@ -77,11 +103,25 @@ class Dispute(models.Model):
         ]
 
     def __str__(self):
-        return f'اعتراض #{self.pk} - سفارش #{self.seller_order.order_id}'
+        return f'درخواست پشتیبانی #{self.pk}'
 
     @property
     def is_open(self):
         return self.status == self.Status.OPEN
+
+    @property
+    def is_order_request(self):
+        return self.seller_order_id is not None
+
+    @property
+    def title(self):
+        if self.subject:
+            return self.subject
+
+        if self.seller_order_id:
+            return f'سفارش #{self.seller_order.order_id} — {self.get_reason_display()}'
+
+        return self.get_reason_display()
 
     def get_absolute_url(self):
         return reverse('disputes:detail', args=[self.pk])
@@ -93,13 +133,13 @@ def dispute_file_path(instance, filename):
 
 
 class DisputeMessage(models.Model):
-    """گفت‌وگوی خریدار، فروشنده و مدیر درباره اعتراض (با مدرک تصویری اختیاری)."""
+    """گفتگوی کاربر، فروشنده‌ی سفارش (اگر باشد) و پشتیبانی، با تصویر اختیاری."""
 
     dispute = models.ForeignKey(
         Dispute,
         on_delete=models.PROTECT,
         related_name='messages',
-        verbose_name='اعتراض',
+        verbose_name='درخواست پشتیبانی',
     )
 
     sender = models.ForeignKey(
@@ -115,18 +155,18 @@ class DisputeMessage(models.Model):
         upload_to=dispute_file_path,
         storage=PrivateStorage(),
         blank=True,
-        verbose_name='تصویر مدرک',
+        verbose_name='تصویر پیوست',
     )
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان')
 
     class Meta:
-        verbose_name = 'پیام اعتراض'
-        verbose_name_plural = 'پیام‌های اعتراض'
+        verbose_name = 'پیام پشتیبانی'
+        verbose_name_plural = 'پیام‌های پشتیبانی'
         ordering = ['created_at', 'id']
 
     def __str__(self):
-        return f'پیام #{self.pk} اعتراض #{self.dispute_id}'
+        return f'پیام #{self.pk} درخواست پشتیبانی #{self.dispute_id}'
 
     def get_image_url(self):
         return reverse('disputes:image', args=[self.pk])
@@ -146,7 +186,7 @@ class Refund(models.Model):
     class Reason(models.TextChoices):
         SELLER_REJECTED = 'SELLER_REJECTED', 'رد سفارش توسط فروشنده'
         LATE_PAYMENT = 'LATE_PAYMENT', 'پرداخت پس از بسته‌شدن سفارش'
-        DISPUTE = 'DISPUTE', 'اعتراض پذیرفته‌شده'
+        DISPUTE = 'DISPUTE', 'بازپرداخت از طرف پشتیبانی'
 
     payment = models.ForeignKey(
         'orders.Payment',
@@ -170,7 +210,7 @@ class Refund(models.Model):
         null=True,
         blank=True,
         related_name='refunds',
-        verbose_name='اعتراض',
+        verbose_name='درخواست پشتیبانی',
     )
 
     amount = models.PositiveBigIntegerField(verbose_name='مبلغ (تومان)')

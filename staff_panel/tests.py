@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from core.models import Notification, PlatformSetting
 from core.testing import (
+    ship,
     default_variant,
     make_platform_setting,
     make_product,
@@ -22,7 +23,7 @@ from disputes.services import open_dispute
 from finance.models import Payout, SellerBankAccount
 from finance.services import add_bank_account, release_holdings
 from orders.models import SellerOrder
-from orders.workflow import BUYER, SELLER, change_seller_order_status
+from orders.workflow import SELLER, change_seller_order_status
 from products.models import Product
 from products.services import set_product_active
 from reviews.models import ProductReview
@@ -241,8 +242,7 @@ class OrdersAndDisputesTests(StaffPanelBase):
         self.assertContains(detail, 'سارا')
 
     def test_dispute_opens_inside_panel_for_staff_only(self):
-        self.step(self.seller_order, SellerOrder.Status.ACCEPTED, self.seller.user)
-        self.step(self.seller_order, SellerOrder.Status.SHIPPED, self.seller.user)
+        ship(self.seller_order)
         dispute = open_dispute(
             user=self.buyer, seller_order_id=self.seller_order.pk,
             reason=Dispute.Reason.NOT_DELIVERED, description='هنوز نرسیده است.',
@@ -289,9 +289,7 @@ class FinanceTests(StaffPanelBase):
 
     def test_bank_account_and_payout_flow(self):
         seller_order = self.paid_seller_order(self.seller, self.buyer, quantity=2)
-        self.step(seller_order, SellerOrder.Status.ACCEPTED, self.seller.user)
-        self.step(seller_order, SellerOrder.Status.SHIPPED, self.seller.user)
-        self.step(seller_order, SellerOrder.Status.COMPLETED, self.buyer, role=BUYER)
+        ship(seller_order)
         release_holdings(now=timezone.now() + timedelta(days=8))
 
         account = add_bank_account(seller=self.seller, iban=make_iban(), owner_name='آوا رضایی')
@@ -333,9 +331,7 @@ class ReviewsUsersSettingsTests(StaffPanelBase):
         seller = make_seller()
         buyer = make_user('09127777777')
         seller_order = self.paid_seller_order(seller, buyer)
-        self.step(seller_order, SellerOrder.Status.ACCEPTED, seller.user)
-        self.step(seller_order, SellerOrder.Status.SHIPPED, seller.user)
-        self.step(seller_order, SellerOrder.Status.COMPLETED, buyer, role=BUYER)
+        ship(seller_order)
 
         item = seller_order.items.get()
         review = ProductReview.objects.create(

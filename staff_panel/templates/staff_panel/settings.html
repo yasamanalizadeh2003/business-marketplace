@@ -32,8 +32,7 @@
     <p class="mt-1 text-xs leading-6 text-muted">این عددها در تنظیمات برنامه (core/settings.py) هستند.</p>
     <dl class="mt-4 space-y-3 text-sm">
       <div class="flex justify-between gap-3"><dt class="text-muted">قابل تسویه شدن سهم فروشنده بعد از ارسال</dt><dd class="font-bold text-ink">{% if holding_days %}{{ holding_days }} روز{% else %}بلافاصله{% endif %}</dd></div>
-      <div class="flex justify-between gap-3"><dt class="text-muted">ثبت خودکار «تحویل‌شده» بعد از ارسال</dt><dd class="font-bold text-ink">{{ auto_complete_days }} روز</dd></div>
-      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت اعتراض بعد از تحویل</dt><dd class="font-bold text-ink">{{ dispute_days }} روز</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت درخواست پشتیبانی برای مشکل سفارش (بعد از ارسال)</dt><dd class="font-bold text-ink">{{ dispute_days }} روز</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">حداقل مبلغ تسویه</dt><dd class="font-bold text-ink">{{ payout_min|price }} تومان</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پاسخ فروشنده به سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_seller_hours }} ساعت</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پرداخت سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_payment_hours }} ساعت</dd></div>

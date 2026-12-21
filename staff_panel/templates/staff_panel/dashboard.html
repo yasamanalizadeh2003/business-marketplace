@@ -56,7 +56,7 @@
     <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
       <p class="text-sm text-muted">کمیسیون چارسو در ۳۰ روز</p>
       <p class="mt-2 text-2xl font-extrabold text-primary">{{ numbers.month_commission|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
-      <p class="mt-1 text-xs text-muted">از سفارش‌های تحویل‌شده</p>
+      <p class="mt-1 text-xs text-muted">از سفارش‌های ارسال‌شده</p>
     </div>
     <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
       <p class="text-sm text-muted">فعال در چارسو</p>
@@ -79,7 +79,7 @@
         {% for seller in pending_sellers %}
           <a href="{% url 'staff:seller_detail' seller.pk %}" class="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-cream/50 sm:px-6">
             <div class="min-w-0">
-              <p class="truncate font-bold text-ink">{{ seller.shop_name }}</p>
+              <p class="truncate font-bold text-ink">{{ seller.shop_name|shop }}</p>
               <p class="mt-1 text-xs text-muted">{{ seller.user.get_full_name|default:seller.user.phone_number }} · {{ seller.city.name }}</p>
             </div>
             <span class="shrink-0 text-xs text-muted">{{ seller.requested_at|jdate }}</span>
@@ -107,7 +107,7 @@
             {% endif %}
             <div class="min-w-0 flex-1">
               <p class="truncate font-bold text-ink">{{ product.title }}</p>
-              <p class="mt-1 truncate text-xs text-muted">{{ product.seller.shop_name }} · {{ product.category.name }}</p>
+              <p class="mt-1 truncate text-xs text-muted">{{ product.seller.shop_name|shop }} · {{ product.category.name }}</p>
             </div>
           </a>
         {% endfor %}

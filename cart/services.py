@@ -115,6 +115,14 @@ def add_item(request, variant_id, supply_type, quantity=1):
 
     variant = get_variant(variant_id)
 
+    # ساخت همین محصول با قیمت ثابت فقط وقتی موجودی آماده تمام شده باشد.
+    if (
+        supply_type == CartItem.SupplyType.PREORDER
+        and variant.accepts_preorders
+        and variant.ready_quantity > 0
+    ):
+        raise ValidationError('این محصول آماده موجود است؛ آن را از بخش «محصول آماده» به سبد اضافه کنید.')
+
     if request.user.is_authenticated:
         return add_database_item(
             request.user,

@@ -20,7 +20,7 @@
           <div class="cs-drawer-info">
             <a href="{{ item.variant.product.get_absolute_url }}" class="cs-drawer-title">{{ item.variant.product.title }}</a>
             <p class="cs-drawer-meta">
-              {{ item.variant.product.seller.shop_name }}
+              {{ item.variant.product.seller.shop_name|shop }}
               {% if item.supply_type == 'PREORDER' %} · پیش‌سفارش{% endif %}
             </p>
 

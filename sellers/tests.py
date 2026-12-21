@@ -5,6 +5,7 @@ from django.urls import reverse
 from core.testing import (
     default_variant,
     make_category,
+    make_png,
     make_product,
     make_seller,
     make_user,
@@ -409,6 +410,7 @@ class SellerStatusHistoryTests(TestCase):
             'city': seller.city_id,
             'address': '',
             'accept_agreement': 'on',
+            'sample_photo': make_png(),
         })
 
         last = SellerStatusHistory.objects.filter(seller=seller).latest('id')

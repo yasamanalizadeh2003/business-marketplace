@@ -7,6 +7,9 @@
 
 {% block panel_content %}
 
+{% url 'staff:order_create' as add_url %}
+{% include "staff_panel/partials/add_button.html" with url=add_url label="ثبت سفارش" hint="سفارش تلفنی یا حضوری را برای مشتری ثبت کنید." %}
+
 {% include "staff_panel/partials/tabs.html" %}
 {% include "staff_panel/partials/search.html" with placeholder="شماره سفارش، موبایل یا نام خریدار، نام فروشگاه" %}
 

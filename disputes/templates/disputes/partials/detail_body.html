@@ -1,47 +1,60 @@
 {% load price_tags jalali %}
-{% comment %}بدنه‌ی صفحه‌ی اعتراض؛ هم در سایت (خریدار و فروشنده) و هم در پنل مدیریت استفاده می‌شود.{% endcomment %}
+{% comment %}بدنه‌ی صفحه‌ی درخواست پشتیبانی؛ در پنل کاربری، پنل فروشنده و پنل مدیریت یکی است.{% endcomment %}
         {% if role == 'buyer' %}
-            <a href="{% url 'disputes:list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← اعتراض‌های من</a>
-        {% elif role == 'seller' %}
-            <a href="{% url 'disputes:seller_list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← اعتراض‌های فروشگاه</a>
+            <a href="{% url 'disputes:list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← درخواست‌های پشتیبانی من</a>
+        {% elif role == 'seller' or role == 'seller_owner' %}
+            <a href="{% url 'disputes:seller_list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← پشتیبانی فروشگاه</a>
         {% else %}
-            <a href="{% url 'staff:disputes' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه اعتراض‌ها</a>
+            <a href="{% url 'staff:disputes' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← همه‌ی درخواست‌های پشتیبانی</a>
         {% endif %}
 
         <div class="mt-4 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-2xl font-extrabold text-ink">اعتراض #{{ dispute.pk }}</h1>
+                <div class="min-w-0">
+                    <h1 class="text-xl font-extrabold text-ink">{{ dispute.title }}</h1>
                     <p class="mt-1 text-sm text-muted">
-                        سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}» · ثبت {{ dispute.created_at|jdatetime }}
+                        درخواست #{{ dispute.pk }} · {{ dispute.get_reason_display }} · ثبت {{ dispute.created_at|jdatetime }}
+                        {% if role == 'staff' %} · از طرف {% if dispute.from_seller %}فروشنده{% else %}خریدار{% endif %} «{{ dispute.user.get_full_name|default:dispute.user.phone_number }}»{% endif %}
                     </p>
                 </div>
                 {% include 'disputes/partials/status_badge.html' %}
             </div>
 
-            <div class="mt-5 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
-                <div>
-                    <p class="text-muted">دلیل</p>
-                    <p class="mt-1 font-bold text-ink">{{ dispute.get_reason_display }}</p>
+            {% if seller_order %}
+                <div class="mt-5 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
+                    <div>
+                        <p class="text-muted">سفارش</p>
+                        <p class="mt-1 font-bold text-ink">
+                            {% if role == 'buyer' %}
+                                <a href="{% url 'orders:order_detail' seller_order.order_id %}" class="hover:text-primary">#{{ seller_order.order_id }} · {{ seller_order.shop_name|shop }}</a>
+                            {% elif role == 'seller' %}
+                                <a href="{% url 'seller_order_detail' seller_order.pk %}" class="hover:text-primary">#{{ seller_order.order_id }}</a>
+                            {% else %}
+                                <a href="{% url 'staff:order_detail' seller_order.order_id %}" class="hover:text-primary">#{{ seller_order.order_id }} · {{ seller_order.shop_name|shop }}</a>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-muted">وضعیت سفارش</p>
+                        <p class="mt-1 font-bold text-ink">{{ seller_order.get_status_display }}</p>
+                    </div>
+                    <div>
+                        <p class="text-muted">مبلغ این بخش از سفارش</p>
+                        <p class="mt-1 font-bold text-ink">{{ seller_order.total_price|price }} تومان</p>
+                    </div>
                 </div>
-                <div>
-                    <p class="text-muted">وضعیت سفارش</p>
-                    <p class="mt-1 font-bold text-ink">{{ seller_order.get_status_display }}</p>
-                </div>
-                <div>
-                    <p class="text-muted">مبلغ این بخش از سفارش</p>
-                    <p class="mt-1 font-bold text-ink">{{ seller_order.total_price|price }} تومان</p>
-                </div>
-            </div>
+            {% endif %}
 
             <div class="mt-5 border-t border-line pt-5">
-                <p class="text-sm text-muted">شرح خریدار ({{ dispute.user.get_full_name|default:"خریدار" }})</p>
+                <p class="text-sm text-muted">
+                    {% if role == 'buyer' or role == 'seller_owner' %}نوشته‌ی شما{% elif dispute.from_seller %}نوشته‌ی فروشنده{% else %}نوشته‌ی خریدار ({{ dispute.user.get_full_name|default:"خریدار" }}){% endif %}
+                </p>
                 <p class="mt-2 whitespace-pre-line text-sm leading-7 text-ink">{{ dispute.description }}</p>
             </div>
 
             {% if not dispute.is_open and dispute.resolution %}
                 <div class="mt-5 rounded-2xl bg-cream p-4 text-sm leading-7 text-ink">
-                    <p class="font-bold">نتیجه رسیدگی ({{ dispute.resolved_at|jdatetime }})</p>
+                    <p class="font-bold">پاسخ پایانی پشتیبانی ({{ dispute.resolved_at|jdatetime }})</p>
                     <p class="mt-1">{{ dispute.resolution }}</p>
                 </div>
             {% endif %}
@@ -60,15 +73,15 @@
 
         <div class="mt-6 grid gap-6 lg:grid-cols-3">
 
-            <!-- گفت‌وگو -->
+            <!-- گفتگو -->
             <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
-                <h2 class="font-extrabold text-ink">گفت‌وگو</h2>
+                <h2 class="font-extrabold text-ink">گفتگو</h2>
 
                 <div class="mt-4 space-y-3">
                     {% for entry in thread %}
                         <div class="rounded-2xl p-4 text-sm leading-7 {% if entry.sender.is_staff %}bg-gold-soft{% elif entry.sender_id == dispute.user_id %}bg-cream{% else %}border border-line bg-white{% endif %}">
                             <p class="text-xs font-bold text-muted">
-                                {% if entry.sender.is_staff %}پشتیبانی چارسو{% elif entry.sender_id == dispute.user_id %}خریدار{% else %}فروشنده{% endif %}
+                                {% if entry.sender.is_staff %}پشتیبانی چارسو{% elif entry.sender_id == request.user.pk %}شما{% elif entry.sender_id == dispute.user_id %}{% if dispute.from_seller %}فروشنده{% else %}خریدار{% endif %}{% else %}فروشنده{% endif %}
                                 · {{ entry.created_at|jdatetime }}
                             </p>
                             <p class="mt-1 whitespace-pre-line text-ink">{{ entry.message }}</p>
@@ -79,7 +92,9 @@
                             {% endif %}
                         </div>
                     {% empty %}
-                        <p class="text-sm text-muted">هنوز پیامی ثبت نشده است.</p>
+                        <p class="text-sm text-muted">
+                            {% if role == 'staff' %}هنوز پیامی نیامده؛ پاسخ خود را بنویسید.{% else %}پشتیبانی چارسو به‌زودی پاسخ می‌دهد. اگر توضیح دیگری دارید، همین‌جا بنویسید.{% endif %}
+                        </p>
                     {% endfor %}
                 </div>
 
@@ -87,81 +102,84 @@
                     <form method="post" action="{% url 'disputes:message' dispute.pk %}" enctype="multipart/form-data" class="mt-5 space-y-3 border-t border-line pt-5" novalidate>
                         {% csrf_token %}
                         {% for error in message_form.non_field_errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        <textarea name="message" rows="3" maxlength="2000" placeholder="پیام شما"
+                        <label for="id_message" class="block text-sm font-bold text-ink">{% if role == 'staff' %}پاسخ پشتیبانی{% else %}پیام شما{% endif %}</label>
+                        <textarea name="message" id="id_message" rows="3" maxlength="2000" placeholder="{% if role == 'staff' %}پاسخ را بنویسید…{% else %}پیام خود را بنویسید…{% endif %}"
                                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ message_form.message.value|default_if_none:'' }}</textarea>
                         {% for error in message_form.message.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        <input type="file" name="image" accept="image/*" class="w-full rounded-xl border border-dashed border-line bg-white px-4 py-2 text-xs text-muted">
+                        <input type="file" name="image" id="id_message_image" accept="image/*" data-image-picker data-max="1" data-max-mb="5">
                         {% for error in message_form.image.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
                         <button type="submit" class="rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">ارسال پیام</button>
                     </form>
+                {% else %}
+                    <p class="mt-5 border-t border-line pt-5 text-sm text-muted">
+                        این درخواست بسته شده است.
+                        {% if role == 'buyer' %}اگر کار دیگری دارید، <a href="{% url 'disputes:new' %}" class="font-bold text-primary hover:underline">درخواست تازه</a> بفرستید.{% elif role == 'seller_owner' or role == 'seller' %}اگر کار دیگری دارید، <a href="{% url 'disputes:seller_new' %}" class="font-bold text-primary hover:underline">درخواست تازه</a> بفرستید.{% endif %}
+                    </p>
                 {% endif %}
             </div>
 
-            <!-- عملیات -->
+            <!-- کارها -->
             <div class="space-y-6">
                 {% if role == 'staff' and dispute.is_open %}
                     <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-                        <h2 class="font-extrabold text-ink">ثبت نتیجه</h2>
+                        <h2 class="font-extrabold text-ink">بستن درخواست</h2>
+                        <p class="mt-1 text-xs leading-6 text-muted">پاسخ پایانی برای کاربر{% if seller_order %} و فروشنده{% endif %} فرستاده می‌شود.</p>
 
                         <form method="post" action="{% url 'disputes:resolve' dispute.pk %}" class="mt-4 space-y-4" novalidate>
                             {% csrf_token %}
-                            {% for error in resolve_form.non_field_errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
-
-                            <div class="space-y-2">
-                                {% for value, label in resolve_form.fields.outcome.choices %}
-                                    <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                                        <input type="radio" name="outcome" value="{{ value }}" class="h-4 w-4" {% if resolve_form.outcome.value == value %}checked{% endif %}>
-                                        {{ label }}
-                                    </label>
-                                {% endfor %}
-                                {% for error in resolve_form.outcome.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
-                            </div>
+                            {% for error in close_form.non_field_errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
 
                             <div>
-                                <label class="mb-2 block text-sm font-bold text-ink" for="id_resolution">توضیح تصمیم</label>
+                                <label class="mb-2 block text-sm font-bold text-ink" for="id_resolution">پاسخ پایانی</label>
                                 <textarea name="resolution" id="id_resolution" rows="3"
-                                          class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ resolve_form.resolution.value|default_if_none:'' }}</textarea>
-                                {% for error in resolve_form.resolution.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                          class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ close_form.resolution.value|default_if_none:'' }}</textarea>
+                                {% for error in close_form.resolution.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
                             </div>
 
-                            <div>
-                                <label class="mb-2 block text-sm font-bold text-ink" for="id_refund_amount">مبلغ بازپرداخت (تومان)</label>
-                                <input type="text" name="refund_amount" id="id_refund_amount" inputmode="numeric" value="{{ resolve_form.refund_amount.value|default_if_none:'' }}"
-                                       class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
-                                <p class="mt-1 text-xs text-muted">فقط برای تصمیم به نفع خریدار؛ حداکثر {{ refundable|price }} تومان. خالی یا صفر یعنی بدون بازپرداخت.</p>
-                                {% for error in resolve_form.refund_amount.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                            </div>
+                            {% if seller_order %}
+                                <div>
+                                    <label class="mb-2 block text-sm font-bold text-ink" for="id_refund_amount">بازپرداخت به خریدار (تومان، اختیاری)</label>
+                                    <input type="text" name="refund_amount" id="id_refund_amount" inputmode="numeric" value="{{ close_form.refund_amount.value|default_if_none:'' }}"
+                                           class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+                                    <p class="mt-1 text-xs text-muted">حداکثر {{ refundable|price }} تومان. خالی یعنی بدون بازپرداخت.</p>
+                                    {% for error in close_form.refund_amount.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                </div>
 
-                            {% if can_cancel_order %}
-                                <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                                    <input type="checkbox" name="cancel_order" class="h-4 w-4" {% if resolve_form.cancel_order.value %}checked{% endif %}>
-                                    لغو سفارش (هنوز تحویل نشده)
-                                </label>
+                                {% if can_cancel_order %}
+                                    <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                                        <input type="checkbox" name="cancel_order" class="h-4 w-4" {% if close_form.cancel_order.value %}checked{% endif %}>
+                                        لغو سفارش (هنوز ارسال نشده)
+                                    </label>
+                                {% endif %}
                             {% endif %}
 
-                            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">ثبت نتیجه</button>
+                            <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">بستن درخواست</button>
                         </form>
                     </div>
                 {% endif %}
 
-                {% if role == 'buyer' and dispute.is_open %}
+                {% if can_close and dispute.is_open %}
                     <div class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
                         <h2 class="font-extrabold text-ink">مشکل حل شد؟</h2>
-                        <p class="mt-2 text-sm leading-7 text-muted">اگر با فروشنده به نتیجه رسیدید، اعتراض را ببندید.</p>
+                        <p class="mt-2 text-sm leading-7 text-muted">اگر پاسخ را گرفتید یا مشکل حل شد، درخواست را ببندید.</p>
                         <form method="post" action="{% url 'disputes:withdraw' dispute.pk %}" class="mt-4">
                             {% csrf_token %}
-                            <button type="submit" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">بستن اعتراض</button>
+                            <button type="submit" class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-ink transition hover:border-primary hover:text-primary">بستن درخواست</button>
                         </form>
                     </div>
                 {% endif %}
 
                 <div class="rounded-3xl border border-line bg-white p-5 text-sm leading-7 text-muted shadow-sm sm:p-6">
                     {% if role == 'seller' %}
-                        توضیح خود را در گفت‌وگو بنویسید. تصمیم نهایی با پشتیبانی چارسو است و مبلغ این سفارش تا پایان رسیدگی تسویه نمی‌شود.
-                    {% elif role == 'buyer' %}
-                        پشتیبانی چارسو گفت‌وگو را می‌بیند و پس از بررسی، نتیجه و در صورت لزوم بازپرداخت را اعلام می‌کند.
+                        خریدار درباره‌ی این سفارش از پشتیبانی کمک خواسته است. اگر توضیحی دارید یا می‌توانید مشکل را حل کنید، در گفتگو بنویسید. تا بسته شدن این درخواست، سهم این سفارش تسویه نمی‌شود.
+                    {% elif role == 'buyer' and seller_order %}
+                        پشتیبانی چارسو و فروشنده‌ی این سفارش گفتگو را می‌بینند. پشتیبانی بعد از بررسی پاسخ می‌دهد و اگر لازم باشد، بازپرداخت را ثبت می‌کند.
+                    {% elif role == 'buyer' or role == 'seller_owner' %}
+                        فقط شما و پشتیبانی چارسو این گفتگو را می‌بینید. پاسخ‌ها با اعلان زنگوله‌ی بالای صفحه هم به شما خبر داده می‌شود.
+                    {% elif seller_order %}
+                        <a href="{% url 'staff:order_detail' seller_order.order_id %}" class="font-bold text-primary hover:underline">مشاهده‌ی کامل سفارش در پنل مدیریت</a>
                     {% else %}
-                        <a href="{% url 'staff:order_detail' seller_order.order_id %}" class="font-bold text-primary hover:underline">مشاهده کامل سفارش در پنل مدیریت</a>
+                        این درخواست به سفارش خاصی وصل نیست.
                     {% endif %}
                 </div>
             </div>

@@ -14,6 +14,7 @@ from PIL import Image
 
 from cart.models import CartItem
 from core.testing import (
+    ship,
     add_cart_item,
     default_variant,
     make_address,
@@ -158,7 +159,7 @@ class SignUpFlowTests(TestCase):
         self.client.force_login(user)
 
         page = self.client.get(reverse('seller_signup'))
-        self.assertContains(page, 'در سایت نمایش داده نمی‌شود')
+        self.assertContains(page, 'فقط مدیر آن را می‌بیند')
         self.assertContains(page, 'data-ajax-form')
 
         response = self.client.post(reverse('seller_signup'), {'shop_name': ''}, **AJAX)
@@ -166,6 +167,7 @@ class SignUpFlowTests(TestCase):
         data = response.json()
         self.assertIn('shop_name', data['errors'])
         self.assertIn('accept_agreement', data['errors'])
+        self.assertIn('sample_photo', data['errors'])
 
         response = self.client.post(reverse('seller_signup'), {
             'shop_name': 'دوخت مریم',
@@ -309,7 +311,7 @@ class SellerPanelFlowTests(TestCase):
         seller_order = SellerOrder.objects.select_related('order').get(pk=seller_order.pk)
         self.assertEqual(tuple(allowed_transitions(seller_order, SELLER)), (SellerOrder.Status.READY,))
 
-    def test_stock_orders_can_still_skip_steps(self):
+    def test_stock_orders_also_go_step_by_step(self):
         product = make_product(self.seller, 'مربا', stock_quantity=5)
         order = place_order(self.buyer, default_variant(product))
         pay_order(order)
@@ -320,17 +322,13 @@ class SellerPanelFlowTests(TestCase):
         )
         seller_order.refresh_from_db()
 
-        self.assertIn(SellerOrder.Status.SHIPPED, allowed_transitions(seller_order, SELLER))
+        self.assertEqual(tuple(allowed_transitions(seller_order, SELLER)), (SellerOrder.Status.PROCESSING,))
 
     def test_buyer_can_review_once_shipped_and_no_delivery_button(self):
         product = make_product(self.seller, 'مربا', stock_quantity=5)
         order = place_order(self.buyer, default_variant(product))
         pay_order(order)
-        seller_order = order.seller_orders.get()
-        for status in (SellerOrder.Status.ACCEPTED, SellerOrder.Status.SHIPPED):
-            change_seller_order_status(
-                seller_order_id=seller_order.pk, to_status=status, actor=self.seller.user, role=SELLER,
-            )
+        seller_order = ship(order.seller_orders.get())
 
         with self.assertRaises(NoReverseMatch):
             reverse('orders:confirm_delivery', args=[seller_order.pk])

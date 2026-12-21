@@ -16,8 +16,9 @@ class StaffCounts:
 
     @cached_property
     def disputes(self):
+        # درخواست‌های پشتیبانی باز که منتظر پاسخ مدیر هستند
         from disputes.models import Dispute
-        return Dispute.objects.filter(status=Dispute.Status.OPEN).count()
+        return Dispute.objects.filter(status=Dispute.Status.OPEN, answered=False).count()
 
     @cached_property
     def refunds(self):

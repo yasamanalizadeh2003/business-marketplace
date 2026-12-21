@@ -4,9 +4,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import Notification
-from core.testing import default_variant, make_product, make_seller, make_user, pay_order, place_order
+from core.testing import default_variant, make_product, make_seller, make_user, pay_order, place_order, ship
 from orders.models import SellerOrder
-from orders.workflow import BUYER, SELLER, change_seller_order_status
+from orders.workflow import SELLER, change_seller_order_status
 from products.models import Product
 from reviews.models import ProductReview, SellerReview
 from reviews.services import set_visibility
@@ -28,15 +28,8 @@ class ReviewTests(TestCase):
         self.client.force_login(self.buyer)
 
     def _complete(self):
-        for status in (SellerOrder.Status.ACCEPTED, SellerOrder.Status.SHIPPED):
-            change_seller_order_status(
-                seller_order_id=self.seller_order.pk, to_status=status,
-                actor=self.seller.user, role=SELLER,
-            )
-        change_seller_order_status(
-            seller_order_id=self.seller_order.pk, to_status=SellerOrder.Status.COMPLETED,
-            actor=self.buyer, role=BUYER,
-        )
+        # ارسال آخرین مرحله است؛ از همان لحظه می‌شود نظر داد
+        ship(self.seller_order)
 
     def _post(self, seller_rating='5', item_rating='4', **extra):
         data = {

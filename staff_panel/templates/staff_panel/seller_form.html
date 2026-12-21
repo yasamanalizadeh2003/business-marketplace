@@ -1,0 +1,50 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}افزودن فروشنده{% endblock %}
+{% block page_title %}افزودن فروشنده{% endblock %}
+{% block page_subtitle %}فروشگاهی که اینجا ثبت می‌کنید، همان لحظه تأییدشده است و به فروشنده خبر داده می‌شود.{% endblock %}
+
+{% block panel_content %}
+<a href="{% url 'staff:sellers' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← فروشندگان</a>
+
+<form method="post" enctype="multipart/form-data" class="space-y-6" novalidate>
+  {% csrf_token %}
+  {% include 'partials/form_errors.html' %}
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۱. حساب فروشنده</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">اگر این شماره در چارسو حساب دارد، فروشگاه به همان حساب وصل می‌شود و نام و رمز لازم نیست.</p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.phone_number %}
+      {% include 'staff_panel/partials/field.html' with field=form.password %}
+      {% include 'staff_panel/partials/field.html' with field=form.first_name %}
+      {% include 'staff_panel/partials/field.html' with field=form.last_name %}
+    </div>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۲. اطلاعات فروشگاه</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.shop_name %}
+      {% include 'staff_panel/partials/field.html' with field=form.national_code %}
+      {% include 'staff_panel/partials/field.html' with field=form.city %}
+      {% include 'staff_panel/partials/field.html' with field=form.address %}
+      {% include 'staff_panel/partials/field.html' with field=form.description wide=True %}
+      {% include 'staff_panel/partials/field.html' with field=form.sample_photo %}
+      {% include 'staff_panel/partials/field.html' with field=form.accepts_custom_orders %}
+    </div>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۳. ارسال و پذیرش سفارش (اختیاری)</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">فروشنده بعداً از «اطلاعات فروشگاه» هم می‌تواند روش ارسال تعریف کند و پذیرش سفارش را روشن کند.</p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.shipping_name %}
+      {% include 'staff_panel/partials/field.html' with field=form.shipping_cost %}
+      {% include 'staff_panel/partials/field.html' with field=form.is_accepting_orders wide=True %}
+    </div>
+  </section>
+
+  <button type="submit" class="w-full rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white transition hover:bg-primary-dark">ثبت فروشگاه</button>
+</form>
+{% endblock %}

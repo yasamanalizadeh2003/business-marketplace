@@ -181,7 +181,7 @@ from orders.gateways import GatewayError, ZarinpalGateway, get_gateway
 from orders.models import Payment, PaymentGatewayLog, ProductionReservation
 from orders.payment_services import process_callback, start_payment
 from orders.services import PAYMENT_GATEWAY_GRACE_MINUTES
-from orders.workflow import BUYER, SELLER, change_seller_order_status
+from orders.workflow import BUYER, SELLER, allowed_transitions, change_seller_order_status
 from products.models import InventoryMovement
 
 
@@ -467,26 +467,40 @@ class SellerOrderWorkflowTests(TestCase):
             **extra,
         )
 
-    def test_happy_path_until_delivery(self):
+    def test_happy_path_until_shipping(self):
         self._change(SellerOrder.Status.ACCEPTED)
         self._change(SellerOrder.Status.PROCESSING)
-        self._change(SellerOrder.Status.SHIPPED, tracking_code='IR123')
-        seller_order = self._change(SellerOrder.Status.COMPLETED, role=BUYER)
+        self._change(SellerOrder.Status.READY)
+        seller_order = self._change(SellerOrder.Status.SHIPPED, tracking_code='IR123')
 
-        self.assertEqual(seller_order.status, SellerOrder.Status.COMPLETED)
+        # ارسال آخرین مرحله است؛ مرحله‌ی «تحویل» وجود ندارد
+        self.assertEqual(seller_order.status, SellerOrder.Status.SHIPPED)
         self.assertEqual(seller_order.tracking_code, 'IR123')
         self.assertIsNotNone(seller_order.shipped_at)
-        self.assertIsNotNone(seller_order.delivered_at)
+        self.assertEqual(allowed_transitions(seller_order, SELLER), ())
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.Status.COMPLETED)
+        # پرداخت + چهار مرحله‌ی فروشنده
         self.assertEqual(seller_order.status_history.count(), 5)
+
+    def test_stages_cannot_be_skipped(self):
+        self._change(SellerOrder.Status.ACCEPTED)
+
+        for skipped in (SellerOrder.Status.READY, SellerOrder.Status.SHIPPED):
+            with self.assertRaises(ValidationError):
+                self._change(skipped)
+
+        self._change(SellerOrder.Status.PROCESSING)
+
+        with self.assertRaises(ValidationError):
+            self._change(SellerOrder.Status.SHIPPED)
 
     def test_invalid_transition_is_rejected(self):
         with self.assertRaises(ValidationError):
             self._change(SellerOrder.Status.SHIPPED)
 
-    def test_buyer_cannot_accept(self):
-        with self.assertRaises(ValidationError):
+    def test_buyer_cannot_change_status(self):
+        with self.assertRaises(ValueError):
             self._change(SellerOrder.Status.ACCEPTED, role=BUYER)
 
     def test_other_seller_cannot_change_status(self):
@@ -573,7 +587,12 @@ class CustomerOrderPagesTests(TestCase):
     def test_shipped_order_has_no_delivery_button_and_is_payable(self):
         pay_order(self.order)
         seller_order = self.order.seller_orders.get()
-        for status in (SellerOrder.Status.ACCEPTED, SellerOrder.Status.SHIPPED):
+        for status in (
+            SellerOrder.Status.ACCEPTED,
+            SellerOrder.Status.PROCESSING,
+            SellerOrder.Status.READY,
+            SellerOrder.Status.SHIPPED,
+        ):
             change_seller_order_status(
                 seller_order_id=seller_order.pk, to_status=status,
                 actor=self.seller.user, role=SELLER,
@@ -679,17 +698,18 @@ class OrderNotificationTests(TestCase):
         )
         self.assertIn('پذیرفت', self._last(self.buyer).message)
 
+        for status in (SellerOrder.Status.PROCESSING, SellerOrder.Status.READY):
+            change_seller_order_status(
+                seller_order_id=seller_order.pk, to_status=status,
+                actor=self.seller.user, role=SELLER,
+            )
+
         change_seller_order_status(
             seller_order_id=seller_order.pk, to_status=SellerOrder.Status.SHIPPED,
             actor=self.seller.user, role=SELLER, tracking_code='TR-123',
         )
         self.assertIn('TR-123', self._last(self.buyer).message)
-
-        change_seller_order_status(
-            seller_order_id=seller_order.pk, to_status=SellerOrder.Status.COMPLETED,
-            actor=self.buyer, role=BUYER,
-        )
-        self.assertIn('تحویل', self._last(self.seller.user).title)
+        self.assertIn(f'از {seller_order.shop_name}', self._last(self.buyer).title)
 
     def test_expired_order_notifies_buyer_and_records_history(self):
         Order.objects.filter(pk=self.order.pk).update(

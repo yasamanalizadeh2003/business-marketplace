@@ -13,6 +13,7 @@ from django.contrib.auth.forms import PasswordChangeForm
 
 from .models import CustomerProfile, CustomerAddress
 from .forms import AccountForm, RegisterForm, LoginForm, CustomerAddressForm
+from .password_validation import PASSWORD_RULES
 
 
 
@@ -65,7 +66,11 @@ def register_view(request):
     else:
         form = RegisterForm()
 
-    return render(request, 'users/register.html', {'form': form, 'next': next_url})
+    return render(request, 'users/register.html', {
+        'form': form,
+        'next': next_url,
+        'password_rules': PASSWORD_RULES,
+    })
 
 
 def login_view(request):

@@ -80,6 +80,18 @@
             {% for error in field.errors %}
               <p class="mt-2 text-xs text-red-600">{{ error }}</p>
             {% endfor %}
+            {% if field.name == 'password1' %}
+              {% if field.errors %}
+                <div class="cs-rules">
+                  <p class="font-bold">رمز عبور باید این قوانین را داشته باشد:</p>
+                  <ul>
+                    {% for rule in password_rules %}<li>{{ rule }}</li>{% endfor %}
+                  </ul>
+                </div>
+              {% elif field.help_text %}
+                <p class="mt-2 text-xs text-muted">{{ field.help_text }}</p>
+              {% endif %}
+            {% endif %}
           </div>
         {% endfor %}
 

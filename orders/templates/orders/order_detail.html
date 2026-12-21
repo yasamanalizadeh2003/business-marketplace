@@ -98,7 +98,7 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                         <div>
-                            <h2 class="font-extrabold text-ink">{{ seller_order.shop_name }}</h2>
+                            <h2 class="font-extrabold text-ink">{{ seller_order.shop_name|shop }}</h2>
                             <p class="mt-1 text-xs text-muted">تلفن فروشگاه: {{ seller_order.contact_phone }}</p>
                         </div>
 
@@ -165,7 +165,7 @@
 
                     {% for dispute in seller_order.dispute_list %}
                         <a href="{{ dispute.get_absolute_url }}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-line p-3 text-sm transition hover:border-primary">
-                            <span class="text-ink">اعتراض #{{ dispute.pk }}: {{ dispute.get_reason_display }}</span>
+                            <span class="text-ink">درخواست پشتیبانی #{{ dispute.pk }}: {{ dispute.get_reason_display }}</span>
                             {% include 'disputes/partials/status_badge.html' %}
                         </a>
                     {% endfor %}
@@ -181,7 +181,7 @@
                             {% if seller_order.can_dispute %}
                                 <a href="{% url 'disputes:create' seller_order.pk %}"
                                    class="rounded-full border border-line px-5 py-2.5 text-sm font-bold text-muted transition hover:border-primary hover:text-primary">
-                                    ثبت اعتراض
+                                    مشکلی هست؟ درخواست پشتیبانی
                                 </a>
                             {% endif %}
                         </div>

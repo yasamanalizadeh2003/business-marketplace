@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from core.utils.slug import generate_unique_slug
 from core.utils.soft_delete import sync_soft_delete_timestamp
 from django.db.models import Q, F
@@ -816,6 +816,33 @@ class ProductVariant(models.Model):
                 'preorder_max_qty':
                     'حداکثر تعداد باید بزرگ‌تر یا مساوی حداقل تعداد باشد.'
             })
+
+    @property
+    def ready_quantity(self):
+        """موجودی آماده‌ی قابل فروش؛ برای تنوعی که محصول آماده ندارد صفر است."""
+
+        if not self.has_stock:
+            return 0
+
+        try:
+            inventory = self.inventory
+        except ObjectDoesNotExist:
+            return 0
+
+        return max(0, inventory.available_quantity)
+
+    @property
+    def fixed_preorder_open(self):
+        """
+        سفارش ساخت همین محصول با قیمت ثابت فقط وقتی پیشنهاد می‌شود که موجودی آماده
+        تمام شده باشد؛ تا وقتی آماده موجود است، خریدار همان را می‌خرد.
+        """
+
+        return (
+            self.accepts_preorders
+            and self.preorder_pricing_type == self.PricingType.FIXED
+            and self.ready_quantity <= 0
+        )
 
     def __str__(self):
         return self.title or f'{self.product.title} - تنوع {self.pk}'

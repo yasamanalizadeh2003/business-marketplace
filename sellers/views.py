@@ -411,8 +411,15 @@ def seller_category_attributes(request):
     )
 
 
-@seller_required
-def seller_product_create(request):
+def product_create_flow(request, seller, *, approved_by=None):
+    """
+    فرم‌های افزودن محصول (همان جادوی ۳ قدمی) برای فروشنده و پنل مدیریت.
+
+    خروجی: (محصول ساخته‌شده یا None، context صفحه). seller می‌تواند None باشد
+    (مدیر هنوز فروشگاه را انتخاب نکرده)؛ آن‌وقت فقط فرم‌ها بررسی می‌شوند.
+    با approved_by، محصول از همان ابتدا تأییدشده ثبت می‌شود (ثبت مدیر).
+    """
+
     form = ProductForm(request.POST or None)
     variant_form = ProductVariantForm(request.POST or None)
     image_error = None
@@ -429,7 +436,10 @@ def seller_product_create(request):
 
     if product_valid:
         product = form.save(commit=False)
-        product.seller = request.seller
+
+        if seller is not None:
+            product.seller = seller
+
         variant_form.instance.product = product
         variant_valid = variant_form.is_valid()
     else:
@@ -448,7 +458,8 @@ def seller_product_create(request):
     )
 
     if (
-        product_valid
+        seller is not None
+        and product_valid
         and variant_valid
         and attribute_valid
         and not image_error
@@ -462,6 +473,10 @@ def seller_product_create(request):
             variant_form.cleaned_data.get('stock_quantity') or 0
         )
 
+        if approved_by is not None:
+            product.status = Product.Status.APPROVED
+            product._changed_by = approved_by
+
         try:
             with transaction.atomic():
                 product = create_product(
@@ -469,7 +484,7 @@ def seller_product_create(request):
                     variant_data=variant_data,
                     stock_quantity=stock_quantity,
                     attribute_values=attribute_form.get_values(),
-                    created_by=request.user,
+                    created_by=approved_by or request.user,
                 )
 
                 ProductImage.objects.bulk_create([
@@ -490,19 +505,33 @@ def seller_product_create(request):
                 'ثبت محصول انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.'
             )
         else:
-            messages.success(
-                request,
-                'محصول با موفقیت ثبت شد.'
-            )
-            return redirect('seller_products')
+            return product, None
 
-    return render(request, 'sellers/add_product.html', {
+    return None, {
         'form': form,
         'variant_form': variant_form,
         'attribute_form': attribute_form,
         'max_images': MAX_IMAGES,
         'image_error': image_error,
+    }
+
+
+@seller_required
+def seller_product_create(request):
+    product, context = product_create_flow(request, request.seller)
+
+    if product is not None:
+        messages.success(
+            request,
+            'محصول با موفقیت ثبت شد.'
+        )
+        return redirect('seller_products')
+
+    context.update({
+        'cancel_url': reverse('seller_products'),
+        'attributes_url': reverse('seller_category_attributes'),
     })
+    return render(request, 'sellers/add_product.html', context)
 
 
 @seller_required
@@ -653,6 +682,8 @@ def seller_product_edit(request, pk):
         'existing_images': existing_images,
         'max_images': max(0, MAX_IMAGES - existing_count),
         'image_error': image_error,
+        'cancel_url': reverse('seller_products'),
+        'attributes_url': reverse('seller_category_attributes'),
     })
 
 

@@ -35,8 +35,16 @@
         <div class="min-w-0 flex-1">
 
             <h3 class="truncate text-sm font-extrabold text-ink transition group-hover:text-primary">
-              فروشگاه  {{ store.shop_name }}
+              {{ store.shop_name|shop }}
             </h3>
+            <p class="cs-shop-rating">
+              {% if store.rating_count %}
+                <b>★ {{ store.rating_avg|floatformat:1 }}</b>
+                <span>از ۵ · {{ store.rating_count }} نظر</span>
+              {% else %}
+                <span>هنوز امتیازی ثبت نشده</span>
+              {% endif %}
+            </p>
             <h3 class="text-xs text-muted transition group-hover:text-primary my-1">
               شماره تماس :   {{ store.contact_phone }}
             </h3>

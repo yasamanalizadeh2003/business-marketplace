@@ -14,8 +14,7 @@ TONES = {
     'DONE': 'bg-green-50 text-green-700',
     'COMPLETED': 'bg-green-50 text-green-700',
     'SUCCESS': 'bg-green-50 text-green-700',
-    'RESOLVED_BUYER': 'bg-green-50 text-green-700',
-    'RESOLVED_SELLER': 'bg-green-50 text-green-700',
+    'CLOSED': 'bg-cream text-ink',
     'REJECTED': 'bg-red-50 text-red-700',
     'CANCELLED': 'bg-red-50 text-red-700',
     'FAILED': 'bg-red-50 text-red-700',
@@ -34,6 +33,7 @@ def tone(status):
 
 
 GATEWAY_LABELS = {
+    'offline': 'پرداخت بیرون از سایت (ثبت مدیر)',
     'fake': 'درگاه آزمایشی',
     'zarinpal': 'زرین‌پال',
 }

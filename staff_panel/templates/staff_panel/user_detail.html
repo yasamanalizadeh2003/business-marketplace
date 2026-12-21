@@ -58,12 +58,12 @@
         </div>
         <div class="flex justify-between gap-3"><dt class="text-muted">سفارش پرداخت‌شده</dt><dd class="font-bold text-ink">{{ paid_count }}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">جمع خرید</dt><dd class="font-bold text-ink">{{ paid_total|price }} تومان</dd></div>
-        <div class="flex justify-between gap-3"><dt class="text-muted">اعتراض‌ها</dt><dd class="font-bold text-ink">{{ disputes_count }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">درخواست‌های پشتیبانی</dt><dd class="font-bold text-ink">{{ disputes_count }}</dd></div>
       </dl>
 
       {% if seller %}
         <a href="{% url 'staff:seller_detail' seller.pk %}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-line p-3 text-sm transition hover:border-primary">
-          <span class="font-bold text-ink">فروشگاه «{{ seller.shop_name }}»</span>
+          <span class="font-bold text-ink">{{ seller.shop_name|shop }}</span>
           {% include "staff_panel/partials/badge.html" with code=seller.status text=seller.get_status_display %}
         </a>
       {% endif %}

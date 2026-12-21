@@ -6,7 +6,9 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Min, Prefetch, Q, Sum
 from django.http import Http404
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -32,11 +34,20 @@ from reviews.services import set_visibility
 from sellers.models import SellerProfile
 from staff_panel.dashboard import dashboard_context
 from staff_panel.decorators import staff_required
+from staff_panel.forms import (
+    ProductSellerForm,
+    StaffOrderForm,
+    StaffOrderItemFormSet,
+    StaffSellerForm,
+)
 from staff_panel.services import (
     PRODUCT_ACTIONS,
     SELLER_ACTIONS,
+    STAFF_ORDER_PAYMENT_HOURS,
     change_product_status,
     change_seller_status,
+    create_order_for_customer,
+    create_seller_by_staff,
     set_commission_rate,
     set_user_active,
 )
@@ -198,7 +209,7 @@ def seller_detail(request, pk):
         'product_counts': _counts(seller.products.filter(is_deleted=False)),
         'orders_count': paid_orders.count(),
         'completed_sales': (
-            paid_orders.filter(status=SellerOrder.Status.COMPLETED).aggregate(v=Sum('total_price'))['v'] or 0
+            paid_orders.filter(status=SellerOrder.Status.SHIPPED).aggregate(v=Sum('total_price'))['v'] or 0
         ),
         'open_disputes': Dispute.objects.filter(seller_order__seller=seller, status=Dispute.Status.OPEN).count(),
         'history': seller.status_history.select_related('changed_by').order_by('-created_at', '-id')[:20],
@@ -382,31 +393,44 @@ def order_detail(request, pk):
 
 
 # --------------------------------------------------
-# اعتراض‌ها
+# پشتیبانی
 # --------------------------------------------------
 
-DISPUTE_TABS = [
-    ('OPEN', 'باز'),
-    ('RESOLVED_BUYER', 'به نفع خریدار'),
-    ('RESOLVED_SELLER', 'به نفع فروشنده'),
-    ('WITHDRAWN', 'پس‌گرفته'),
+SUPPORT_TABS = [
+    ('waiting', 'منتظر پاسخ'),
+    ('answered', 'پاسخ‌داده‌شده'),
+    ('closed', 'بسته‌شده'),
     ('all', 'همه'),
 ]
 
 
 @staff_required
 def disputes(request):
+    """درخواست‌های پشتیبانی خریداران و فروشندگان."""
+
     base = Dispute.objects.all()
-    status, tabs = _tabs(request, DISPUTE_TABS, _counts(base), 'OPEN')
+    open_requests = base.filter(status=Dispute.Status.OPEN)
+    counts = {
+        'waiting': open_requests.filter(answered=False).count(),
+        'answered': open_requests.filter(answered=True).count(),
+        'closed': base.exclude(status=Dispute.Status.OPEN).count(),
+    }
+    status, tabs = _tabs(request, SUPPORT_TABS, counts, 'waiting')
     queryset = base.select_related('seller_order', 'user').annotate(
         messages_count=Count('messages', distinct=True),
     )
 
-    if status != 'all':
-        queryset = queryset.filter(status=status)
+    if status == 'waiting':
+        queryset = queryset.filter(status=Dispute.Status.OPEN, answered=False).order_by('updated_at', 'id')
+    elif status == 'answered':
+        queryset = queryset.filter(status=Dispute.Status.OPEN, answered=True).order_by('-updated_at', '-id')
+    elif status == 'closed':
+        queryset = queryset.exclude(status=Dispute.Status.OPEN).order_by('-updated_at', '-id')
+    else:
+        queryset = queryset.order_by('-updated_at', '-id')
 
     return render(request, 'staff_panel/disputes.html', {
-        'disputes': _page(request, queryset.order_by('created_at' if status == 'OPEN' else '-created_at')),
+        'disputes': _page(request, queryset),
         'tabs': tabs,
         'status': status,
         'keep_query': _keep_query(request),
@@ -753,9 +777,128 @@ def settings_page(request):
         'value': value,
         'error': error,
         'holding_days': holding_days(),
-        'auto_complete_days': getattr(settings, 'FINANCE_AUTO_COMPLETE_DAYS', 10),
         'payout_min': payout_min_amount(),
-        'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 7),
+        'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 14),
         'custom_seller_hours': getattr(settings, 'CUSTOM_ORDER_SELLER_RESPONSE_HOURS', 24),
         'custom_payment_hours': getattr(settings, 'CUSTOM_ORDER_PAYMENT_HOURS', 24),
     }, status=400 if error else 200)
+
+
+# --------------------------------------------------
+# ثبت فروشنده، محصول و سفارش توسط مدیر
+# --------------------------------------------------
+
+def _form_service_errors(form, exc):
+    """خطای سرویس را به فیلد درست فرم (یا خطای کلی) وصل می‌کند."""
+
+    if hasattr(exc, 'error_dict'):
+        for field, errors in exc.message_dict.items():
+            form.add_error(field if field in form.fields else None, errors)
+    else:
+        form.add_error(None, exc.messages)
+
+
+@staff_required
+def seller_create(request):
+    form = StaffSellerForm(request.POST or None, request.FILES or None)
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            seller = create_seller_by_staff(by=request.user, data=form.cleaned_data)
+        except ValidationError as exc:
+            _form_service_errors(form, exc)
+        else:
+            messages.success(
+                request,
+                f'«{seller.shop_name}» ثبت و تأیید شد. فروشنده با شماره‌ی {seller.user.phone_number} وارد پنلش می‌شود '
+                'و با اولین ورود قرارداد همکاری را می‌پذیرد.',
+            )
+            return redirect('staff:seller_detail', pk=seller.pk)
+
+    return render(request, 'staff_panel/seller_form.html', {'form': form})
+
+
+@staff_required
+def product_create(request):
+    from sellers.views import product_create_flow
+
+    initial = {}
+
+    if request.GET.get('seller'):
+        initial['seller'] = request.GET['seller']
+
+    seller_form = ProductSellerForm(request.POST or None, initial=initial)
+    seller = seller_form.cleaned_data['seller'] if request.method == 'POST' and seller_form.is_valid() else None
+
+    product, context = product_create_flow(request, seller, approved_by=request.user)
+
+    if product is not None:
+        messages.success(request, f'محصول «{product.title}» برای {product.seller.shop_name} ثبت و تأیید شد.')
+        return redirect('staff:product_detail', pk=product.pk)
+
+    context.update({
+        'staff_mode': True,
+        'seller_form': seller_form,
+        'cancel_url': reverse('staff:products'),
+        'attributes_url': reverse('staff:product_category_attributes'),
+    })
+    return render(request, 'sellers/add_product.html', context)
+
+
+@staff_required
+def product_category_attributes(request):
+    from products.forms import ProductAttributeForm
+    from products.models import Category
+
+    category = get_object_or_404(
+        Category,
+        pk=request.GET.get('category_id'),
+        is_active=True,
+        is_deleted=False,
+    )
+
+    return render(request, 'sellers/partials/product_attributes.html', {
+        'attribute_form': ProductAttributeForm(category=category),
+    })
+
+
+@staff_required
+def order_create(request):
+    form = StaffOrderForm(request.POST or None)
+    items = StaffOrderItemFormSet(request.POST or None, prefix='items')
+
+    if request.method == 'POST':
+        form_valid = form.is_valid()
+        items_valid = items.is_valid()
+        chosen = [
+            (row.cleaned_data['variant'], row.cleaned_data['supply_type'], row.cleaned_data.get('quantity') or 1)
+            for row in items.forms
+            if items_valid and row.cleaned_data.get('variant')
+        ]
+
+        if items_valid and not chosen:
+            items_valid = False
+            form.add_error(None, 'دست‌کم یک محصول برای سفارش انتخاب کنید.')
+
+        if form_valid and items_valid:
+            try:
+                with transaction.atomic():
+                    order = create_order_for_customer(by=request.user, data=form.cleaned_data, items=chosen)
+            except ValidationError as exc:
+                _form_service_errors(form, exc)
+            else:
+                if order.payment_status == Order.PaymentStatus.PAID:
+                    messages.success(request, f'سفارش #{order.pk} ثبت شد و پرداخت‌شده برای فروشنده فرستاده شد.')
+                else:
+                    messages.success(
+                        request,
+                        f'سفارش #{order.pk} ثبت شد. مشتری تا {STAFF_ORDER_PAYMENT_HOURS} ساعت از صفحه‌ی سفارش در سایت پرداخت می‌کند.',
+                    )
+                return redirect('staff:order_detail', pk=order.pk)
+
+    return render(request, 'staff_panel/order_form.html', {
+        'form': form,
+        'items': items,
+        'payment_hours': STAFF_ORDER_PAYMENT_HOURS,
+    })
+

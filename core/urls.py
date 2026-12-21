@@ -1,6 +1,7 @@
 
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import include, path, re_path
+from django.views.generic import RedirectView
 
 from core import views
 from django.conf import settings
@@ -19,7 +20,9 @@ urlpatterns = [
     path('notifications/', include('core.notification_urls')),
     path('custom-orders/', include('custom_orders.urls')),
     path('reviews/', include('reviews.urls')),
-    path('disputes/', include('disputes.urls')),
+    path('support/', include('disputes.urls')),
+    # نشانی‌های قدیمی «اعتراض» (مثلاً در اعلان‌های قبلی) به پشتیبانی می‌روند
+    re_path(r'^disputes/(?P<rest>.*)$', RedirectView.as_view(url='/support/%(rest)s', permanent=True)),
     path('finance/', include('finance.urls')),
     path('staff/', include('staff_panel.urls')),
 ]

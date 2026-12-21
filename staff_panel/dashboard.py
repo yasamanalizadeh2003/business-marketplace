@@ -31,9 +31,9 @@ def pending_tasks():
             'icon': 'box',
         },
         {
-            'label': 'اعتراض‌های باز',
-            'hint': 'گفت‌وگو و رأی نهایی',
-            'count': Dispute.objects.filter(status=Dispute.Status.OPEN).count(),
+            'label': 'پشتیبانی منتظر پاسخ',
+            'hint': 'پاسخ به خریداران و فروشندگان',
+            'count': Dispute.objects.filter(status=Dispute.Status.OPEN, answered=False).count(),
             'url': reverse('staff:disputes'),
             'icon': 'alert',
         },

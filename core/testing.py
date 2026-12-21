@@ -169,3 +169,42 @@ def pay_order(order, *, status='OK'):
     payment = order.payments.latest('id')
 
     return process_callback(authority=payment.gateway_token, status=status)
+
+
+def ship(seller_order, *, tracking_code=''):
+    """فروشنده سفارش را مرحله‌به‌مرحله (بدون جا انداختن مرحله‌ای) تا «ارسال‌شده» جلو می‌برد."""
+
+    from orders.models import SellerOrder
+    from orders.workflow import SELLER, change_seller_order_status
+
+    S = SellerOrder.Status
+    steps = [S.ACCEPTED, S.PROCESSING, S.READY, S.SHIPPED]
+    seller_order.refresh_from_db()
+
+    if seller_order.status in steps:
+        steps = steps[steps.index(seller_order.status) + 1:]
+
+    for status in steps:
+        change_seller_order_status(
+            seller_order_id=seller_order.pk,
+            to_status=status,
+            actor=seller_order.seller.user,
+            role=SELLER,
+            tracking_code=tracking_code if status == S.SHIPPED else '',
+        )
+
+    seller_order.refresh_from_db()
+    return seller_order
+
+
+def make_png(name='sample.png'):
+    """یک عکس PNG کوچک برای فرم‌هایی که عکس می‌خواهند."""
+
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new('RGB', (4, 4), (120, 20, 40)).save(buffer, format='PNG')
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')

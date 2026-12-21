@@ -23,7 +23,7 @@
           <p class="font-extrabold text-ink"><span dir="ltr">{{ account.iban }}</span></p>
           <p class="mt-1 text-sm text-ink">{{ account.owner_name }}{% if account.bank_name %} · {{ account.bank_name }}{% endif %}</p>
           <p class="mt-1 text-xs text-muted">
-            <a href="{% url 'staff:seller_detail' account.seller_id %}" class="font-bold text-primary hover:underline">{{ account.seller.shop_name }}</a>
+            <a href="{% url 'staff:seller_detail' account.seller_id %}" class="font-bold text-primary hover:underline">{{ account.seller.shop_name|shop }}</a>
             · صاحب فروشگاه: {{ account.seller.user.get_full_name|default:account.seller.user.phone_number }}
             · ثبت {{ account.created_at|jdate }}
             {% if account.is_default %} · پیش‌فرض{% endif %}

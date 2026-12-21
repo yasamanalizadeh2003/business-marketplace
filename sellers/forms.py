@@ -73,12 +73,27 @@ class SellerRegistrationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['sample_photo'].label = 'یک عکس از کارهایتان (اختیاری)'
-        self.fields['sample_photo'].help_text = (
-            'عکس یکی از محصولاتی که خودتان ساخته‌اید؛ مثلاً یک ظرف شیرینی یا یک کیف دوخته‌شده. '
-            'با گوشی و در نور روز بگیرید، روی زمینه‌ی ساده و بدون نوشته. حداکثر ۵ مگابایت. '
-            'این عکس فقط برای بررسی درخواست شما توسط مدیر است و در سایت نمایش داده نمی‌شود.'
+        photo = self.fields['sample_photo']
+        photo.required = True
+        photo.label = 'یک عکس از محصولی که خودتان ساخته‌اید'
+        photo.help_text = 'با گوشی، در نور روز و روی زمینه‌ی ساده؛ حداکثر ۵ مگابایت. فقط مدیر آن را می‌بیند.'
+        photo.error_messages['required'] = 'یک عکس از محصولی که خودتان ساخته‌اید بفرستید.'
+
+        custom = self.fields['accepts_custom_orders']
+        custom.label = 'سفارش اختصاصی هم می‌پذیرم'
+        custom.help_text = (
+            'یعنی خریدار می‌تواند طرح، رنگ یا اندازه‌ی دلخواهش را بنویسد و عکس بفرستد؛ '
+            'شما قیمت و زمان آماده‌سازی را اعلام می‌کنید و با پرداخت خریدار سفارش قطعی می‌شود. '
+            'بعداً از «اطلاعات فروشگاه» هم می‌توانید آن را روشن یا خاموش کنید.'
         )
+
+    def clean_sample_photo(self):
+        photo = self.cleaned_data.get('sample_photo')
+
+        if photo and getattr(photo, 'size', 0) > 5 * 1024 * 1024:
+            raise forms.ValidationError('حجم عکس باید کمتر از ۵ مگابایت باشد.')
+
+        return photo
 
     def _is_taken(self, **lookup):
         return (

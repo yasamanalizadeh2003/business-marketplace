@@ -1,9 +1,8 @@
 {% extends 'users/panel_base.html' %}
-{% load price_tags jalali %}
 
-{% block title %}اعتراض #{{ dispute.pk }}{% endblock %}
-{% block page_title %}اعتراض #{{ dispute.pk }}{% endblock %}
-{% block page_subtitle %}سفارش #{{ dispute.seller_order.order_id }} از «{{ dispute.seller_order.shop_name }}»{% endblock %}
+{% block title %}درخواست پشتیبانی #{{ dispute.pk }}{% endblock %}
+{% block page_title %}پشتیبانی{% endblock %}
+{% block page_subtitle %}درخواست #{{ dispute.pk }}{% if seller_order %} · سفارش #{{ seller_order.order_id }} از {{ seller_order.shop_name|shop }}{% endif %}{% endblock %}
 
 {% block panel_content %}
 <div>

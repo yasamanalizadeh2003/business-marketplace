@@ -1,3 +1,8 @@
+"""
+صفحه‌های پشتیبانی: درخواست خریدار (درباره‌ی یک سفارش یا موضوعی کلی)، درخواست
+فروشنده، گفتگو و بستن درخواست. مدیر درخواست‌ها را در پنل مدیریت می‌بیند.
+"""
+
 import mimetypes
 
 from django import forms
@@ -12,38 +17,54 @@ from django.views.decorators.http import require_POST
 
 from disputes.models import Dispute, DisputeMessage
 from disputes.services import (
-    IN_PROGRESS_STATUSES,
+    BUYER_TOPICS,
+    NOT_SHIPPED_STATUSES,
+    ORDER_REASONS,
+    SELLER_TOPICS,
     add_message,
-    dispute_eligibility,
-    open_dispute,
+    open_request,
+    order_support_eligibility,
+    reason_choices,
     refundable_amount,
     resolve_dispute,
     user_role,
     withdraw_dispute,
 )
-from orders.models import SellerOrder
+from orders.models import Order, SellerOrder
 from sellers.decorators import seller_required
+from sellers.models import SellerProfile
 
 DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
 
 
-class OpenDisputeForm(forms.Form):
+class RequestForm(forms.Form):
     reason = forms.ChoiceField(
-        label='دلیل اعتراض',
-        choices=Dispute.Reason.choices,
-        error_messages={'required': 'دلیل اعتراض را انتخاب کنید.'},
+        label='موضوع',
+        error_messages={'required': 'موضوع درخواست را انتخاب کنید.'},
+    )
+    subject = forms.CharField(
+        label='عنوان کوتاه',
+        max_length=150,
+        error_messages={'required': 'یک عنوان کوتاه برای درخواست بنویسید.'},
     )
     description = forms.CharField(
-        label='شرح اعتراض',
+        label='توضیح',
         min_length=10,
         max_length=2000,
         widget=forms.Textarea(attrs={'rows': 5}),
         error_messages={
-            'required': 'شرح اعتراض را بنویسید.',
-            'min_length': 'شرح اعتراض را کامل‌تر بنویسید (حداقل ۱۰ حرف).',
+            'required': 'مشکل یا سؤال خود را بنویسید.',
+            'min_length': 'مشکل یا سؤال خود را کامل‌تر بنویسید (حداقل ۱۰ حرف).',
         },
     )
-    image = forms.ImageField(label='تصویر مدرک (اختیاری)', required=False)
+    image = forms.ImageField(label='تصویر (اختیاری)', required=False)
+
+    def __init__(self, *args, reasons, with_subject=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['reason'].choices = reason_choices(reasons)
+
+        if not with_subject:
+            del self.fields['subject']
 
 
 class MessageForm(forms.Form):
@@ -56,19 +77,14 @@ class MessageForm(forms.Form):
     image = forms.ImageField(label='تصویر (اختیاری)', required=False)
 
 
-class ResolveForm(forms.Form):
-    outcome = forms.ChoiceField(
-        label='نتیجه',
-        choices=[('buyer', 'به نفع خریدار'), ('seller', 'به نفع فروشنده')],
-        error_messages={'required': 'نتیجه را انتخاب کنید.'},
-    )
+class CloseForm(forms.Form):
     resolution = forms.CharField(
-        label='توضیح تصمیم',
+        label='پاسخ پایانی',
         widget=forms.Textarea(attrs={'rows': 3}),
-        error_messages={'required': 'نتیجه رسیدگی را بنویسید.'},
+        error_messages={'required': 'پاسخ پایانی را بنویسید.'},
     )
     refund_amount = forms.CharField(label='مبلغ بازپرداخت (تومان)', required=False)
-    cancel_order = forms.BooleanField(label='لغو سفارش (اگر هنوز تحویل نشده)', required=False)
+    cancel_order = forms.BooleanField(label='لغو سفارش (اگر هنوز ارسال نشده)', required=False)
 
     def clean_refund_amount(self):
         raw = (self.cleaned_data.get('refund_amount') or '').strip()
@@ -87,14 +103,6 @@ class ResolveForm(forms.Form):
 
         return value
 
-    def clean(self):
-        cleaned = super().clean()
-
-        if cleaned.get('outcome') == 'seller' and cleaned.get('refund_amount'):
-            self.add_error('refund_amount', 'در تصمیم به نفع فروشنده بازپرداخت ثبت نمی‌شود.')
-
-        return cleaned
-
 
 def _attach_errors(form, exc):
     if hasattr(exc, 'error_dict'):
@@ -106,65 +114,163 @@ def _attach_errors(form, exc):
             form.add_error(None, message)
 
 
+def _create_from_form(request, form, **extra):
+    """فرم معتبر را به درخواست پشتیبانی تبدیل می‌کند؛ خطای سرویس روی فرم می‌نشیند."""
+
+    try:
+        return open_request(
+            user=request.user,
+            reason=form.cleaned_data['reason'],
+            subject=form.cleaned_data.get('subject', ''),
+            description=form.cleaned_data['description'],
+            image=form.cleaned_data.get('image'),
+            **extra,
+        )
+    except ValidationError as exc:
+        _attach_errors(form, exc)
+        return None
+
+
 # --------------------------------------------------
 # خریدار
 # --------------------------------------------------
 
 @login_required
 def my_disputes(request):
-    disputes = (
+    requests = (
         Dispute.objects
-        .filter(user=request.user)
+        .filter(user=request.user, from_seller=False)
         .select_related('seller_order')
     )
 
     return render(request, 'disputes/list.html', {
-        'disputes': Paginator(disputes, 20).get_page(request.GET.get('page')),
-        'title': 'اعتراض‌های من',
-        'subtitle': 'پیگیری اعتراض‌هایی که برای سفارش‌هایتان ثبت کرده‌اید',
+        'disputes': Paginator(requests, 20).get_page(request.GET.get('page')),
+    })
+
+
+def _orders_for_support(user):
+    """سفارش‌های اخیر خریدار برای انتخاب در «مشکل در یک سفارش»."""
+
+    seller_orders = list(
+        SellerOrder.objects
+        .filter(order__user=user)
+        .exclude(order__payment_status=Order.PaymentStatus.UNPAID)
+        .select_related('order')
+        .order_by('-id')[:12]
+    )
+
+    for seller_order in seller_orders:
+        seller_order.support_allowed, seller_order.support_why = order_support_eligibility(seller_order, user)
+        seller_order.open_request = (
+            seller_order.disputes.filter(status=Dispute.Status.OPEN).first()
+        )
+
+    return seller_orders
+
+
+@login_required
+def request_new(request):
+    form = RequestForm(request.POST or None, request.FILES or None, reasons=BUYER_TOPICS)
+
+    if request.method == 'POST' and form.is_valid():
+        dispute = _create_from_form(request, form)
+
+        if dispute:
+            messages.success(request, 'درخواست شما ثبت شد. پشتیبانی چارسو پاسخ را همین‌جا می‌نویسد.')
+            return redirect(dispute.get_absolute_url())
+
+    return render(request, 'disputes/new.html', {
+        'form': form,
+        'orders': _orders_for_support(request.user),
     })
 
 
 @login_required
 def dispute_create(request, seller_order_id):
+    """درخواست پشتیبانی خریدار درباره‌ی یکی از سفارش‌هایش."""
+
     seller_order = get_object_or_404(
         SellerOrder.objects.select_related('order'),
         pk=seller_order_id,
         order__user=request.user,
     )
 
-    allowed, why = dispute_eligibility(seller_order, request.user)
+    existing = seller_order.disputes.filter(status=Dispute.Status.OPEN).first()
+
+    if existing:
+        messages.info(request, 'برای این سفارش یک درخواست پشتیبانی باز دارید؛ در همین گفتگو بنویسید.')
+        return redirect(existing.get_absolute_url())
+
+    allowed, why = order_support_eligibility(seller_order, request.user)
 
     if not allowed:
         messages.error(request, why)
         return redirect('orders:order_detail', order_id=seller_order.order_id)
 
-    form = OpenDisputeForm(request.POST or None, request.FILES or None)
+    form = RequestForm(
+        request.POST or None,
+        request.FILES or None,
+        reasons=ORDER_REASONS,
+        with_subject=False,
+    )
 
     if request.method == 'POST' and form.is_valid():
-        try:
-            dispute = open_dispute(
-                user=request.user,
-                seller_order_id=seller_order.pk,
-                reason=form.cleaned_data['reason'],
-                description=form.cleaned_data['description'],
-                image=form.cleaned_data.get('image'),
-            )
-        except ValidationError as exc:
-            _attach_errors(form, exc)
-        else:
-            messages.success(request, 'اعتراض شما ثبت شد. فروشنده و پشتیبانی چارسو باخبر شدند.')
+        dispute = _create_from_form(request, form, seller_order_id=seller_order.pk)
+
+        if dispute:
+            messages.success(request, 'درخواست شما ثبت شد. پشتیبانی چارسو و فروشنده باخبر شدند.')
             return redirect(dispute.get_absolute_url())
 
     return render(request, 'disputes/open.html', {
         'seller_order': seller_order,
         'form': form,
-        'not_delivered': seller_order.status in IN_PROGRESS_STATUSES,
+        'not_shipped': seller_order.status in NOT_SHIPPED_STATUSES,
     })
 
 
 # --------------------------------------------------
-# صفحه مشترک خریدار، فروشنده و مدیر
+# فروشنده
+# --------------------------------------------------
+
+@seller_required
+def seller_disputes(request):
+    about_orders = (
+        Dispute.objects
+        .filter(seller_order__seller=request.seller)
+        .select_related('seller_order', 'user')
+    )
+    mine = (
+        Dispute.objects
+        .filter(user=request.user, from_seller=True)
+    )
+
+    return render(request, 'disputes/seller_list.html', {
+        'seller': request.seller,
+        'mine': Paginator(mine, 20).get_page(request.GET.get('page')),
+        'about_orders': about_orders[:30],
+        'open_about_orders': about_orders.filter(status=Dispute.Status.OPEN).count(),
+    })
+
+
+@seller_required
+def seller_request_new(request):
+    form = RequestForm(request.POST or None, request.FILES or None, reasons=SELLER_TOPICS)
+
+    if request.method == 'POST' and form.is_valid():
+        dispute = _create_from_form(request, form, from_seller=True)
+
+        if dispute:
+            messages.success(request, 'درخواست شما ثبت شد. پشتیبانی چارسو پاسخ را همین‌جا می‌نویسد.')
+            return redirect(dispute.get_absolute_url())
+
+    return render(request, 'disputes/seller_new.html', {
+        'seller': request.seller,
+        'form': form,
+    })
+
+
+# --------------------------------------------------
+# صفحه‌ی مشترک: خریدار، فروشنده و پشتیبانی
 # --------------------------------------------------
 
 def _get_dispute_for(request, pk):
@@ -184,33 +290,37 @@ def _get_dispute_for(request, pk):
 
 
 @login_required
-def dispute_detail(request, pk, message_form=None, resolve_form=None):
+def dispute_detail(request, pk, message_form=None, close_form=None):
     dispute, role = _get_dispute_for(request, pk)
     seller_order = dispute.seller_order
+    can_cancel_order = bool(seller_order and seller_order.status in NOT_SHIPPED_STATUSES)
 
-    if resolve_form is None and role == 'staff':
-        resolve_form = ResolveForm(initial={
-            'refund_amount': refundable_amount(seller_order),
-            'cancel_order': seller_order.status in IN_PROGRESS_STATUSES,
-        })
+    if close_form is None and role == 'staff':
+        close_form = CloseForm(initial={'cancel_order': False})
 
-    # مدیر اعتراض را داخل پنل مدیریت می‌بیند؛ بدنه‌ی صفحه برای همه یکی است
+    # هر نقش صفحه را در پنل خودش می‌بیند؛ بدنه‌ی صفحه برای همه یکی است
     template = {
         'staff': 'staff_panel/dispute_detail.html',
         'buyer': 'disputes/buyer_detail.html',
     }.get(role, 'disputes/detail.html')
 
-    return render(request, template, {
+    context = {
         'dispute': dispute,
         'role': role,
         'seller_order': seller_order,
         'thread': dispute.messages.select_related('sender'),
         'refunds': dispute.refunds.all(),
         'message_form': message_form or MessageForm(),
-        'resolve_form': resolve_form,
-        'can_cancel_order': seller_order.status in IN_PROGRESS_STATUSES,
-        'refundable': refundable_amount(seller_order),
-    })
+        'close_form': close_form,
+        'can_cancel_order': can_cancel_order,
+        'refundable': refundable_amount(seller_order) if seller_order else 0,
+        'can_close': role in ('buyer', 'seller_owner'),
+    }
+
+    if role in ('seller', 'seller_owner'):
+        context['seller'] = SellerProfile.objects.filter(user=request.user, is_deleted=False).first()
+
+    return render(request, template, context)
 
 
 @login_required
@@ -240,7 +350,7 @@ def dispute_message(request, pk):
 def dispute_withdraw(request, pk):
     dispute, role = _get_dispute_for(request, pk)
 
-    if role != 'buyer':
+    if role not in ('buyer', 'seller_owner'):
         raise Http404
 
     try:
@@ -248,7 +358,7 @@ def dispute_withdraw(request, pk):
     except ValidationError as exc:
         messages.error(request, ' '.join(exc.messages))
     else:
-        messages.success(request, 'اعتراض بسته شد.')
+        messages.success(request, 'درخواست بسته شد.')
 
     return redirect('disputes:detail', pk=pk)
 
@@ -256,14 +366,13 @@ def dispute_withdraw(request, pk):
 @staff_member_required
 @require_POST
 def dispute_resolve(request, pk):
-    form = ResolveForm(request.POST)
+    form = CloseForm(request.POST)
 
     if form.is_valid():
         try:
             resolve_dispute(
                 dispute_id=pk,
                 staff=request.user,
-                outcome=form.cleaned_data['outcome'],
                 resolution=form.cleaned_data['resolution'],
                 refund_amount=form.cleaned_data['refund_amount'],
                 cancel_order=form.cleaned_data['cancel_order'],
@@ -271,10 +380,10 @@ def dispute_resolve(request, pk):
         except ValidationError as exc:
             _attach_errors(form, exc)
         else:
-            messages.success(request, 'نتیجه رسیدگی ثبت و به خریدار و فروشنده اطلاع داده شد.')
+            messages.success(request, 'درخواست بسته شد و پاسخ پایانی برای کاربر فرستاده شد.')
             return redirect('disputes:detail', pk=pk)
 
-    return dispute_detail(request, pk, resolve_form=form)
+    return dispute_detail(request, pk, close_form=form)
 
 
 @login_required
@@ -299,26 +408,7 @@ def dispute_image(request, pk):
     return response
 
 
-# --------------------------------------------------
-# فهرست فروشنده و مدیر
-# --------------------------------------------------
-
-@seller_required
-def seller_disputes(request):
-    disputes = (
-        Dispute.objects
-        .filter(seller_order__seller=request.seller)
-        .select_related('seller_order', 'user')
-    )
-
-    return render(request, 'disputes/seller_list.html', {
-        'seller': request.seller,
-        'disputes': Paginator(disputes, 20).get_page(request.GET.get('page')),
-    })
-
-
 @staff_member_required
 def manage_disputes(request):
-    # فهرست مدیریتی اعتراض‌ها به پنل مدیریت منتقل شد
+    # فهرست مدیریتی درخواست‌ها در پنل مدیریت است
     return redirect('staff:disputes')
-

@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -24,15 +25,30 @@ def notification_list(request):
 
     page_obj = Paginator(notifications, 20).get_page(request.GET.get('page'))
 
-    # اعلان‌های خرید داخل پنل کاربری نمایش داده می‌شوند.
-    template = 'users/notifications.html' if audience == Notification.Audience.BUYER else 'core/notifications.html'
-
-    return render(request, template, {
+    # اعلان‌ها فقط از زنگوله‌ی هدر باز می‌شوند؛ صفحه‌ی کامل هم جدا از پنل‌هاست.
+    return render(request, 'core/notifications.html', {
         'notifications': page_obj,
         'audience': audience,
         'audiences': Notification.Audience.choices,
         'has_unread': notifications.filter(is_read=False).exists(),
     })
+
+
+MENU_SIZE = 8
+
+
+@login_required
+def notification_menu(request):
+    """منوی کشویی زنگوله‌ی هدر: آخرین اعلان‌ها و تعداد خوانده‌نشده‌ها."""
+
+    notifications = Notification.objects.filter(user=request.user)
+
+    response = render(request, 'core/partials/notification_menu.html', {
+        'notifications': list(notifications[:MENU_SIZE]),
+        'unread_count': notifications.filter(is_read=False).count(),
+    })
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 @login_required
@@ -66,6 +82,10 @@ def notification_mark_all_read(request):
         notifications = notifications.filter(audience=audience)
 
     count = notifications.update(is_read=True)
+
+    # از منوی زنگوله‌ی هدر (بدون بارگذاری صفحه)
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'updated': count})
 
     if count:
         messages.success(request, 'همه اعلان‌ها خوانده شدند.')

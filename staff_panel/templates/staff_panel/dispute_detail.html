@@ -1,8 +1,8 @@
 {% extends "staff_panel/base.html" %}
 
-{% block head_title %}اعتراض #{{ dispute.pk }}{% endblock %}
-{% block page_title %}اعتراض #{{ dispute.pk }}{% endblock %}
-{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»{% endblock %}
+{% block head_title %}درخواست پشتیبانی #{{ dispute.pk }}{% endblock %}
+{% block page_title %}درخواست پشتیبانی #{{ dispute.pk }}{% endblock %}
+{% block page_subtitle %}{% if seller_order %}سفارش #{{ seller_order.order_id }} از {{ seller_order.shop_name|shop }}{% else %}{{ dispute.get_reason_display }} · از طرف {% if dispute.from_seller %}فروشنده{% else %}خریدار{% endif %}{% endif %}{% endblock %}
 
 {% block panel_content %}
 {% include "disputes/partials/detail_body.html" %}

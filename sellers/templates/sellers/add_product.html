@@ -14,7 +14,7 @@
             {% if is_edit %}ویرایش محصول{% else %}افزودن محصول{% endif %}
         </h1>
 
-        <a href="{% url 'seller_products' %}"
+        <a href="{{ cancel_url }}"
            class="text-sm font-bold text-muted transition hover:text-primary">
             انصراف و بازگشت
         </a>
@@ -26,7 +26,7 @@
         <p class="mt-1 text-muted">
             ۱) عکس، اسم و دسته‌بندی ‌ ۲) قیمت و تعداد ‌ ۳) توضیح کوتاه و ثبت.
             هر جا مطمئن نبودید، متن خاکستری زیر همان قسمت را بخوانید. فیلدهایی که «اختیاری» نوشته شده‌اند را می‌توانید خالی بگذارید.
-            محصول بعد از بررسی مدیر در سایت نمایش داده می‌شود.
+            {% if staff_mode %}محصولی که مدیر ثبت می‌کند، بی‌نیاز از بررسی دوباره، تأییدشده ثبت می‌شود و به فروشنده خبر داده می‌شود.{% else %}محصول بعد از بررسی مدیر در سایت نمایش داده می‌شود.{% endif %}
         </p>
     </div>
 
@@ -100,6 +100,16 @@
                     یک عکس، یک اسم و یک دسته‌بندی کافی است.
                 </p>
             </div>
+
+            {% if staff_mode %}
+                <!-- ثبت محصول توسط مدیر: فروشگاه صاحب محصول -->
+                <div data-field="seller" class="group rounded-3xl border border-line bg-cream p-4">
+                    <label for="id_seller" class="mb-2 block text-sm font-extrabold text-ink">این محصول برای کدام فروشگاه است؟</label>
+                    {{ seller_form.seller }}
+                    <p class="mt-2 text-xs text-muted">فقط فروشگاه‌های تأییدشده در فهرست هستند.</p>
+                    <p data-error="seller" class="mt-2 text-sm font-bold text-red-600 {% if not seller_form.seller.errors %}hidden{% endif %}">{% for error in seller_form.seller.errors %}{{ error }}{% endfor %}</p>
+                </div>
+            {% endif %}
 
             <!-- تصاویر -->
             <div>
@@ -758,6 +768,7 @@
 
     const STEP_FIELDS = {
         1: [
+            'seller',
             'title',
             'category'
         ],
@@ -787,6 +798,10 @@
         const errs = {};
 
         if (n === 1) {
+
+            if (form.elements.seller && !val('seller')) {
+                errs.seller = 'فروشگاه صاحب محصول را انتخاب کنید.';
+            }
 
             if (!val('title').trim()) {
                 errs.title = 'اسم محصول را وارد کنید.';
@@ -1587,7 +1602,7 @@
 
         try {
             const url = new URL(
-                "{% url 'seller_category_attributes' %}",
+                "{{ attributes_url }}",
                 window.location.origin
             );
 

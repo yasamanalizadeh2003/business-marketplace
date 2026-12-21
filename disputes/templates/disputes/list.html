@@ -1,20 +1,28 @@
 {% extends 'users/panel_base.html' %}
 {% load jalali %}
 
-{% block title %}{{ title }}{% endblock %}
-{% block page_title %}{{ title }}{% endblock %}
-{% block page_subtitle %}{{ subtitle }}{% endblock %}
+{% block title %}پشتیبانی{% endblock %}
+{% block page_title %}پشتیبانی{% endblock %}
+{% block page_subtitle %}سؤال یا مشکلی دارید؟ برای پشتیبانی چارسو بنویسید؛ پاسخ را همین‌جا می‌بینید.{% endblock %}
 
 {% block panel_content %}
 <div>
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-white p-5 shadow-sm">
+            <div>
+                <p class="font-extrabold text-ink">درخواست تازه</p>
+                <p class="mt-1 text-sm text-muted">درباره‌ی یکی از سفارش‌ها یا هر موضوع دیگر (پرداخت، حساب کاربری، پیشنهاد).</p>
+            </div>
+            <a href="{% url 'disputes:new' %}" class="rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">+ درخواست پشتیبانی</a>
+        </div>
+
         <div class="space-y-3">
             {% for dispute in disputes %}
                 <a href="{{ dispute.get_absolute_url }}" class="block rounded-3xl border border-line bg-white p-5 shadow-sm transition hover:border-primary">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="font-bold text-ink">اعتراض #{{ dispute.pk }} — سفارش #{{ dispute.seller_order.order_id }}</p>
+                            <p class="font-bold text-ink">{{ dispute.title }}</p>
                             <p class="mt-1 text-xs text-muted">
-                                {{ dispute.seller_order.shop_name }} · {{ dispute.get_reason_display }} · {{ dispute.created_at|jdate }}
+                                #{{ dispute.pk }}{% if dispute.seller_order %} · {{ dispute.seller_order.shop_name|shop }}{% endif %} · {{ dispute.get_reason_display }} · {{ dispute.updated_at|jdate }}
                             </p>
                         </div>
                         {% include 'disputes/partials/status_badge.html' %}
@@ -22,16 +30,16 @@
                 </a>
             {% empty %}
                 <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
-                    اعتراضی در این بخش نیست.
+                    هنوز درخواست پشتیبانی نفرستاده‌اید.
                 </div>
             {% endfor %}
         </div>
 
         {% if disputes.has_other_pages %}
             <nav class="mt-6 flex items-center justify-center gap-2 text-sm">
-                {% if disputes.has_previous %}<a href="?{% if status %}status={{ status }}&{% endif %}page={{ disputes.previous_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">قبلی</a>{% endif %}
+                {% if disputes.has_previous %}<a href="?page={{ disputes.previous_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">قبلی</a>{% endif %}
                 <span class="px-3 text-muted">صفحه {{ disputes.number }} از {{ disputes.paginator.num_pages }}</span>
-                {% if disputes.has_next %}<a href="?{% if status %}status={{ status }}&{% endif %}page={{ disputes.next_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">بعدی</a>{% endif %}
+                {% if disputes.has_next %}<a href="?page={{ disputes.next_page_number }}" class="rounded-full border border-line bg-white px-4 py-2 font-semibold text-ink hover:text-primary">بعدی</a>{% endif %}
             </nav>
         {% endif %}
 </div>

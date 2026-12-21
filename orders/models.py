@@ -10,7 +10,8 @@ class Order(models.Model):
         PENDING = 'PENDING', 'در انتظار بررسی'
         CONFIRMED = 'CONFIRMED', 'تأیید شده'
         PROCESSING = 'PROCESSING', 'در حال آماده‌سازی'
-        COMPLETED = 'COMPLETED', 'تکمیل شده'
+        # همه‌ی بخش‌های سفارش ارسال (یا رد/لغو) شده‌اند؛ مرحله‌ی «تحویل» جداگانه نداریم.
+        COMPLETED = 'COMPLETED', 'ارسال شده'
         CANCELLED = 'CANCELLED', 'لغو شده'
         PENDING_PAYMENT = 'PENDING_PAYMENT', 'در انتظار پرداخت'
         EXPIRED = 'EXPIRED', 'منقضی شده'
@@ -67,6 +68,16 @@ class Order(models.Model):
     )
 
     customer_note = models.TextField(blank=True, verbose_name='توضیحات مشتری')
+
+    # سفارشی که مدیر از پنل مدیریت برای مشتری ثبت کرده است
+    created_by_staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orders_created_for_customers',
+        verbose_name='ثبت‌شده توسط مدیر',
+    )
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخرین به‌روزرسانی')
@@ -252,8 +263,8 @@ class SellerOrder(models.Model):
         REJECTED = 'REJECTED', 'رد شده'
         PROCESSING = 'PROCESSING', 'در حال آماده‌سازی'
         READY = 'READY', 'آماده ارسال'
+        # ارسال آخرین مرحله است؛ مرحله‌ی «تحویل» از گردش سفارش حذف شده است.
         SHIPPED = 'SHIPPED', 'ارسال شده'
-        COMPLETED = 'COMPLETED', 'تحویل شده'
         CANCELLED = 'CANCELLED', 'لغو شده'
         PENDING_PAYMENT = 'PENDING_PAYMENT', 'در انتظار پرداخت'
         
@@ -329,18 +340,17 @@ class SellerOrder(models.Model):
     )
 
     shipped_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان ارسال')
-    delivered_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان تحویل')
 
     # جمع بازپرداخت‌های انجام‌شده برای این سفارش فروشنده (برای حساب فروشنده)
     refunded_amount = models.PositiveBigIntegerField(default=0, verbose_name='مبلغ بازپرداخت‌شده')
 
     class SettlementStatus(models.TextChoices):
-        NONE = 'NONE', 'هنوز تحویل نشده'
+        NONE = 'NONE', 'هنوز ارسال نشده'
         HOLDING = 'HOLDING', 'در دوره نگهداری'
         SETTLEABLE = 'SETTLEABLE', 'قابل تسویه'
         SETTLED = 'SETTLED', 'تسویه‌شده'
 
-    # پول سفارش تا تحویل و پایان دوره نگهداری نزد چارسو می‌ماند (طبق داکیومنت)
+    # پول سفارش تا ثبت ارسال (و پایان دوره‌ی نگهداری، اگر تعریف شده باشد) نزد چارسو می‌ماند
     settlement_status = models.CharField(
         max_length=12,
         choices=SettlementStatus.choices,

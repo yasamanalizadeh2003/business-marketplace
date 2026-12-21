@@ -31,7 +31,7 @@
                 <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ account.phone_number }}</span></p>
               </td>
               <td class="px-4 py-3 text-muted">
-                {% if account.is_superuser %}مدیر ارشد{% elif account.is_staff %}مدیر{% elif account.seller_profile %}فروشنده · {{ account.seller_profile.shop_name }}{% else %}خریدار{% endif %}
+                {% if account.is_superuser %}مدیر ارشد{% elif account.is_staff %}مدیر{% elif account.seller_profile %}فروشنده · {{ account.seller_profile.shop_name|shop }}{% else %}خریدار{% endif %}
               </td>
               <td class="px-4 py-3 text-muted">{{ account.orders_count }}</td>
               <td class="px-4 py-3 text-muted">{{ account.date_joined|jdate }}</td>

@@ -50,8 +50,8 @@
 
           <a href="{% url 'staff:disputes' %}"
              class="flex shrink-0 items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold transition {% if app == 'disputes' or app == 'staff' and nav == 'disputes' %}bg-primary text-white shadow-md{% else %}text-ink hover:bg-cream hover:text-primary{% endif %}">
-            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.3 3.38c-.87 1.5.22 3.37 1.95 3.37h14.7c1.73 0 2.82-1.87 1.95-3.37L13.95 3.38c-.87-1.5-3.03-1.5-3.9 0L2.7 16.13zM12 15.75h.01"/></svg>
-            اعتراض‌ها
+            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9h8M8 13h5M4 19.5V6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H7l-3 2.5z"/></svg>
+            پشتیبانی
             {% if staff_counts.disputes %}<span class="rounded-full bg-gold-soft px-2 py-0.5 text-xs font-bold text-primary">{{ staff_counts.disputes }}</span>{% endif %}
           </a>
 
@@ -72,13 +72,6 @@
              class="flex shrink-0 items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold transition {% if app == 'staff' and 'user' in nav %}bg-primary text-white shadow-md{% else %}text-ink hover:bg-cream hover:text-primary{% endif %}">
             <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.13a9.38 9.38 0 002.63.37 9.34 9.34 0 004.12-.95 4.13 4.13 0 00-7.53-2.49M15 19.13v-.01c0-1.11-.28-2.16-.79-3.07M15 19.13v.1A12.32 12.32 0 018.62 21c-2.33 0-4.51-.64-6.37-1.77v-.11a6.38 6.38 0 0111.96-3.07M12 6.38a3.38 3.38 0 11-6.75 0 3.38 3.38 0 016.75 0zm8.25 2.25a2.63 2.63 0 11-5.25 0 2.63 2.63 0 015.25 0z"/></svg>
             کاربران
-          </a>
-
-          <a href="{% url 'notifications:list' %}?audience=ADMIN"
-             class="flex shrink-0 items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold transition text-ink hover:bg-cream hover:text-primary">
-            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            اعلان‌ها
-            {% if notification_counts.admin %}<span class="rounded-full bg-gold-soft px-2 py-0.5 text-xs font-bold text-primary">{{ notification_counts.admin }}</span>{% endif %}
           </a>
 
           <a href="{% url 'staff:settings' %}"

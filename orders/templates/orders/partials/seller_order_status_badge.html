@@ -1,6 +1,6 @@
 {% if seller_order.status == 'PENDING_PAYMENT' or seller_order.status == 'PENDING' %}
     <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{{ seller_order.get_status_display }}</span>
-{% elif seller_order.status == 'COMPLETED' %}
+{% elif seller_order.status == 'SHIPPED' %}
     <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">{{ seller_order.get_status_display }}</span>
 {% elif seller_order.status == 'REJECTED' or seller_order.status == 'CANCELLED' %}
     <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">{{ seller_order.get_status_display }}</span>

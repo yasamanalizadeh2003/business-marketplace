@@ -13,7 +13,7 @@ from sellers.decorators import seller_required
 
 @login_required
 def my_reviews(request):
-    """نظرهای خریدار و سفارش‌های تحویل‌شده‌ای که هنوز نظر نگرفته‌اند (پنل کاربری)."""
+    """نظرهای خریدار و سفارش‌های ارسال‌شده‌ای که هنوز نظر نگرفته‌اند (پنل کاربری)."""
 
     from users.dashboard import reviews_due
 

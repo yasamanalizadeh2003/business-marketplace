@@ -1,0 +1,43 @@
+{% extends 'users/panel_base.html' %}
+{% load jalali %}
+
+{% block title %}درخواست پشتیبانی{% endblock %}
+{% block page_title %}درخواست پشتیبانی{% endblock %}
+{% block page_subtitle %}پشتیبانی چارسو پاسخ را در همین بخش برایتان می‌نویسد.{% endblock %}
+
+{% block panel_content %}
+<div class="max-w-3xl space-y-6">
+    <a href="{% url 'disputes:list' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← درخواست‌های پشتیبانی من</a>
+
+    {% if orders %}
+        <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+            <h2 class="text-lg font-extrabold text-ink">مشکل در یک سفارش؟</h2>
+            <p class="mt-1 text-sm text-muted">سفارش را انتخاب کنید تا فروشنده‌ی آن هم در جریان باشد.</p>
+
+            <div class="mt-4 space-y-2">
+                {% for seller_order in orders %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-3 text-sm">
+                        <div class="min-w-0">
+                            <p class="font-bold text-ink">سفارش #{{ seller_order.order_id }} · {{ seller_order.shop_name|shop }}</p>
+                            <p class="mt-0.5 text-xs text-muted">{{ seller_order.get_status_display }} · {{ seller_order.order.created_at|jdate }}</p>
+                        </div>
+                        {% if seller_order.open_request %}
+                            <a href="{{ seller_order.open_request.get_absolute_url }}" class="rounded-full border border-primary px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white">ادامه‌ی گفتگو</a>
+                        {% elif seller_order.support_allowed %}
+                            <a href="{% url 'disputes:create' seller_order.pk %}" class="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark">درخواست برای این سفارش</a>
+                        {% else %}
+                            <span class="cs-support-why">{{ seller_order.support_why }}</span>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-extrabold text-ink">{% if orders %}موضوع دیگر{% else %}درخواست تازه{% endif %}</h2>
+        <p class="mt-1 mb-5 text-sm text-muted">پرداخت، حساب کاربری، پیشنهاد یا هر سؤال دیگر.</p>
+        {% include 'disputes/partials/request_form.html' %}
+    </section>
+</div>
+{% endblock %}

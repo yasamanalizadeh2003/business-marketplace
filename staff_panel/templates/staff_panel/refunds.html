@@ -24,8 +24,8 @@
           <p class="mt-1 text-sm text-muted">
             {{ refund.get_reason_display }} ·
             <a href="{% url 'staff:order_detail' refund.payment.order_id %}" class="font-bold text-primary hover:underline">سفارش #{{ refund.payment.order_id }}</a>
-            {% if refund.seller_order %} · {{ refund.seller_order.shop_name }}{% endif %}
-            {% if refund.dispute %} · <a href="{% url 'disputes:detail' refund.dispute_id %}" class="font-bold text-primary hover:underline">اعتراض #{{ refund.dispute_id }}</a>{% endif %}
+            {% if refund.seller_order %} · {{ refund.seller_order.shop_name|shop }}{% endif %}
+            {% if refund.dispute %} · <a href="{% url 'disputes:detail' refund.dispute_id %}" class="font-bold text-primary hover:underline">درخواست پشتیبانی #{{ refund.dispute_id }}</a>{% endif %}
           </p>
           <p class="mt-1 text-xs text-muted">
             خریدار: {{ refund.payment.order.user.get_full_name|default:refund.payment.order.user.phone_number }} (<span dir="ltr">{{ refund.payment.order.user.phone_number }}</span>) · ثبت {{ refund.created_at|jdatetime }}

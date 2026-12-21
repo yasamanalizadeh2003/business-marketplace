@@ -1,9 +1,10 @@
 """
 مراحل سفارش هر فروشنده؛ برای فیلتر مرحله‌ای پنل فروشنده و نوار پیشرفت سفارش.
 
-مسیر عادی: جدید ← پذیرفته‌شده ← در حال آماده‌سازی ← آماده ارسال ← ارسال‌شده ← تحویل‌شده.
-فروشنده می‌تواند مرحله‌ای را رد کند (مثلاً بعد از پذیرش مستقیم ارسال کند)؛ آن مرحله
-«ردشده» نشان داده می‌شود. ردشده و لغوشده پایان مسیر هستند.
+مسیر: جدید ← پذیرفته‌شده ← در حال آماده‌سازی ← آماده ارسال ← ارسال‌شده.
+فروشنده مرحله‌ها را یکی‌یکی تأیید می‌کند و «ارسال‌شده» آخرین مرحله است.
+ردشده و لغوشده هم پایان مسیر هستند. (سفارش‌های قدیمی‌ای که مرحله‌ای را جا
+انداخته‌اند، آن مرحله را «ردشده» نشان می‌دهند.)
 """
 
 from orders.models import SellerOrder
@@ -16,7 +17,6 @@ FLOW = (
     (S.PROCESSING, 'آماده‌سازی'),
     (S.READY, 'آماده ارسال'),
     (S.SHIPPED, 'ارسال'),
-    (S.COMPLETED, 'تحویل'),
 )
 
 FLOW_STATUSES = [status for status, _ in FLOW]
@@ -33,7 +33,6 @@ STAGE_FILTERS = (
     ('processing', 'در حال آماده‌سازی', (S.PROCESSING,)),
     ('ready', 'آماده ارسال', (S.READY,)),
     ('shipped', 'ارسال‌شده', (S.SHIPPED,)),
-    ('done', 'تحویل‌شده', (S.COMPLETED,)),
 )
 
 CLOSED_FILTER = ('rejected', 'ردشده و لغوشده', (S.REJECTED, S.CANCELLED))
@@ -123,7 +122,8 @@ def build_steps(seller_order, history=None):
         if index < position:
             state = 'done' if date else 'skipped'
         elif index == position:
-            state = 'done' if stopped or step_status == S.COMPLETED else 'current'
+            # آخرین مرحله (ارسال) وقتی رسید، کامل است نه «در جریان»
+            state = 'done' if stopped or step_status == FLOW_STATUSES[-1] else 'current'
         else:
             state = 'todo'
 

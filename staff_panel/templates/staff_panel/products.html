@@ -7,6 +7,9 @@
 
 {% block panel_content %}
 
+{% url 'staff:product_create' as add_url %}
+{% include "staff_panel/partials/add_button.html" with url=add_url label="افزودن محصول" hint="برای هر فروشگاه تأییدشده محصول ثبت کنید؛ بی‌نیاز از بررسی دوباره." %}
+
 {% include "staff_panel/partials/tabs.html" %}
 {% include "staff_panel/partials/search.html" with placeholder="نام محصول، فروشگاه یا دسته‌بندی" %}
 
@@ -40,7 +43,7 @@
                     </span>
                   </a>
                 </td>
-                <td class="px-4 py-3 text-muted">{{ product.seller.shop_name }}</td>
+                <td class="px-4 py-3 text-muted">{{ product.seller.shop_name|shop }}</td>
                 <td class="px-4 py-3 text-ink">
                   {% if variant.has_stock and variant.stock_price %}
                     {{ variant.stock_price|price }} <span class="text-xs text-muted">تومان</span>

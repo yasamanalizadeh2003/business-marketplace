@@ -16,7 +16,7 @@
                                 <span class="mt-1 block text-xs leading-6 text-muted">{{ notification.message }}</span>
                             {% endif %}
                             <span class="mt-1 block text-[11px] text-muted">
-                                <span dir="ltr">{{ notification.created_at|jdatetime }}</span>
+                                {{ notification.created_at|jdatetime }}
                                 · {{ notification.get_audience_display }}
                             </span>
                         </span>

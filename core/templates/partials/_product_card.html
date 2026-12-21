@@ -25,7 +25,7 @@
                 <span class="cs-card-badge cs-card-badge--gift">🎁 هدیه</span>
             {% endif %}
 
-            {% if variant and variant.accepts_preorders and not variant.has_stock %}
+            {% if variant and variant.accepts_preorders and variant.ready_quantity <= 0 %}
                 <span class="cs-card-badge cs-card-badge--made">سفارشی</span>
             {% endif %}
 
@@ -44,7 +44,7 @@
             <a href="{{ product.get_absolute_url }}" class="cs-card-title">{{ product.title }}</a>
 
             {% if not hide_shop %}
-                <a href="{{ product.seller.get_absolute_url }}" class="cs-card-shop">{{ product.seller.shop_name }}</a>
+                <a href="{{ product.seller.get_absolute_url }}" class="cs-card-shop">{{ product.seller.shop_name|shop }}</a>
             {% endif %}
 
             <div class="cs-card-foot">
@@ -53,7 +53,7 @@
 
                     <p class="cs-card-note">اطلاعات فروش ثبت نشده است.</p>
 
-                {% elif variant.has_stock and variant.inventory.available_quantity > 0 %}
+                {% elif variant.ready_quantity > 0 %}
 
                     <div class="cs-card-price">
                         {{ variant.stock_price|price }} <small>تومان</small>

@@ -78,9 +78,7 @@
         {% endfor %}
       </div>
     {% elif seller_order.status == 'SHIPPED' %}
-      <p class="mt-4 text-sm text-muted">سفارش ارسال شده و منتظر تأیید دریافت توسط مشتری است.</p>
-    {% elif seller_order.status == 'COMPLETED' %}
-      <p class="mt-4 text-sm text-muted">این سفارش به مشتری تحویل شده است.</p>
+      <p class="mt-4 text-sm text-muted">این سفارش ارسال شده و کارش تمام است؛ سهم شما در «درآمد و تسویه» قابل تسویه شده است.</p>
     {% elif seller_order.status == 'CANCELLED' %}
       <p class="mt-4 text-sm text-muted">این سفارش لغو شده است.</p>
     {% endif %}
@@ -105,11 +103,11 @@
 
 {% if disputes or refunds %}
   <section class="rounded-3xl border border-line bg-white p-5 text-sm shadow-sm sm:p-6">
-    <h2 class="text-lg font-extrabold text-ink">اعتراض و بازپرداخت</h2>
+    <h2 class="text-lg font-extrabold text-ink">پشتیبانی و بازپرداخت</h2>
     <div class="mt-3 space-y-2">
       {% for dispute in disputes %}
         <a href="{{ dispute.get_absolute_url }}" class="flex items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-primary">
-          <span class="text-ink">اعتراض #{{ dispute.pk }}: {{ dispute.get_reason_display }}</span>
+          <span class="text-ink">درخواست پشتیبانی خریدار #{{ dispute.pk }}: {{ dispute.get_reason_display }}</span>
           {% include 'disputes/partials/status_badge.html' %}
         </a>
       {% endfor %}

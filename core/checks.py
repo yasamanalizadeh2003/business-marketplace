@@ -31,7 +31,7 @@ def charsoo_deploy_settings(app_configs, **kwargs):
 
             if public and _inside(private, public):
                 messages.append(Error(
-                    f'PRIVATE_MEDIA_ROOT داخل {name} است؛ عکس‌های خصوصی (اعتراض، سفارش اختصاصی) '
+                    f'PRIVATE_MEDIA_ROOT داخل {name} است؛ عکس‌های خصوصی (پشتیبانی، سفارش اختصاصی) '
                     'با آدرس مستقیم برای همه باز می‌شوند.',
                     hint='DJANGO_PRIVATE_MEDIA_ROOT را به پوشه‌ای بیرون از media و staticfiles ببرید.',
                     id='core.E001',

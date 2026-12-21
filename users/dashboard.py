@@ -1,18 +1,22 @@
 """داده‌های داشبورد پنل کاربری خریدار."""
 
+from datetime import timedelta
+
 from django.utils import timezone
 
-from core.models import Notification
 from custom_orders.models import CustomOrderRequest
 from orders.models import Order, SellerOrder
 
+# سفارش‌هایی که فروشنده هنوز ارسالشان نکرده است
 IN_PROGRESS = (
     SellerOrder.Status.PENDING,
     SellerOrder.Status.ACCEPTED,
     SellerOrder.Status.PROCESSING,
     SellerOrder.Status.READY,
-    SellerOrder.Status.SHIPPED,
 )
+
+# سفارش ارسال‌شده تا این مدت در کادر «در راه رسیدن به شما» می‌ماند
+ON_THE_WAY_DAYS = 14
 
 
 def paid_seller_orders(user):
@@ -23,12 +27,12 @@ def paid_seller_orders(user):
 
 
 def reviews_due(user):
-    """سفارش‌های ارسال‌شده یا تحویل‌شده‌ای که خریدار هنوز برایشان نظر نداده است."""
+    """سفارش‌های ارسال‌شده‌ای که خریدار هنوز برایشان نظر نداده است."""
 
     return (
         paid_seller_orders(user)
         .filter(
-            status__in=(SellerOrder.Status.SHIPPED, SellerOrder.Status.COMPLETED),
+            status=SellerOrder.Status.SHIPPED,
             review__isnull=True,
         )
         .order_by('-id')
@@ -61,10 +65,13 @@ def dashboard_context(user):
         },
         'payable': list(payable_orders(user)[:3]),
         'to_confirm': list(
-            in_progress
-            .filter(status=SellerOrder.Status.SHIPPED)
+            paid_seller_orders(user)
+            .filter(
+                status=SellerOrder.Status.SHIPPED,
+                shipped_at__gte=timezone.now() - timedelta(days=ON_THE_WAY_DAYS),
+            )
             .select_related('order')
-            .order_by('shipped_at', 'id')[:5]
+            .order_by('-shipped_at', '-id')[:5]
         ),
         'recent_orders': list(
             Order.objects
@@ -73,9 +80,4 @@ def dashboard_context(user):
             .order_by('-created_at', '-id')[:5]
         ),
         'due_reviews': list(reviews_due(user)[:3]),
-        'notifications': list(
-            Notification.objects
-            .filter(user=user, audience=Notification.Audience.BUYER)
-            .order_by('is_read', '-created_at')[:4]
-        ),
     }

@@ -17,7 +17,6 @@ from disputes.services import complete_refund, create_refund, open_dispute, reso
 from finance.models import LedgerEntry, Payout, SellerBankAccount, normalize_iban, validate_iban
 from finance.services import (
     add_bank_account,
-    auto_complete_shipped_orders,
     cancel_payout,
     create_due_payouts,
     create_payout,
@@ -28,7 +27,7 @@ from finance.services import (
     verify_bank_account,
 )
 from orders.models import SellerOrder
-from orders.workflow import BUYER, SELLER, change_seller_order_status
+from orders.workflow import SELLER, change_seller_order_status
 
 S = SellerOrder.Status
 ST = SellerOrder.SettlementStatus
@@ -70,23 +69,22 @@ class FinanceBase(TestCase):
         pay_order(order)
         return order.seller_orders.get()
 
-    def _step(self, seller_order, status, role=SELLER):
-        actor = self.seller.user if role == SELLER else self.buyer
+    def _step(self, seller_order, status):
         change_seller_order_status(
-            seller_order_id=seller_order.pk, to_status=status, actor=actor, role=role,
+            seller_order_id=seller_order.pk, to_status=status, actor=self.seller.user, role=SELLER,
         )
         seller_order.refresh_from_db()
 
     def _ship(self, seller_order=None):
+        # فروشنده مرحله‌ها را یکی‌یکی تأیید می‌کند
         seller_order = seller_order or self.seller_order
-        self._step(seller_order, S.ACCEPTED)
-        self._step(seller_order, S.SHIPPED)
+
+        for status in (S.ACCEPTED, S.PROCESSING, S.READY, S.SHIPPED):
+            self._step(seller_order, status)
+
         return seller_order
 
-    def _deliver(self, seller_order=None):
-        seller_order = self._ship(seller_order)
-        self._step(seller_order, S.COMPLETED, role=BUYER)
-        return seller_order
+    _deliver = _ship  # مرحله‌ی «تحویل» حذف شده؛ ارسال آخرین مرحله است
 
     def _release(self, seller_order=None):
         seller_order = seller_order or self.seller_order
@@ -148,11 +146,10 @@ class SaleAndHoldingTests(FinanceBase):
         self.assertEqual(seller_balances(self.seller)['holding'], 0)
         self.assertEqual(seller_balances(self.seller)['available'], NET)
 
-        # ثبت دوباره همان فروش (مثلاً هنگام تحویل) بی‌اثر است
+        # ثبت دوباره همان فروش بی‌اثر است
         from finance.services import record_sale
 
         record_sale(self.seller_order)
-        self._step(self.seller_order, S.COMPLETED, role=BUYER)
         self.assertEqual(LedgerEntry.objects.count(), 2)
         self.assertEqual(seller_balances(self.seller)['available'], NET)
 
@@ -168,11 +165,20 @@ class SaleAndHoldingTests(FinanceBase):
         )
         self.assertEqual(seller_balances(self.seller)['holding'], NET)
 
-    def test_delivery_notification_uses_seller_audience(self):
-        self._deliver()
+    def test_shipping_notifies_buyer_and_closes_the_order(self):
+        self._ship()
 
-        notification = Notification.objects.filter(user=self.seller.user, title__contains='تحویل شد').get()
-        self.assertEqual(notification.audience, Notification.Audience.SELLER)
+        notification = Notification.objects.filter(user=self.buyer, title__contains='ارسال شده').latest('id')
+        self.assertEqual(notification.audience, Notification.Audience.BUYER)
+
+        # ارسال آخرین مرحله است: سفارش اصلی بسته می‌شود و فروشنده کار دیگری ندارد
+        self.seller_order.refresh_from_db()
+        self.assertEqual(self.seller_order.order.status, 'COMPLETED')
+        self.assertEqual(self.seller_order.order.get_status_display(), 'ارسال شده')
+
+        from orders.workflow import allowed_transitions
+
+        self.assertEqual(allowed_transitions(self.seller_order, SELLER), ())
 
     def test_unshipped_or_rejected_orders_have_no_entries(self):
         self._step(self.seller_order, S.ACCEPTED)
@@ -208,7 +214,7 @@ class SaleAndHoldingTests(FinanceBase):
         self.assertEqual(self.seller_order.settlement_status, ST.HOLDING)
 
         resolve_dispute(
-            dispute_id=dispute.pk, staff=self.staff, outcome='buyer',
+            dispute_id=dispute.pk, staff=self.staff,
             resolution='نیمی از مبلغ برمی‌گردد.', refund_amount=100000,
         )
         self._release()
@@ -231,7 +237,7 @@ class SaleAndHoldingTests(FinanceBase):
             reason=Dispute.Reason.NOT_AS_DESCRIBED, description='رنگ با عکس فرق دارد.',
         )
         resolve_dispute(
-            dispute_id=dispute.pk, staff=self.staff, outcome='buyer',
+            dispute_id=dispute.pk, staff=self.staff,
             resolution='تخفیف جزئی بابت رنگ.', refund_amount=50000,
         )
         complete_refund(refund_id=Refund.objects.get().pk, by=self.staff, reference='RF-2')
@@ -246,53 +252,22 @@ class SaleAndHoldingTests(FinanceBase):
         self.assertEqual(seller_balances(self.seller)['holding'], 0)
 
 
-class AutoCompleteTests(FinanceBase):
+class ScheduledJobTests(FinanceBase):
 
-    def _age_shipment(self, seller_order, days):
-        SellerOrder.objects.filter(pk=seller_order.pk).update(
-            shipped_at=timezone.now() - timedelta(days=days),
-        )
-
-    def test_old_shipments_complete_automatically(self):
+    @override_settings(FINANCE_HOLDING_DAYS=7)
+    def test_command_releases_finished_holdings(self):
         self._ship()
-        recent = self._ship(self._paid_order())
-        disputed = self._ship(self._paid_order())
-
-        self._age_shipment(self.seller_order, 11)
-        self._age_shipment(recent, 3)
-        self._age_shipment(disputed, 11)
-        open_dispute(
-            user=self.buyer, seller_order_id=disputed.pk,
-            reason=Dispute.Reason.NOT_DELIVERED, description='هنوز نرسیده است.',
+        SellerOrder.objects.filter(pk=self.seller_order.pk).update(
+            settlement_available_at=timezone.now() - timedelta(minutes=1),
         )
-
-        self.assertEqual(auto_complete_shipped_orders(), 1)
-
-        self.seller_order.refresh_from_db()
-        self.assertEqual(self.seller_order.status, S.COMPLETED)
-        self.assertEqual(self.seller_order.order.status, 'COMPLETED')
-        self.assertEqual(self.seller_order.settlement_status, ST.SETTLEABLE)
-
-        history = self.seller_order.status_history.latest('id')
-        self.assertIsNone(history.changed_by)
-        self.assertIn('تأیید خودکار', history.note)
-
-        self.assertTrue(Notification.objects.filter(user=self.buyer, title__contains='تحویل‌شده ثبت شد').exists())
-
-        recent.refresh_from_db()
-        disputed.refresh_from_db()
-        self.assertEqual((recent.status, disputed.status), (S.SHIPPED, S.SHIPPED))
-
-    def test_command_runs_finance_jobs(self):
-        self._ship()
-        self._age_shipment(self.seller_order, 11)
 
         out = StringIO()
         call_command('release_expired_orders', stdout=out)
 
-        self.assertIn('1 سفارش ارسال‌شده', out.getvalue())
+        self.assertIn('1 سفارش قابل تسویه شد', out.getvalue())
         self.seller_order.refresh_from_db()
-        self.assertEqual(self.seller_order.status, S.COMPLETED)
+        self.assertEqual(self.seller_order.status, S.SHIPPED)
+        self.assertEqual(self.seller_order.settlement_status, ST.SETTLEABLE)
 
 
 class BankAccountTests(FinanceBase):
@@ -374,10 +349,10 @@ class PayoutTests(FinanceBase):
 
         self.client.force_login(self.seller.user)
         response = self.client.get(reverse('finance:seller_finance'))
-        self.assertContains(response, 'اعتراض باز دارند')
+        self.assertContains(response, 'درخواست پشتیبانی باز دارند')
 
         resolve_dispute(
-            dispute_id=dispute.pk, staff=self.staff, outcome='seller',
+            dispute_id=dispute.pk, staff=self.staff,
             resolution='کیف سالم ارسال شده بود.',
         )
 

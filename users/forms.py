@@ -1,8 +1,10 @@
 
 from django import forms
+from django.core.validators import MaxLengthValidator
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from .models import CustomerAddress
+from .password_validation import PASSWORD_HINT
 from locations.models import City
 
 User = get_user_model()
@@ -15,6 +17,10 @@ DIGITS = str.maketrans(
 
 
 class RegisterForm(UserCreationForm):
+
+    error_messages = {
+        'password_mismatch': 'رمز عبور و تکرار آن یکی نیستند.',
+    }
 
     class Meta:
         model = User
@@ -56,6 +62,25 @@ class RegisterForm(UserCreationForm):
             field = self.fields[name]
             field.required = True
             field.error_messages['required'] = f'{label} را وارد کنید.'
+
+        # جنگو فیلد نام کاربری (موبایل) را خودکار فوکوس می‌کند؛ فیلد اول فرم «نام» است.
+        self.fields['phone_number'].widget.attrs.pop('autofocus', None)
+        self.fields['first_name'].widget.attrs['autofocus'] = True
+        self.fields['phone_number'].error_messages['required'] = 'شماره موبایل را وارد کنید.'
+
+        password1 = self.fields['password1']
+        password1.label = 'رمز عبور'
+        password1.help_text = PASSWORD_HINT
+        password1.error_messages['required'] = 'رمز عبور را وارد کنید.'
+
+        password2 = self.fields['password2']
+        password2.label = 'تکرار رمز عبور'
+        password2.help_text = ''
+        password2.error_messages['required'] = 'رمز عبور را دوباره وارد کنید.'
+
+    def validate_password_for_user(self, user, password_field_name='password1'):
+        # خطای قوانین رمز زیر خود «رمز عبور» نمایش داده شود، نه زیر تکرار آن.
+        return super().validate_password_for_user(user, password_field_name=password_field_name)
 
     def clean_phone_number(self):
         phone = self.cleaned_data['phone_number'].translate(DIGITS)
@@ -144,6 +169,33 @@ class CustomerAddressForm(forms.ModelForm):
         self.fields['is_default'].widget.attrs['class'] = (
             'h-4 w-4 accent-primary'
 )
+
+        postal_code = self.fields['postal_code']
+        # ارقام فارسی و خط تیره را هم می‌پذیرد؛ طول ۱۰ رقم را clean_postal_code بررسی می‌کند
+        postal_code.max_length = None
+        postal_code.validators = [
+            validator for validator in postal_code.validators
+            if not isinstance(validator, MaxLengthValidator)
+        ]
+        postal_code.widget.attrs['maxlength'] = '14'
+        postal_code.required = True
+        postal_code.error_messages['required'] = 'کد پستی را وارد کنید.'
+        postal_code.widget.attrs['placeholder'] = 'کد پستی ۱۰ رقمی'
+        self.fields['city'].error_messages['required'] = 'شهر را انتخاب کنید.'
+        self.fields['address'].error_messages['required'] = 'آدرس کامل را بنویسید.'
+
+    def clean_postal_code(self):
+        postal_code = (
+            str(self.cleaned_data.get('postal_code') or '')
+            .translate(DIGITS)
+            .replace(' ', '')
+            .replace('-', '')
+        )
+
+        if not postal_code.isdigit() or len(postal_code) != 10:
+            raise forms.ValidationError('کد پستی باید ۱۰ رقم باشد.')
+
+        return postal_code
 
     def save(self, commit=True):
         address = super().save(commit=False)

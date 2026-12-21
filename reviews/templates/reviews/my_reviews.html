@@ -10,13 +10,13 @@
 {% if due %}
   <section class="rounded-3xl border border-primary bg-white p-5 shadow-sm sm:p-6">
     <h2 class="text-lg font-extrabold text-ink">منتظر نظر شما</h2>
-    <p class="mt-1 text-xs text-muted">این سفارش‌ها تحویل شده‌اند؛ نظر شما به خریداران دیگر کمک می‌کند.</p>
+    <p class="mt-1 text-xs text-muted">این سفارش‌ها ارسال شده‌اند؛ نظر شما به خریداران دیگر کمک می‌کند.</p>
     <div class="mt-4 space-y-2">
       {% for seller_order in due %}
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
           <div>
-            <p class="font-bold text-ink">{{ seller_order.shop_name }}</p>
-            <p class="mt-1 text-xs text-muted">سفارش #{{ seller_order.order_id }}{% if seller_order.delivered_at %} · تحویل {{ seller_order.delivered_at|jdate }}{% endif %}</p>
+            <p class="font-bold text-ink">{{ seller_order.shop_name|shop }}</p>
+            <p class="mt-1 text-xs text-muted">سفارش #{{ seller_order.order_id }}{% if seller_order.shipped_at %} · ارسال {{ seller_order.shipped_at|jdate }}{% endif %}</p>
           </div>
           <a href="{% url 'reviews:review_order' seller_order.pk %}" class="rounded-full bg-primary px-5 py-2 text-sm font-bold text-white transition hover:bg-primary-dark">★ ثبت نظر و امتیاز</a>
         </div>
@@ -34,7 +34,7 @@
         <article class="rounded-2xl border border-line p-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <a href="{{ review.seller.get_absolute_url }}" class="font-bold text-ink hover:text-primary">{{ review.seller.shop_name }}</a>
+              <a href="{{ review.seller.get_absolute_url }}" class="font-bold text-ink hover:text-primary">{{ review.seller.shop_name|shop }}</a>
               <p class="mt-1 text-xs text-muted">سفارش #{{ review.seller_order.order_id }} · {{ review.created_at|jdate }}</p>
             </div>
             <div class="flex items-center gap-2">

@@ -25,7 +25,7 @@
 
             <p class="flex items-center gap-1.5 text-white/90">
                 <span class="text-gold">◆</span>
-                <span>خرید مستقیم از تولیدکننده، بدون واسطه</span>
+                <span>خرید مستقیم از سازنده، بدون واسطه</span>
             </p>
 
         </div>
@@ -115,21 +115,28 @@
 
             {% if request.user.is_authenticated %}
 
-                <!-- Notifications -->
-                <a
-                    href="{% url 'notifications:list' %}"
-                    aria-label="اعلان‌ها"
-                    class="relative grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-primary transition hover:border-gold hover:bg-primary/5 sm:size-10"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 sm:size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                    </svg>
-                    {% if notification_counts.total %}
-                        <span class="absolute -top-2 right-0 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-white">
-                            {{ notification_counts.total }}
-                        </span>
-                    {% endif %}
-                </a>
+                <!-- Notifications: منوی کشویی آخرین اعلان‌ها (بدون جاوااسکریپت، لینک صفحه‌ی اعلان‌ها) -->
+                <div class="cs-notif-wrap">
+                    <a
+                        href="{% url 'notifications:list' %}"
+                        aria-label="اعلان‌ها"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                        aria-controls="notif-menu"
+                        data-notif-toggle
+                        class="relative grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-primary transition hover:border-gold hover:bg-primary/5 sm:size-10"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="size-4 sm:size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span data-notif-count class="absolute -top-2 right-0 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-white" {% if not notification_counts.total %}hidden{% endif %}>{{ notification_counts.total }}</span>
+                    </a>
+
+                    <div id="notif-menu" class="cs-notif-menu" dir="rtl" data-url="{% url 'notifications:menu' %}" role="dialog" aria-label="اعلان‌ها" hidden>
+                        {% csrf_token %}
+                        <div data-notif-content></div>
+                    </div>
+                </div>
 
                 <!-- Desktop User Information -->
                 <div class="hidden items-center gap-2 lg:flex xl:gap-3" dir="rtl">

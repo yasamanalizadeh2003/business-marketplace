@@ -91,6 +91,8 @@ TEMPLATES = [
                 'users.context_processors.buyer_panel',
                 'cart.context_processors.cart_badge',
             ],
+            # نام فروشگاه همه‌جا با «فروشگاه» در ابتدا: {{ seller.shop_name|shop }}
+            'builtins': ['core.templatetags.shop_tags'],
         },
     },
 ]
@@ -119,18 +121,19 @@ DATABASES = {
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
+# همان قوانین جنگو با پیام‌های فارسی (users/password_validation.py)
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        'NAME': 'users.password_validation.UserAttributeSimilarityValidator',
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'NAME': 'users.password_validation.MinimumLengthValidator',
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        'NAME': 'users.password_validation.CommonPasswordValidator',
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'NAME': 'users.password_validation.NumericPasswordValidator',
     },
 ]
 
@@ -229,12 +232,11 @@ CUSTOM_ORDER_PAYMENT_HOURS = 24           # مهلت پرداخت خریدار �
 CUSTOM_ORDER_MAX_LEAD_DAYS = 60           # دورترین تاریخ تحویلی که خریدار می‌تواند انتخاب کند
 CUSTOM_ORDER_MAX_OPEN_PER_SELLER = 3      # سقف درخواست باز هر خریدار از یک فروشگاه
 
-# اعتراض: تا چند روز بعد از تحویل، خریدار می‌تواند اعتراض ثبت کند
-DISPUTE_WINDOW_DAYS = 7
+# پشتیبانی: تا چند روز بعد از ارسال، خریدار می‌تواند برای مشکل سفارش درخواست بدهد
+DISPUTE_WINDOW_DAYS = 14    # تا چند روز بعد از ارسال، خریدار می‌تواند برای مشکل سفارش درخواست پشتیبانی بدهد
 
 # حساب فروشندگان و تسویه
 FINANCE_HOLDING_DAYS = 0           # سهم فروشنده تا چند روز بعد از ارسال نگه داشته می‌شود (۰ = بلافاصله قابل تسویه)
-FINANCE_AUTO_COMPLETE_DAYS = 10    # چند روز بعد از ارسال، سفارش خودکار «تحویل‌شده» ثبت می‌شود
 FINANCE_PAYOUT_MIN_AMOUNT = 100000 # حداقل مبلغ تسویه (تومان)
 
 

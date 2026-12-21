@@ -2,7 +2,7 @@
 
 {% block title %}نظر درباره سفارش #{{ seller_order.order_id }}{% endblock %}
 {% block page_title %}ثبت نظر و امتیاز{% endblock %}
-{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از «{{ seller_order.shop_name }}»{% endblock %}
+{% block page_subtitle %}سفارش #{{ seller_order.order_id }} از {{ seller_order.shop_name|shop }}{% endblock %}
 
 {% block panel_content %}
 <div class="max-w-3xl">
@@ -17,7 +17,7 @@
                 <h2 class="text-lg font-extrabold text-ink">
                     {% if is_edit %}ویرایش نظر{% else %}نظر شما درباره سفارش{% endif %}
                 </h2>
-                <p class="mt-1 text-sm text-muted">از «{{ seller_order.shop_name }}» — امتیاز و نظر شما به خریداران دیگر کمک می‌کند.</p>
+                <p class="mt-1 text-sm text-muted">از {{ seller_order.shop_name|shop }} — امتیاز و نظر شما به خریداران دیگر کمک می‌کند.</p>
 
                 {% if error %}
                     <p class="mt-4 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>

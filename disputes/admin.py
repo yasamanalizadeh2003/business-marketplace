@@ -20,21 +20,21 @@ class DisputeMessageInline(admin.TabularInline):
 
 @admin.register(Dispute)
 class DisputeAdmin(admin.ModelAdmin):
-    """فقط مشاهده؛ رسیدگی از صفحه اعتراض (لینک «باز کردن صفحه رسیدگی») انجام می‌شود."""
+    """فقط مشاهده؛ پاسخ و بستن درخواست از صفحه‌ی پشتیبانی (لینک «باز کردن صفحه») انجام می‌شود."""
 
-    list_display = ('id', 'seller_order', 'user', 'reason', 'status', 'created_at', 'open_page')
-    list_filter = ('status', 'reason')
-    search_fields = ('description', 'user__phone_number', 'seller_order__shop_name')
+    list_display = ('id', 'subject', 'seller_order', 'user', 'from_seller', 'reason', 'status', 'answered', 'updated_at', 'open_page')
+    list_filter = ('status', 'answered', 'from_seller', 'reason')
+    search_fields = ('subject', 'description', 'user__phone_number', 'seller_order__shop_name')
     list_select_related = ('seller_order', 'user')
     inlines = [DisputeMessageInline]
     readonly_fields = (
-        'user', 'seller_order', 'reason', 'description', 'status', 'resolution',
+        'user', 'from_seller', 'seller_order', 'subject', 'reason', 'description', 'status', 'answered', 'resolution',
         'resolved_by', 'resolved_at', 'created_at', 'updated_at', 'open_page',
     )
 
-    @admin.display(description='رسیدگی')
+    @admin.display(description='صفحه')
     def open_page(self, obj):
-        return format_html('<a href="{}">باز کردن صفحه رسیدگی</a>', obj.get_absolute_url())
+        return format_html('<a href="{}">باز کردن صفحه</a>', obj.get_absolute_url())
 
     def has_add_permission(self, request):
         return False

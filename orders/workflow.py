@@ -1,8 +1,10 @@
 """
 گردش وضعیت سفارش فروشنده بعد از پرداخت.
 
-فروشنده: در انتظار بررسی → پذیرفته/رد → در حال آماده‌سازی → آماده ارسال → ارسال‌شده
-خریدار: ارسال‌شده → تحویل‌شده (تأیید دریافت)
+فروشنده مرحله‌به‌مرحله جلو می‌رود و هیچ مرحله‌ای را جا نمی‌اندازد:
+در انتظار بررسی → پذیرفته/رد → در حال آماده‌سازی → آماده ارسال → ارسال‌شده
+
+«ارسال‌شده» آخرین مرحله است؛ مرحله‌ی جداگانه‌ی «تحویل» نداریم.
 """
 
 from django.core.exceptions import ValidationError
@@ -10,8 +12,9 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-# نام‌های BUYER و SELLER پایین‌تر برای «نقش» به کار رفته‌اند؛ مخاطب اعلان با نام جدا
-from core.notifications import BUYER as BUYER_AUDIENCE, SELLER as SELLER_AUDIENCE, notify
+# نام SELLER پایین‌تر برای «نقش» به کار رفته؛ مخاطب اعلان با نام جدا
+from core.notifications import BUYER as BUYER_AUDIENCE, notify
+from core.shop_names import shop_label
 
 from orders.models import (
     InventoryReservation,
@@ -28,58 +31,36 @@ S = SellerOrder.Status
 SELLER = 'seller'
 BUYER = 'buyer'
 
+# تا مرحله‌ی فعلی تأیید نشده، مرحله‌ی بعد در دسترس نیست (برای همه‌ی سفارش‌ها).
 TRANSITIONS = {
     SELLER: {
         S.PENDING: (S.ACCEPTED, S.REJECTED),
-        S.ACCEPTED: (S.PROCESSING, S.READY, S.SHIPPED),
-        S.PROCESSING: (S.READY, S.SHIPPED),
+        S.ACCEPTED: (S.PROCESSING,),
+        S.PROCESSING: (S.READY,),
         S.READY: (S.SHIPPED,),
     },
-    BUYER: {
-        S.SHIPPED: (S.COMPLETED,),
-    },
 }
 
-# سفارش اختصاصی مرحله‌به‌مرحله پیش می‌رود: تا «شروع آماده‌سازی» زده نشده، «آماده ارسال» نمی‌آید.
-CUSTOM_SELLER_TRANSITIONS = {
-    S.PENDING: (S.ACCEPTED, S.REJECTED),
-    S.ACCEPTED: (S.PROCESSING,),
-    S.PROCESSING: (S.READY,),
-    S.READY: (S.SHIPPED,),
-}
+FINAL_STATUSES = (S.SHIPPED, S.REJECTED, S.CANCELLED)
 
-FINAL_STATUSES = (S.COMPLETED, S.REJECTED, S.CANCELLED)
-
-# برچسب دکمه‌ها در پنل فروشنده (تحویل را خریدار دیگر دستی ثبت نمی‌کند؛ بعد از چند روز خودکار ثبت می‌شود)
+# برچسب دکمه‌ها در پنل فروشنده
 ACTION_LABELS = {
     S.ACCEPTED: 'پذیرش سفارش',
     S.REJECTED: 'رد سفارش',
     S.PROCESSING: 'شروع آماده‌سازی',
     S.READY: 'آماده ارسال',
     S.SHIPPED: 'ثبت ارسال',
-    S.COMPLETED: 'سفارش را تحویل گرفتم',
 }
 
 # سفارش‌های فروشنده‌ای که پرداخت شده‌اند ولی رد شده‌اند و باید مبلغشان برگردد
 NEEDS_REFUND_SELLER_STATUSES = (S.REJECTED,)
 
 
-def is_custom_order(seller_order):
-    """سفارشی که از درخواست سفارش اختصاصی ساخته شده است."""
-
-    from custom_orders.models import CustomOrderRequest
-
-    return CustomOrderRequest.objects.filter(order_id=seller_order.order_id).exists()
-
-
 def allowed_transitions(seller_order, role):
     if seller_order.order.payment_status != Order.PaymentStatus.PAID:
         return ()
 
-    if role == SELLER and is_custom_order(seller_order):
-        return CUSTOM_SELLER_TRANSITIONS.get(seller_order.status, ())
-
-    return TRANSITIONS[role].get(seller_order.status, ())
+    return TRANSITIONS.get(role, {}).get(seller_order.status, ())
 
 
 def change_seller_order_status(
@@ -94,8 +75,8 @@ def change_seller_order_status(
     """
     تغییر وضعیت سفارش فروشنده با بررسی مجاز بودن و ثبت تاریخچه.
 
-    فروشنده فقط سفارش‌های خودش و خریدار فقط سفارش‌های خودش را می‌تواند تغییر دهد؛
-    اگر سفارش متعلق به او نباشد SellerOrder.DoesNotExist برمی‌گردد.
+    فروشنده فقط سفارش‌های خودش را می‌تواند تغییر دهد؛ اگر سفارش متعلق به او
+    نباشد SellerOrder.DoesNotExist برمی‌گردد.
     """
 
     if role not in TRANSITIONS:
@@ -111,12 +92,7 @@ def change_seller_order_status(
             .select_related('order__user', 'seller__user')
         )
 
-        if role == SELLER:
-            queryset = queryset.filter(seller__user=actor)
-        else:
-            queryset = queryset.filter(order__user=actor)
-
-        seller_order = queryset.get(pk=seller_order_id)
+        seller_order = queryset.filter(seller__user=actor).get(pk=seller_order_id)
 
         if to_status not in allowed_transitions(seller_order, role):
             raise ValidationError('این تغییر وضعیت برای این سفارش مجاز نیست.')
@@ -138,10 +114,6 @@ def change_seller_order_status(
             seller_order.tracking_code = tracking_code[:50]
             update_fields += ['shipped_at', 'tracking_code']
 
-        elif to_status == S.COMPLETED:
-            seller_order.delivered_at = now
-            update_fields.append('delivered_at')
-
         seller_order.status = to_status
         seller_order.save(update_fields=update_fields)
 
@@ -161,8 +133,8 @@ def change_seller_order_status(
 
             refund_for_rejected_order(seller_order, actor)
 
-        elif to_status in (S.SHIPPED, S.COMPLETED):
-            # با ثبت ارسال، سهم فروشنده ثبت و قابل تسویه می‌شود (تکرار هنگام تحویل بی‌اثر است)
+        elif to_status == S.SHIPPED:
+            # با ثبت ارسال، سهم فروشنده ثبت و قابل تسویه می‌شود
             from finance.services import record_sale
 
             record_sale(seller_order, now)
@@ -181,31 +153,21 @@ BUYER_MESSAGES = {
 
 
 def _notify_status_change(seller_order, role, note, tracking_code):
-    if role == SELLER:
-        message = BUYER_MESSAGES.get(seller_order.status, '')
+    message = BUYER_MESSAGES.get(seller_order.status, '')
 
-        if seller_order.status == S.REJECTED and note:
-            message += f' دلیل: {note}'
-        elif seller_order.status == S.SHIPPED and tracking_code:
-            message += f' کد رهگیری: {tracking_code}'
+    if seller_order.status == S.REJECTED and note:
+        message += f' دلیل: {note}'
+    elif seller_order.status == S.SHIPPED and tracking_code:
+        message += f' کد رهگیری: {tracking_code}'
 
-        notify(
-            seller_order.order.user,
-            f'سفارش #{seller_order.order_id} از «{seller_order.shop_name}»: '
-            f'{seller_order.get_status_display()}',
-            message,
-            reverse('orders:order_detail', args=[seller_order.order_id]),
-            audience=BUYER_AUDIENCE,
-        )
-
-    elif seller_order.status == S.COMPLETED:
-        notify(
-            seller_order.seller.user,
-            f'سفارش #{seller_order.pk} تحویل شد',
-            'خریدار دریافت سفارش را تأیید کرد.',
-            reverse('seller_order_detail', args=[seller_order.pk]),
-            audience=SELLER_AUDIENCE,
-        )
+    notify(
+        seller_order.order.user,
+        f'سفارش #{seller_order.order_id} از {shop_label(seller_order.shop_name)}: '
+        f'{seller_order.get_status_display()}',
+        message,
+        reverse('orders:order_detail', args=[seller_order.order_id]),
+        audience=BUYER_AUDIENCE,
+    )
 
 
 def _return_goods(seller_order, now):
@@ -276,7 +238,7 @@ def _sync_order_status(order):
 
     new_status = (
         Order.Status.COMPLETED
-        if S.COMPLETED in statuses
+        if S.SHIPPED in statuses
         else Order.Status.CANCELLED
     )
 

@@ -16,7 +16,7 @@
                             <div class="min-w-0">
                                 <p class="font-bold text-ink">{{ req.product_title }}</p>
                                 <p class="mt-1 text-xs text-muted">
-                                    {{ req.seller.shop_name }} · {{ req.quantity }} عدد · ثبت {{ req.created_at|jdate }}
+                                    {{ req.seller.shop_name|shop }} · {{ req.quantity }} عدد · ثبت {{ req.created_at|jdate }}
                                 </p>
                             </div>
                             {% include 'custom_orders/partials/status_badge.html' %}

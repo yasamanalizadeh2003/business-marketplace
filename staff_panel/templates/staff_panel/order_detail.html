@@ -17,7 +17,7 @@
       <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-extrabold text-ink">{{ seller_order.shop_name }}</h2>
+            <h2 class="text-lg font-extrabold text-ink">{{ seller_order.shop_name|shop }}</h2>
             <p class="mt-1 text-xs text-muted">{{ seller_order.shipping_method_name }} · تلفن فروشگاه <span dir="ltr">{{ seller_order.contact_phone }}</span></p>
           </div>
           {% include "orders/partials/seller_order_status_badge.html" with seller_order=seller_order %}
@@ -52,9 +52,6 @@
           {% if seller_order.shipped_at %}
             <div class="flex justify-between gap-3"><dt class="text-muted">ارسال</dt><dd class="text-ink">{{ seller_order.shipped_at|jdatetime }}</dd></div>
           {% endif %}
-          {% if seller_order.delivered_at %}
-            <div class="flex justify-between gap-3"><dt class="text-muted">تحویل</dt><dd class="text-ink">{{ seller_order.delivered_at|jdatetime }}</dd></div>
-          {% endif %}
         </dl>
 
         {% if seller_order.rejection_reason %}
@@ -78,6 +75,9 @@
       <dl class="mt-4 space-y-3 text-sm">
         <div class="flex justify-between gap-3"><dt class="text-muted">وضعیت سفارش</dt><dd class="font-bold text-ink">{{ order.get_status_display }}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">مبلغ کل</dt><dd class="font-extrabold text-primary">{{ order.total_price|price }} تومان</dd></div>
+        {% if order.created_by_staff %}
+          <div class="flex justify-between gap-3"><dt class="text-muted">ثبت‌شده توسط مدیر</dt><dd class="font-bold text-ink">{{ order.created_by_staff.get_full_name|default:order.created_by_staff.phone_number }}</dd></div>
+        {% endif %}
       </dl>
     </section>
 
@@ -117,7 +117,7 @@
 
     {% if refunds or disputes %}
       <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-        <h2 class="text-lg font-extrabold text-ink">بازپرداخت و اعتراض</h2>
+        <h2 class="text-lg font-extrabold text-ink">بازپرداخت و پشتیبانی</h2>
         <ul class="mt-4 space-y-3 text-sm">
           {% for refund in refunds %}
             <li class="rounded-2xl bg-cream p-3">
@@ -132,8 +132,8 @@
             <li>
               <a href="{% url 'disputes:detail' dispute.pk %}" class="block rounded-2xl border border-line p-3 transition hover:border-primary">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-bold text-ink">اعتراض #{{ dispute.pk }} · {{ dispute.seller_order.shop_name }}</span>
-                  {% include "staff_panel/partials/badge.html" with code=dispute.status text=dispute.get_status_display %}
+                  <span class="font-bold text-ink">درخواست پشتیبانی #{{ dispute.pk }} · {{ dispute.seller_order.shop_name|shop }}</span>
+                  {% include "disputes/partials/status_badge.html" %}
                 </div>
                 <p class="mt-1 text-xs text-muted">{{ dispute.get_reason_display }}</p>
               </a>

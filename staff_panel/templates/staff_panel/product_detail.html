@@ -3,7 +3,7 @@
 
 {% block head_title %}{{ product.title }}{% endblock %}
 {% block page_title %}{{ product.title }}{% endblock %}
-{% block page_subtitle %}{{ product.category.name }} · فروشگاه «{{ product.seller.shop_name }}»{% endblock %}
+{% block page_subtitle %}{{ product.category.name }} · {{ product.seller.shop_name|shop }}{% endblock %}
 
 {% block panel_content %}
 

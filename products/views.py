@@ -35,7 +35,8 @@ def _preorder_today(variant):
     چند عدد می‌تواند سفارش دهد.
     """
 
-    if not variant or not variant.accepts_preorders or variant.preorder_pricing_type != 'FIXED':
+    # تا وقتی آماده موجود است، ساخت همین محصول با قیمت ثابت پیشنهاد نمی‌شود.
+    if not variant or not variant.fixed_preorder_open:
         return None
 
     free = free_capacity_on(variant, timezone.localdate())

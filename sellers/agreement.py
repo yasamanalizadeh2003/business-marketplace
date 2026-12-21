@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from core.models import PlatformSetting
 
-AGREEMENT_VERSION = '1405.2'
+AGREEMENT_VERSION = '1405.3'
 AGREEMENT_TITLE = 'قرارداد همکاری فروشندگان چارسو'
 
 
@@ -34,9 +34,8 @@ def agreement_terms():
         'title': AGREEMENT_TITLE,
         'commission_rate': rate,
         'holding_days': holding_days(),
-        'auto_complete_days': getattr(settings, 'FINANCE_AUTO_COMPLETE_DAYS', 10),
         'payout_min': payout_min_amount(),
-        'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 7),
+        'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 14),
         'custom_response_hours': getattr(settings, 'CUSTOM_ORDER_SELLER_RESPONSE_HOURS', 24),
         'custom_payment_hours': getattr(settings, 'CUSTOM_ORDER_PAYMENT_HOURS', 24),
         'payment_minutes': PAYMENT_TIMEOUT_MINUTES,

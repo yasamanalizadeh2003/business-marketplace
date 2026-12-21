@@ -47,7 +47,7 @@ def recompute_seller_rating(seller_id):
 
 
 def reviewable_seller_order(user, seller_order_id):
-    """فقط سفارش تحویل‌شده‌ی خود خریدار قابل نظر دادن است."""
+    """فقط سفارش ارسال‌شده‌ی خود خریدار قابل نظر دادن است."""
 
     try:
         seller_order = (
@@ -59,7 +59,7 @@ def reviewable_seller_order(user, seller_order_id):
         raise SellerOrder.DoesNotExist
 
     # خریدار دیگر تحویل را تأیید نمی‌کند؛ از زمان ارسال می‌تواند نظر بدهد.
-    if seller_order.status not in (SellerOrder.Status.SHIPPED, SellerOrder.Status.COMPLETED):
+    if seller_order.status != SellerOrder.Status.SHIPPED:
         raise ValidationError('بعد از ارسال سفارش می‌توانید نظر بدهید.')
 
     return seller_order

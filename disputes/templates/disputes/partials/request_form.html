@@ -1,0 +1,44 @@
+{% comment %}فرم درخواست پشتیبانی (کلی یا درباره‌ی یک سفارش)؛ form از disputes.views.RequestForm{% endcomment %}
+<form method="post" enctype="multipart/form-data" class="space-y-5" novalidate>
+    {% csrf_token %}
+
+    {% include 'partials/form_errors.html' %}
+
+    <div class="space-y-2">
+        <p class="text-sm font-bold text-ink">موضوع</p>
+        <div class="grid gap-2 sm:grid-cols-2">
+            {% for value, label in form.fields.reason.choices %}
+                <label class="flex cursor-pointer items-center gap-2 rounded-2xl border border-line px-4 py-3 text-sm text-ink transition hover:border-primary">
+                    <input type="radio" name="reason" value="{{ value }}" class="h-4 w-4" {% if form.reason.value == value %}checked{% endif %}>
+                    {{ label }}
+                </label>
+            {% endfor %}
+        </div>
+        {% for error in form.reason.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    {% if form.subject %}
+        <div>
+            <label for="id_subject" class="mb-2 block text-sm font-bold text-ink">عنوان کوتاه</label>
+            <input type="text" name="subject" id="id_subject" maxlength="150" value="{{ form.subject.value|default_if_none:'' }}" placeholder="مثلاً: پرداخت انجام شد ولی سفارش ثبت نشد"
+                   class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary">
+            {% for error in form.subject.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+        </div>
+    {% endif %}
+
+    <div>
+        <label for="id_description" class="mb-2 block text-sm font-bold text-ink">توضیح</label>
+        <textarea name="description" id="id_description" rows="5" maxlength="2000" placeholder="مشکل یا سؤال خود را کامل بنویسید تا سریع‌تر پاسخ بگیرید."
+                  class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm leading-7 text-ink outline-none focus:border-primary">{{ form.description.value|default_if_none:'' }}</textarea>
+        {% for error in form.description.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div>
+        <label for="id_image" class="mb-2 block text-sm font-bold text-ink">تصویر (اختیاری)</label>
+        <input type="file" name="image" id="id_image" accept="image/*" data-image-picker data-max="1" data-max-mb="5">
+        <p class="mt-1 text-xs text-muted">مثلاً عکس کالای آسیب‌دیده یا صفحه‌ی پرداخت. فقط {{ image_audience|default:"شما و پشتیبانی" }} آن را می‌بینید.</p>
+        {% for error in form.image.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-primary w-full">ارسال برای پشتیبانی</button>
+</form>

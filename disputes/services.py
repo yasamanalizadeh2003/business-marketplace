@@ -1,8 +1,8 @@
 """
-اعتراض خریدار و بازپرداخت.
+درخواست پشتیبانی و بازپرداخت.
 
-ترتیب قفل‌ها: سفارش فروشنده، بعد اعتراض، بعد بازپرداخت (مثل بقیه پروژه که
-سفارش همیشه اول قفل می‌شود).
+ترتیب قفل‌ها: سفارش فروشنده، بعد درخواست پشتیبانی، بعد بازپرداخت (مثل بقیه‌ی
+پروژه که سفارش همیشه اول قفل می‌شود).
 """
 
 import logging
@@ -24,12 +24,12 @@ logger = logging.getLogger(__name__)
 SO = SellerOrder.Status
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-# سفارش‌هایی که هنوز به خریدار نرسیده‌اند (پرداخت‌شده، پذیرفته‌شده و در جریان)
+# سفارش‌هایی که پرداخت شده و در جریان‌اند (برای لغو از طرف پشتیبانی، فقط ارسال‌نشده‌ها)
 IN_PROGRESS_STATUSES = (SO.ACCEPTED, SO.PROCESSING, SO.READY, SO.SHIPPED)
 
 
 def dispute_window_days():
-    return getattr(settings, 'DISPUTE_WINDOW_DAYS', 7)
+    return getattr(settings, 'DISPUTE_WINDOW_DAYS', 14)
 
 
 # --------------------------------------------------
@@ -244,32 +244,58 @@ def refund_for_late_payment(payment):
 
 
 # --------------------------------------------------
-# اعتراض
+# درخواست پشتیبانی
 # --------------------------------------------------
 
-def dispute_eligibility(seller_order, user, now=None):
-    """(مجاز است؟، دلیل نبودن) برای ثبت اعتراض تازه."""
+R = Dispute.Reason
+
+# مشکل یک سفارش: فقط خریدار، درباره‌ی سفارش خودش
+ORDER_REASONS = (R.NOT_DELIVERED, R.DAMAGED, R.NOT_AS_DESCRIBED, R.WRONG_ITEM, R.ORDER_CHANGE, R.OTHER)
+# موضوع‌های کلی خریدار و فروشنده
+BUYER_TOPICS = (R.PAYMENT, R.ACCOUNT, R.SUGGESTION, R.OTHER)
+SELLER_TOPICS = (R.PAYOUT, R.SHOP, R.ACCOUNT, R.SUGGESTION, R.OTHER)
+
+# سفارش پرداخت‌شده‌ای که هنوز ارسال نشده
+NOT_SHIPPED_STATUSES = (SO.PENDING, SO.ACCEPTED, SO.PROCESSING, SO.READY)
+
+
+def reason_choices(reasons):
+    return [(value, Dispute.Reason(value).label) for value in reasons]
+
+
+def order_support_eligibility(seller_order, user, now=None):
+    """(مجاز است؟، دلیل نبودن) برای درخواست پشتیبانی تازه درباره‌ی یک سفارش."""
 
     now = now or timezone.now()
 
     if seller_order.order.user_id != user.pk:
         return False, 'این سفارش متعلق به شما نیست.'
 
-    if seller_order.disputes.filter(status=Dispute.Status.OPEN).exists():
-        return False, 'برای این سفارش یک اعتراض باز دارید.'
+    if seller_order.order.payment_status == Order.PaymentStatus.UNPAID:
+        return False, 'این سفارش هنوز پرداخت نشده است.'
 
-    if seller_order.status in IN_PROGRESS_STATUSES:
+    if seller_order.disputes.filter(status=Dispute.Status.OPEN).exists():
+        return False, 'برای این سفارش یک درخواست پشتیبانی باز دارید؛ در همان گفتگو بنویسید.'
+
+    if seller_order.status in NOT_SHIPPED_STATUSES:
         return True, ''
 
-    if seller_order.status == SO.COMPLETED:
-        delivered = seller_order.delivered_at or seller_order.updated_at
+    if seller_order.status == SO.SHIPPED:
+        shipped = seller_order.shipped_at or seller_order.updated_at
 
-        if delivered and now - delivered <= timedelta(days=dispute_window_days()):
+        if shipped and now - shipped <= timedelta(days=dispute_window_days()):
             return True, ''
 
-        return False, f'مهلت ثبت اعتراض ({dispute_window_days()} روز بعد از تحویل) تمام شده است.'
+        return False, (
+            f'مهلت درخواست پشتیبانی برای این سفارش ({dispute_window_days()} روز بعد از ارسال) '
+            'تمام شده است؛ از بخش «پشتیبانی» یک درخواست کلی بفرستید.'
+        )
 
-    return False, 'برای این سفارش نمی‌توان اعتراض ثبت کرد.'
+    return False, 'برای این سفارش درخواست تازه ثبت نمی‌شود؛ از بخش «پشتیبانی» یک درخواست کلی بفرستید.'
+
+
+# نام قبلی، برای کدهای قدیمی‌تر
+dispute_eligibility = order_support_eligibility
 
 
 def _check_image(image):
@@ -277,78 +303,145 @@ def _check_image(image):
         raise ValidationError({'image': 'حجم تصویر باید کمتر از ۵ مگابایت باشد.'})
 
 
-def _parties(dispute):
-    return dispute.user, dispute.seller_order.seller.user
-
-
-@transaction.atomic
-def open_dispute(*, user, seller_order_id, reason, description, image=None):
-    try:
-        seller_order = (
-            SellerOrder.objects
-            .select_for_update()
-            .select_related('order', 'seller__user')
-            .get(pk=seller_order_id, order__user=user)
-        )
-    except SellerOrder.DoesNotExist:
-        raise ValidationError('سفارش پیدا نشد.')
-
-    allowed, why = dispute_eligibility(seller_order, user)
-
-    if not allowed:
-        raise ValidationError(why)
-
-    if reason not in Dispute.Reason.values:
-        raise ValidationError({'reason': 'دلیل اعتراض را انتخاب کنید.'})
-
+def _clean_description(description):
     description = (description or '').strip()
 
     if len(description) < 10:
-        raise ValidationError({'description': 'شرح اعتراض را کامل‌تر بنویسید (حداقل ۱۰ حرف).'})
+        raise ValidationError({'description': 'مشکل یا سؤال خود را کامل‌تر بنویسید (حداقل ۱۰ حرف).'})
 
+    return description[:2000]
+
+
+def _owner_audience(dispute):
+    return SELLER if dispute.from_seller else BUYER
+
+
+def _notify_new_request(dispute):
+    link = dispute.get_absolute_url()
+
+    if dispute.seller_order_id:
+        seller_order = dispute.seller_order
+        notify(
+            seller_order.seller.user,
+            f'درخواست پشتیبانی خریدار درباره‌ی سفارش #{seller_order.pk}',
+            f'{dispute.get_reason_display()}. پشتیبانی چارسو پیگیری می‌کند؛ اگر توضیحی دارید در همان گفتگو بنویسید.',
+            link,
+            audience=SELLER,
+        )
+        where = f' — فروشگاه «{seller_order.shop_name}»'
+    elif dispute.from_seller:
+        where = ' — از طرف فروشنده'
+    else:
+        where = ''
+
+    notify_staff(
+        f'درخواست پشتیبانی تازه #{dispute.pk}',
+        f'{dispute.title}{where}',
+        link,
+    )
+
+
+@transaction.atomic
+def open_request(
+    *,
+    user,
+    reason,
+    description,
+    subject='',
+    seller_order_id=None,
+    image=None,
+    from_seller=False,
+):
+    """
+    ثبت درخواست پشتیبانی. با seller_order_id درخواست خریدار درباره‌ی یکی از
+    سفارش‌هایش است؛ بدون آن، درخواست کلی خریدار یا (با from_seller) فروشنده.
+    """
+
+    seller_order = None
+    subject = ' '.join((subject or '').split())[:150]
+
+    if seller_order_id is not None:
+        if from_seller:
+            raise ValidationError('درخواست فروشنده به سفارش خاصی وصل نمی‌شود؛ شماره‌ی سفارش را در متن بنویسید.')
+
+        try:
+            seller_order = (
+                SellerOrder.objects
+                .select_for_update()
+                .select_related('order', 'seller__user')
+                .get(pk=seller_order_id, order__user=user)
+            )
+        except SellerOrder.DoesNotExist:
+            raise ValidationError('سفارش پیدا نشد.')
+
+        allowed, why = order_support_eligibility(seller_order, user)
+
+        if not allowed:
+            raise ValidationError(why)
+
+        if reason not in ORDER_REASONS:
+            raise ValidationError({'reason': 'موضوع درخواست را انتخاب کنید.'})
+
+        subject = ''
+    else:
+        topics = SELLER_TOPICS if from_seller else BUYER_TOPICS
+
+        if reason not in topics:
+            raise ValidationError({'reason': 'موضوع درخواست را انتخاب کنید.'})
+
+        if len(subject) < 3:
+            raise ValidationError({'subject': 'یک عنوان کوتاه برای درخواست بنویسید.'})
+
+    description = _clean_description(description)
     _check_image(image)
 
     dispute = Dispute.objects.create(
         user=user,
+        from_seller=from_seller,
         seller_order=seller_order,
+        subject=subject,
         reason=reason,
-        description=description[:2000],
+        description=description,
     )
 
     if image:
         DisputeMessage.objects.create(
             dispute=dispute,
             sender=user,
-            message='تصویر مدرک اعتراض',
+            message='تصویر پیوست درخواست',
             image=image,
         )
 
-    notify(
-        seller_order.seller.user,
-        f'اعتراض خریدار به سفارش #{seller_order.pk}',
-        f'{dispute.get_reason_display()}. لطفاً توضیح خود را در صفحه اعتراض بنویسید.',
-        dispute.get_absolute_url(),
-        audience=SELLER,
-    )
-    notify_staff(
-        f'اعتراض تازه #{dispute.pk} برای رسیدگی',
-        f'{dispute.get_reason_display()} — فروشگاه «{seller_order.shop_name}»',
-        dispute.get_absolute_url(),
-    )
-
+    _notify_new_request(dispute)
     return dispute
 
 
+def open_dispute(*, user, seller_order_id, reason, description, image=None):
+    """درخواست پشتیبانی خریدار درباره‌ی یک سفارش (نام قبلی)."""
+
+    return open_request(
+        user=user,
+        seller_order_id=seller_order_id,
+        reason=reason,
+        description=description,
+        image=image,
+    )
+
+
 def user_role(dispute, user):
-    """نقش کاربر در این اعتراض: buyer، seller، staff یا None."""
+    """
+    نقش کاربر در این درخواست:
+    staff (پشتیبانی)، buyer (خریداری که درخواست داده)، seller_owner (فروشنده‌ای که
+    درخواست داده)، seller (فروشنده‌ی سفارشی که خریدار درباره‌اش پرسیده) یا None.
+    """
 
     if user.is_staff:
         return 'staff'
 
     if dispute.user_id == user.pk:
-        return 'buyer'
+        return 'seller_owner' if dispute.from_seller else 'buyer'
 
-    if dispute.seller_order.seller.user_id == user.pk:
+    if dispute.seller_order_id and dispute.seller_order.seller.user_id == user.pk:
         return 'seller'
 
     return None
@@ -369,7 +462,7 @@ def add_message(*, dispute_id, sender, message, image=None):
         raise Dispute.DoesNotExist
 
     if not dispute.is_open:
-        raise ValidationError('این اعتراض بسته شده است.')
+        raise ValidationError('این درخواست بسته شده است؛ اگر کار دیگری دارید، درخواست تازه بفرستید.')
 
     message = (message or '').strip()
 
@@ -385,24 +478,34 @@ def add_message(*, dispute_id, sender, message, image=None):
         image=image or '',
     )
 
-    buyer, seller_user = _parties(dispute)
-    title = f'پیام تازه در اعتراض #{dispute.pk}'
+    # پاسخ پشتیبانی یعنی نوبت کاربر است؛ پیام کاربر یا فروشنده یعنی نوبت پشتیبانی
+    dispute.answered = role == 'staff'
+    dispute.save(update_fields=['answered', 'updated_at'])
+
+    title = (
+        f'پاسخ پشتیبانی به درخواست #{dispute.pk}'
+        if role == 'staff'
+        else f'پیام تازه در درخواست پشتیبانی #{dispute.pk}'
+    )
     link = dispute.get_absolute_url()
+    text = message[:200]
 
-    if role != 'buyer':
-        notify(buyer, title, message[:200], link, audience=BUYER)
+    if role not in ('buyer', 'seller_owner'):
+        notify(dispute.user, title, text, link, audience=_owner_audience(dispute))
 
-    if role != 'seller':
-        notify(seller_user, title, message[:200], link, audience=SELLER)
+    if dispute.seller_order_id and role != 'seller':
+        notify(dispute.seller_order.seller.user, title, text, link, audience=SELLER)
 
     if role != 'staff':
-        notify_staff(title, message[:200], link)
+        notify_staff(title, text, link)
 
     return entry
 
 
 @transaction.atomic
 def withdraw_dispute(*, dispute_id, user):
+    """کاربری که درخواست را داده، خودش آن را می‌بندد (مشکل حل شد)."""
+
     dispute = (
         Dispute.objects
         .select_for_update()
@@ -411,19 +514,20 @@ def withdraw_dispute(*, dispute_id, user):
     )
 
     if not dispute.is_open:
-        raise ValidationError('این اعتراض بسته شده است.')
+        raise ValidationError('این درخواست بسته شده است.')
 
     dispute.status = Dispute.Status.WITHDRAWN
     dispute.resolved_at = timezone.now()
     dispute.save()
 
-    notify(
-        dispute.seller_order.seller.user,
-        f'خریدار اعتراض #{dispute.pk} را پس گرفت',
-        '',
-        dispute.get_absolute_url(),
-        audience=SELLER,
-    )
+    if dispute.seller_order_id:
+        notify(
+            dispute.seller_order.seller.user,
+            f'خریدار درخواست پشتیبانی #{dispute.pk} را بست',
+            'مشکل این سفارش از نظر خریدار حل شده است.',
+            dispute.get_absolute_url(),
+            audience=SELLER,
+        )
 
     return dispute
 
@@ -433,83 +537,82 @@ def resolve_dispute(
     *,
     dispute_id,
     staff,
-    outcome,
     resolution,
     refund_amount=0,
     cancel_order=False,
+    outcome=None,
 ):
     """
-    تصمیم مدیر. به نفع خریدار: بازپرداخت (کامل یا جزئی) ثبت می‌شود و در صورت
-    انتخاب، سفارشِ هنوز تحویل‌نشده لغو می‌شود.
+    پشتیبانی درخواست را با پاسخ پایانی می‌بندد. در درخواستِ مربوط به سفارش می‌تواند
+    بازپرداخت (کامل یا جزئی) ثبت کند و سفارشِ هنوز ارسال‌نشده را لغو کند.
+    (outcome فقط برای سازگاری با کدهای قدیمی پذیرفته می‌شود و اثری ندارد.)
     """
 
     if not staff.is_staff:
-        raise ValidationError('فقط مدیر می‌تواند به اعتراض رسیدگی کند.')
+        raise ValidationError('فقط پشتیبانی می‌تواند درخواست را ببندد.')
 
     resolution = (resolution or '').strip()
 
     if not resolution:
-        raise ValidationError({'resolution': 'نتیجه رسیدگی را بنویسید.'})
-
-    if outcome not in ('buyer', 'seller'):
-        raise ValidationError({'outcome': 'نتیجه را انتخاب کنید.'})
+        raise ValidationError({'resolution': 'پاسخ پایانی را بنویسید.'})
 
     dispute_ref = Dispute.objects.only('seller_order_id').get(pk=dispute_id)
+    seller_order = None
 
-    seller_order = (
-        SellerOrder.objects
-        .select_for_update()
-        .select_related('order__user', 'seller__user')
-        .get(pk=dispute_ref.seller_order_id)
-    )
+    if dispute_ref.seller_order_id:
+        seller_order = (
+            SellerOrder.objects
+            .select_for_update()
+            .select_related('order__user', 'seller__user')
+            .get(pk=dispute_ref.seller_order_id)
+        )
+    elif refund_amount or cancel_order:
+        raise ValidationError('بازپرداخت و لغو فقط برای درخواستِ مربوط به یک سفارش است.')
 
-    dispute = Dispute.objects.select_for_update().get(pk=dispute_id)
+    dispute = Dispute.objects.select_for_update().select_related('user').get(pk=dispute_id)
 
     if not dispute.is_open:
-        raise ValidationError('این اعتراض قبلاً بسته شده است.')
+        raise ValidationError('این درخواست قبلاً بسته شده است.')
 
     now = timezone.now()
     refund = None
 
-    if outcome == 'buyer':
-        dispute.status = Dispute.Status.RESOLVED_BUYER
+    if seller_order is not None and refund_amount:
+        payment = successful_payment(seller_order.order)
 
-        if refund_amount:
-            payment = successful_payment(seller_order.order)
+        if payment is None:
+            raise ValidationError('پرداخت موفقی برای این سفارش پیدا نشد.')
 
-            if payment is None:
-                raise ValidationError('پرداخت موفقی برای این سفارش پیدا نشد.')
+        refund = create_refund(
+            payment=payment,
+            amount=refund_amount,
+            reason=Refund.Reason.DISPUTE,
+            seller_order=seller_order,
+            dispute=dispute,
+            requested_by=staff,
+            description=resolution,
+            notify_buyer=False,
+        )
 
-            refund = create_refund(
-                payment=payment,
-                amount=refund_amount,
-                reason=Refund.Reason.DISPUTE,
-                seller_order=seller_order,
-                dispute=dispute,
-                requested_by=staff,
-                description=resolution,
-                notify_buyer=False,
-            )
+    if seller_order is not None and cancel_order and seller_order.status in NOT_SHIPPED_STATUSES:
+        from_status = seller_order.status
+        seller_order.status = SO.CANCELLED
+        seller_order.save(update_fields=['status', 'updated_at'])
 
-        if cancel_order and seller_order.status in IN_PROGRESS_STATUSES:
-            from_status = seller_order.status
-            seller_order.status = SO.CANCELLED
-            seller_order.save(update_fields=['status', 'updated_at'])
+        SellerOrderStatusHistory.objects.create(
+            seller_order=seller_order,
+            from_status=from_status,
+            to_status=SO.CANCELLED,
+            changed_by=staff,
+            note=f'لغو در پی درخواست پشتیبانی #{dispute.pk}',
+        )
 
-            SellerOrderStatusHistory.objects.create(
-                seller_order=seller_order,
-                from_status=from_status,
-                to_status=SO.CANCELLED,
-                changed_by=staff,
-                note=f'لغو در پی اعتراض #{dispute.pk}',
-            )
+        from orders.workflow import _sync_order_status
 
-            from orders.workflow import _sync_order_status
+        _sync_order_status(seller_order.order)
 
-            _sync_order_status(seller_order.order)
-    else:
-        dispute.status = Dispute.Status.RESOLVED_SELLER
-
+    dispute.status = Dispute.Status.CLOSED
+    dispute.answered = True
     dispute.resolution = resolution
     dispute.resolved_by = staff
     dispute.resolved_at = now
@@ -518,24 +621,27 @@ def resolve_dispute(
     DisputeMessage.objects.create(
         dispute=dispute,
         sender=staff,
-        message=f'نتیجه رسیدگی: {resolution}',
+        message=f'پاسخ پایانی پشتیبانی: {resolution}',
     )
 
     refund_text = f' بازپرداخت {refund.amount:,} تومان ثبت شد.' if refund else ''
+    title = f'درخواست پشتیبانی #{dispute.pk} بسته شد'
 
     notify(
-        seller_order.order.user,
-        f'نتیجه اعتراض #{dispute.pk}: {dispute.get_status_display()}',
+        dispute.user,
+        title,
         resolution[:200] + refund_text,
         dispute.get_absolute_url(),
-        audience=BUYER,
+        audience=_owner_audience(dispute),
     )
-    notify(
-        seller_order.seller.user,
-        f'نتیجه اعتراض #{dispute.pk}: {dispute.get_status_display()}',
-        resolution[:200],
-        dispute.get_absolute_url(),
-        audience=SELLER,
-    )
+
+    if seller_order is not None:
+        notify(
+            seller_order.seller.user,
+            title,
+            resolution[:200],
+            dispute.get_absolute_url(),
+            audience=SELLER,
+        )
 
     return dispute

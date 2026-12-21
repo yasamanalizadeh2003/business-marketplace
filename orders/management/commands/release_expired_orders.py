@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from custom_orders.services import expire_pending_requests
-from finance.services import auto_complete_shipped_orders, release_holdings
+from finance.services import release_holdings
 from orders.services import release_expired_orders
 
 
@@ -28,14 +28,10 @@ class Command(BaseCommand):
             )
         )
 
-        completed = auto_complete_shipped_orders()
         released = release_holdings()
 
         self.stdout.write(
-            self.style.SUCCESS(
-                f'{completed} سفارش ارسال‌شده خودکار تحویل‌شده ثبت شد؛ '
-                f'{released} سفارش قابل تسویه شد.'
-            )
+            self.style.SUCCESS(f'{released} سفارش قابل تسویه شد.')
         )
 
         if result.failed:

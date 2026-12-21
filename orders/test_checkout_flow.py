@@ -113,16 +113,18 @@ class OrderStageTests(TestCase):
 
     def test_steps_follow_the_order(self):
         seller_order = self.paid()
-        self.assertEqual([s['state'] for s in build_steps(seller_order)], ['current', 'todo', 'todo', 'todo', 'todo', 'todo'])
+        self.assertEqual([s['state'] for s in build_steps(seller_order)], ['current', 'todo', 'todo', 'todo', 'todo'])
 
         self.step(seller_order, SellerOrder.Status.ACCEPTED)
-        self.step(seller_order, SellerOrder.Status.SHIPPED)
+        self.step(seller_order, SellerOrder.Status.PROCESSING)
         states = [s['state'] for s in build_steps(seller_order)]
-        self.assertEqual(states, ['done', 'done', 'skipped', 'skipped', 'current', 'todo'])
-        self.assertEqual(progress_bars(seller_order.status), [True] * 5 + [False])
+        self.assertEqual(states, ['done', 'done', 'current', 'todo', 'todo'])
+        self.assertEqual(progress_bars(seller_order.status), [True] * 3 + [False] * 2)
 
-        self.step(seller_order, SellerOrder.Status.COMPLETED, role=BUYER)
-        self.assertEqual(build_steps(seller_order)[-1]['state'], 'done')
+        # ارسال آخرین مرحله است و همان لحظه «انجام‌شده» نمایش داده می‌شود
+        self.step(seller_order, SellerOrder.Status.READY)
+        self.step(seller_order, SellerOrder.Status.SHIPPED)
+        self.assertEqual([s['state'] for s in build_steps(seller_order)], ['done'] * 5)
 
     def test_rejected_order_stops_the_path(self):
         seller_order = self.paid()
@@ -145,7 +147,8 @@ class OrderStageTests(TestCase):
         page = self.client.get(reverse('seller_orders'))
         counts = {tab['key']: tab['count'] for tab in page.context['stage_tabs']}
 
-        self.assertEqual((counts['new'], counts['processing'], counts['done']), (1, 1, 0))
+        self.assertEqual((counts['new'], counts['processing'], counts['shipped']), (1, 1, 0))
+        self.assertNotIn('done', counts)
         self.assertEqual(page.context['all_count'], 2)
 
         processing = self.client.get(reverse('seller_orders'), {'status': 'processing'})

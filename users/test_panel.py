@@ -10,6 +10,7 @@ from core.models import Notification
 from core.notifications import notify
 from core.testing import (
     default_variant,
+    ship,
     make_address,
     make_platform_setting,
     make_product,
@@ -44,17 +45,10 @@ class BuyerPanelTests(TestCase):
         shutil.rmtree(self.private, ignore_errors=True)
 
     def delivered_order(self):
+        # مرحله‌ی «تحویل» حذف شده؛ سفارش ارسال‌شده همان سفارش تمام‌شده است
         order = place_order(self.buyer, default_variant(self.product))
         pay_order(order)
-        seller_order = order.seller_orders.get()
-
-        for status in (SellerOrder.Status.ACCEPTED, SellerOrder.Status.SHIPPED):
-            change_seller_order_status(seller_order_id=seller_order.pk, to_status=status, actor=self.seller.user, role=SELLER)
-
-        change_seller_order_status(
-            seller_order_id=seller_order.pk, to_status=SellerOrder.Status.COMPLETED, actor=self.buyer, role=BUYER,
-        )
-        return seller_order
+        return ship(order.seller_orders.get())
 
     def test_buyer_pages_open_inside_the_panel(self):
         seller_order = self.delivered_order()
@@ -67,9 +61,9 @@ class BuyerPanelTests(TestCase):
             reverse('orders:order_detail', args=[seller_order.order_id]),
             reverse('custom_orders:list'),
             reverse('disputes:list'),
+            reverse('disputes:new'),
             reverse('reviews:my_reviews'),
             reverse('reviews:review_order', args=[seller_order.pk]),
-            reverse('notifications:list') + '?audience=BUYER',
         ]
 
         for url in pages:
@@ -78,8 +72,13 @@ class BuyerPanelTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, 'users/panel_base.html')
 
-        everything = self.client.get(reverse('notifications:list'))
-        self.assertTemplateNotUsed(everything, 'users/panel_base.html')
+        # اعلان‌ها دیگر تب پنل نیستند؛ فقط از زنگوله‌ی هدر (و صفحه‌ی جدا) باز می‌شوند
+        for query in ('', '?audience=BUYER'):
+            everything = self.client.get(reverse('notifications:list') + query)
+            self.assertTemplateNotUsed(everything, 'users/panel_base.html')
+
+        panel = self.client.get(reverse('users:dashboard'))
+        self.assertNotContains(panel, reverse('notifications:list') + '?audience=BUYER')
 
     def test_dashboard_summarises_open_work(self):
         unpaid = place_order(self.buyer, default_variant(self.product))
@@ -112,12 +111,24 @@ class BuyerPanelTests(TestCase):
         self.assertContains(page, 'خیلی خوب بود')
         self.assertContains(page, 'تازه و گرم')
 
-    def test_buyer_notifications_open_in_panel(self):
+    def test_notifications_live_in_the_header_menu(self):
         notify(self.buyer, 'سفارش شما ارسال شد', audience=Notification.Audience.BUYER)
 
-        page = self.client.get(reverse('notifications:list'), {'audience': 'BUYER'})
+        home = self.client.get(reverse('home'))
+        self.assertContains(home, 'data-notif-toggle')
+        self.assertContains(home, reverse('notifications:menu'))
 
-        self.assertTemplateUsed(page, 'users/notifications.html')
+        menu = self.client.get(reverse('notifications:menu'))
+        self.assertContains(menu, 'سفارش شما ارسال شد')
+        self.assertContains(menu, 'خواندن همه')
+        self.assertEqual(menu.context['unread_count'], 1)
+
+        read_all = self.client.post(reverse('notifications:read_all'), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(read_all.json(), {'ok': True, 'updated': 1})
+        self.assertEqual(self.client.get(reverse('notifications:menu')).context['unread_count'], 0)
+
+        page = self.client.get(reverse('notifications:list'), {'audience': 'BUYER'})
+        self.assertTemplateUsed(page, 'core/notifications.html')
         self.assertContains(page, 'سفارش شما ارسال شد')
 
     def test_navbar_links_to_the_panel(self):

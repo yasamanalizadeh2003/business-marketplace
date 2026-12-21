@@ -75,7 +75,7 @@
 
                 <a href="{{ product.seller.get_absolute_url }}"
                    class="mt-3 inline-block text-sm text-[#8A817A] transition hover:text-[#790F29]">
-                    فروشگاه: {{ product.seller.shop_name }}
+                    {{ product.seller.shop_name|shop }}
                 </a>
             </div>
 
@@ -121,7 +121,7 @@
                                         {% endif %}
                                     </div>
                                     <div class="text-left">
-                                        {% if item.has_stock %}
+                                        {% if item.ready_quantity > 0 or item.has_stock and not item.accepts_preorders %}
                                             <p class="font-bold text-[#790F29]">{{ item.stock_price|price }} <span class="text-xs font-normal text-[#8A817A]">تومان</span></p>
                                         {% elif item.accepts_preorders %}
                                             <p class="font-bold text-[#790F29]">{% if item.preorder_pricing_type == 'FIXED' %}{{ item.preorder_price|price }} <span class="text-xs font-normal text-[#8A817A]">تومان</span>{% else %}قیمت توافقی{% endif %}</p>
@@ -129,7 +129,7 @@
                                     </div>
                                 </div>
 
-                                {% if item.has_stock and item.inventory.available_quantity > 0 and product.seller.is_accepting_orders %}
+                                {% if item.ready_quantity > 0 and product.seller.is_accepting_orders %}
                                     <div
                                         class="mt-3 cs-variant-cart"
                                         data-cart-control
@@ -140,10 +140,10 @@
                                         {% csrf_token %}
                                         {% include 'products/partials/cart_stepper.html' with count=item.cart_quantity max=item.inventory.available_quantity label='افزودن این تنوع به سبد' small=True %}
                                     </div>
-                                {% elif item.has_stock %}
-                                    <p class="mt-2 text-xs text-red-600">ناموجود</p>
                                 {% elif item.accepts_preorders %}
                                     <p class="mt-2 text-xs text-[#8A817A]">ساخت بعد از سفارش · {{ item.preparation_days }} روز</p>
+                                {% elif item.has_stock %}
+                                    <p class="mt-2 text-xs text-red-600">ناموجود</p>
                                 {% endif %}
                             </div>
                         {% endfor %}
@@ -223,8 +223,20 @@
                         </div>
                     {% endif %}
 
-                    <!-- پیش‌سفارش -->
-                    {% if variant.accepts_preorders %}
+                    <!-- پیش‌سفارش: ساخت همین محصول با قیمت ثابت فقط وقتی موجودی آماده تمام شده باشد -->
+                    {% if variant.accepts_preorders and variant.preorder_pricing_type == 'FIXED' and variant.ready_quantity > 0 %}
+                        {% if custom_options %}
+                            <div class="mt-4 rounded-2xl border border-[#E8DCC8] p-4">
+                                <div class="font-semibold text-[#2B2622]">سفارش اختصاصی</div>
+                                <p class="mt-2 text-sm leading-7 text-[#8A817A]">
+                                    طرح، رنگ یا اندازه‌ی دیگری می‌خواهید؟ برای فروشنده بنویسید تا قیمت و زمان آماده‌سازی را اعلام کند.
+                                </p>
+                                <div class="mt-4">
+                                    {% include 'products/partials/custom_request.html' %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% elif variant.accepts_preorders %}
                         <div class="mt-4 rounded-2xl border border-[#E8DCC8] p-4">
 
                             <div class="font-semibold text-[#2B2622]">
@@ -303,40 +315,7 @@
 
                             {% if custom_options %}
                                 <div class="mt-5 border-t border-[#E8DCC8] pt-4">
-                                    {% if custom_options.available %}
-                                        {% if user.is_authenticated %}
-                                            <a
-                                                href="{% url 'custom_orders:create' product.pk %}"
-                                                class="block w-full rounded-full bg-[#790F29] px-6 py-3 text-center font-semibold text-white transition hover:bg-[#570817]"
-                                            >
-                                                {% if custom_options.unit_price %}سفارش با طرح و توضیح دلخواه{% else %}ثبت درخواست سفارش اختصاصی{% endif %}
-                                            </a>
-                                        {% else %}
-                                            <a
-                                                href="{% url 'users:login' %}?next={% url 'custom_orders:create' product.pk %}"
-                                                class="block w-full rounded-full border-2 border-[#790F29] px-6 py-3 text-center font-semibold text-[#790F29] transition hover:bg-[#790F29] hover:text-white"
-                                            >
-                                                برای سفارش اختصاصی وارد شوید
-                                            </a>
-                                        {% endif %}
-                                        <p class="mt-2 text-xs leading-6 text-[#8A817A]">
-                                            فروشنده تا ۲۴ ساعت پاسخ می‌دهد؛ بعد از پذیرش او، با پرداخت سفارش قطعی می‌شود.
-                                        </p>
-                                        {% if custom_allowance %}
-                                            <p class="mt-1 text-xs leading-6 text-[#2B2622]">
-                                                از هر فروشگاه حداکثر {{ custom_allowance.limit }} درخواست باز می‌توانید داشته باشید.
-                                                {% if user.is_authenticated %}
-                                                    {% if custom_allowance.remaining %}
-                                                        {{ custom_allowance.remaining }} درخواست دیگر از این فروشگاه می‌توانید ثبت کنید.
-                                                    {% else %}
-                                                        <span class="font-bold text-red-600">سقف درخواست‌های شما از این فروشگاه پر است.</span>
-                                                    {% endif %}
-                                                {% endif %}
-                                            </p>
-                                        {% endif %}
-                                    {% else %}
-                                        <p class="text-sm text-red-600">{{ custom_options.reason }}</p>
-                                    {% endif %}
+                                    {% include 'products/partials/custom_request.html' %}
                                 </div>
                             {% endif %}
 
@@ -407,7 +386,7 @@
                 {% endfor %}
             </div>
         {% else %}
-            <p class="mt-3 text-sm text-[#8A817A]">هنوز نظری ثبت نشده است. خریدارانی که سفارششان تحویل شده می‌توانند نظر بدهند.</p>
+            <p class="mt-3 text-sm text-[#8A817A]">هنوز نظری ثبت نشده است. خریدارانی که سفارششان ارسال شده می‌توانند نظر بدهند.</p>
         {% endif %}
     </section>
 
@@ -422,7 +401,7 @@
 
             <div>
                 <h3 class="font-semibold text-[#790F29]">
-                    {{ product.seller.shop_name }}
+                    {{ product.seller.shop_name|shop }}
                 </h3>
 
                 {% if product.seller.city %}

@@ -29,7 +29,7 @@
     <div class="mt-4 divide-y divide-line rounded-2xl border border-line">
       {% for row in candidates %}
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-          <a href="{% url 'staff:seller_detail' row.seller.pk %}" class="font-bold text-ink transition hover:text-primary">{{ row.seller.shop_name }}</a>
+          <a href="{% url 'staff:seller_detail' row.seller.pk %}" class="font-bold text-ink transition hover:text-primary">{{ row.seller.shop_name|shop }}</a>
           <div class="flex items-center gap-3">
             <span class="font-bold text-ink">{{ row.available|price }} تومان</span>
             {% if row.ready %}
@@ -57,7 +57,7 @@
         <div class="min-w-0">
           <p class="text-lg font-extrabold text-ink">{{ payout.amount|price }} <span class="text-sm font-normal text-muted">تومان</span></p>
           <p class="mt-1 text-sm text-ink">
-            <a href="{% url 'staff:seller_detail' payout.seller_id %}" class="font-bold text-primary hover:underline">{{ payout.seller.shop_name }}</a>
+            <a href="{% url 'staff:seller_detail' payout.seller_id %}" class="font-bold text-primary hover:underline">{{ payout.seller.shop_name|shop }}</a>
             · {{ payout.owner_name }}
           </p>
           <p class="mt-1 text-sm font-bold text-ink"><span dir="ltr">{{ payout.iban }}</span></p>

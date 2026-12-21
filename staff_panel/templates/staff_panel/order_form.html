@@ -1,0 +1,85 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}ثبت سفارش{% endblock %}
+{% block page_title %}ثبت سفارش برای مشتری{% endblock %}
+{% block page_subtitle %}برای سفارش تلفنی یا حضوری؛ موجودی و قیمت‌ها مثل خرید از سایت بررسی می‌شود.{% endblock %}
+
+{% block panel_content %}
+<a href="{% url 'staff:orders' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← سفارش‌ها</a>
+
+<form method="post" class="space-y-6" novalidate>
+  {% csrf_token %}
+  {% include 'partials/form_errors.html' %}
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۱. مشتری</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">اگر این شماره در چارسو حساب دارد، سفارش به همان حساب ثبت می‌شود؛ وگرنه با نام و رمزی که می‌نویسید حساب ساخته می‌شود.</p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.phone_number %}
+      {% include 'staff_panel/partials/field.html' with field=form.password %}
+      {% include 'staff_panel/partials/field.html' with field=form.first_name %}
+      {% include 'staff_panel/partials/field.html' with field=form.last_name %}
+    </div>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۲. محصولات</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">هر ردیف یک محصول. ردیف‌های خالی نادیده گرفته می‌شوند. روش ارسال هر فروشگاه، ارزان‌ترین روش فعال آن است.</p>
+    {{ items.management_form }}
+    {% for error in items.non_form_errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+    <div class="mt-4 space-y-3">
+      {% for row in items %}
+        <div class="cs-order-row">
+          <div>
+            {{ row.variant }}
+            {% for error in row.variant.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+          </div>
+          <div>
+            {{ row.supply_type }}
+            {% for error in row.supply_type.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+          </div>
+          <div>
+            {{ row.quantity }}
+            {% for error in row.quantity.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+          </div>
+          {% for error in row.non_field_errors %}<p class="cs-field-error cs-order-row-error">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۳. آدرس ارسال</h2>
+    <p class="mt-1 text-sm text-muted">در فهرست آدرس‌های مشتری هم ذخیره می‌شود.</p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.city %}
+      {% include 'staff_panel/partials/field.html' with field=form.postal_code %}
+      {% include 'staff_panel/partials/field.html' with field=form.address wide=True %}
+      {% include 'staff_panel/partials/field.html' with field=form.plaque %}
+      {% include 'staff_panel/partials/field.html' with field=form.unit %}
+    </div>
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۴. پرداخت</h2>
+    <div class="mt-4 space-y-2">
+      {% for radio in form.payment %}
+        <label class="flex cursor-pointer items-center gap-2 rounded-2xl border border-line px-4 py-3 text-sm text-ink transition hover:border-primary">
+          {{ radio.tag }} {{ radio.choice_label }}
+        </label>
+      {% endfor %}
+      {% for error in form.payment.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+    </div>
+    <p class="mt-2 text-xs leading-6 text-muted">
+      اگر مشتری خودش پرداخت کند، تا {{ payment_hours }} ساعت از صفحه‌ی سفارش در سایت پرداخت می‌کند و محصولات تا آن موقع برایش کنار گذاشته می‌شود.
+      اگر پول را جداگانه گرفته‌اید، کد پیگیری را بنویسید؛ سفارش همان لحظه برای فروشنده فرستاده می‌شود.
+    </p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.payment_reference %}
+      {% include 'staff_panel/partials/field.html' with field=form.customer_note %}
+    </div>
+  </section>
+
+  <button type="submit" class="w-full rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white transition hover:bg-primary-dark">ثبت سفارش</button>
+</form>
+{% endblock %}

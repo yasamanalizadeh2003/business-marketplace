@@ -328,6 +328,11 @@ def submit_request(
     except CustomerAddress.DoesNotExist:
         raise ValidationError({'address': 'آدرس انتخاب‌شده معتبر نیست.'})
 
+    if not (address.postal_code or '').strip():
+        raise ValidationError({
+            'address': 'کد پستی این آدرس ثبت نشده است؛ اول آدرس را ویرایش کنید و کد پستی را بنویسید.'
+        })
+
     try:
         shipping = ShippingMethod.objects.get(
             pk=shipping_method_id,

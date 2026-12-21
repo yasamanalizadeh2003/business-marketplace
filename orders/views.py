@@ -227,10 +227,7 @@ def order_detail(request, order_id):
     )
 
     for seller_order in seller_orders:
-        seller_order.can_review = seller_order.status in (
-            SellerOrder.Status.SHIPPED,
-            SellerOrder.Status.COMPLETED,
-        )
+        seller_order.can_review = seller_order.status == SellerOrder.Status.SHIPPED
         seller_order.has_review = seller_order.pk in reviewed
         seller_order.can_dispute = dispute_eligibility(seller_order, request.user)[0]
         seller_order.dispute_list = list(seller_order.disputes.all())

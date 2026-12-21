@@ -30,7 +30,7 @@
             {% if kind == 'product' %}
               <a href="{% url 'staff:product_detail' review.product_id %}" class="font-bold text-primary hover:underline">{{ review.product.title }}</a>
             {% else %}
-              <a href="{% url 'staff:seller_detail' review.seller_id %}" class="font-bold text-primary hover:underline">{{ review.seller.shop_name }}</a>
+              <a href="{% url 'staff:seller_detail' review.seller_id %}" class="font-bold text-primary hover:underline">{{ review.seller.shop_name|shop }}</a>
             {% endif %}
             · {{ review.user.get_full_name|default:review.user.phone_number }} · {{ review.created_at|jdate }}
           </p>

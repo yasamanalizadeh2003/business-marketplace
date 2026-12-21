@@ -25,7 +25,7 @@
 
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
                             <span class="text-muted">
-                                {% for seller_order in order.seller_orders.all %}{{ seller_order.shop_name }}{% if not forloop.last %}، {% endif %}{% endfor %}
+                                {% for seller_order in order.seller_orders.all %}{{ seller_order.shop_name|shop }}{% if not forloop.last %}، {% endif %}{% endfor %}
                             </span>
 
                             <span class="font-bold text-primary">

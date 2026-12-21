@@ -137,3 +137,182 @@ def set_commission_rate(*, rate, by):
     setting.commission_rate = value
     setting.save()
     return setting
+
+
+# --------------------------------------------------
+# ثبت فروشنده و سفارش توسط مدیر
+# --------------------------------------------------
+
+def _account_for(data):
+    """کاربر موجود (از فرم) یا ساخت حساب تازه با شماره و رمزی که مدیر داده است."""
+
+    user = data.get('existing_user')
+
+    if user is not None:
+        return user
+
+    return User.objects.create_user(
+        data['phone_number'],
+        password=data['password'],
+        first_name=data['first_name'].strip(),
+        last_name=data['last_name'].strip(),
+    )
+
+
+@transaction.atomic
+def create_seller_by_staff(*, by, data):
+    """
+    فروشگاه تازه با وضعیت «تأییدشده». قرارداد همکاری را خود فروشنده باید با اولین
+    ورود بپذیرد؛ مدیر به جای او نمی‌پذیرد.
+    """
+
+    from sellers.models import ShippingMethod
+
+    user = _account_for(data)
+
+    seller = SellerProfile(
+        user=user,
+        shop_name=data['shop_name'],
+        national_code=data['national_code'],
+        description=(data.get('description') or '').strip(),
+        city=data['city'],
+        address=(data.get('address') or '').strip(),
+        contact_phone=user.phone_number,
+        accepts_custom_orders=bool(data.get('accepts_custom_orders')),
+        status=SellerProfile.Status.APPROVED,
+        is_accepting_orders=False,
+    )
+
+    if data.get('sample_photo'):
+        seller.sample_photo = data['sample_photo']
+
+    seller._changed_by = by
+    seller.full_clean(exclude=['slug', 'sample_photo'])
+    seller.save()
+
+    shipping_name = (data.get('shipping_name') or '').strip()
+
+    if shipping_name:
+        ShippingMethod.objects.create(
+            seller=seller,
+            name=shipping_name,
+            cost=data.get('shipping_cost') or 0,
+        )
+
+        if data.get('is_accepting_orders'):
+            seller.is_accepting_orders = True
+            seller.save(update_fields=['is_accepting_orders'])
+
+    return seller
+
+
+STAFF_ORDER_PAYMENT_HOURS = 48
+OFFLINE_GATEWAY = 'offline'
+
+
+def _default_shipping(seller_ids):
+    """ارزان‌ترین روش ارسال فعال هر فروشگاه؛ همان پیش‌فرض صفحه‌ی تکمیل خرید."""
+
+    from sellers.models import ShippingMethod
+
+    methods = {}
+
+    for method in ShippingMethod.objects.filter(seller_id__in=seller_ids, is_active=True).order_by('cost', 'id'):
+        methods.setdefault(method.seller_id, method.pk)
+
+    return methods
+
+
+@transaction.atomic
+def create_order_for_customer(*, by, data, items):
+    """
+    سفارشی که مدیر برای مشتری ثبت می‌کند (مثلاً سفارش تلفنی).
+
+    items: [(variant، نوع عرضه، تعداد)]. با پرداخت «بیرون از سایت» سفارش همان لحظه
+    پرداخت‌شده ثبت و برای فروشنده فرستاده می‌شود؛ وگرنه مشتری تا ۴۸ ساعت از
+    صفحه‌ی سفارش در سایت پرداخت می‌کند.
+    """
+
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from core.notifications import BUYER, notify
+    from orders.models import Order, Payment
+    from orders.payment_services import _finalize_paid_order
+    from orders.services import PAYMENT_TIMEOUT_MINUTES, OrderLine, build_order
+    from users.models import CustomerAddress, CustomerProfile
+
+    if not items:
+        raise ValidationError('دست‌کم یک محصول برای سفارش انتخاب کنید.')
+
+    customer = _account_for(data)
+    profile, _ = CustomerProfile.objects.get_or_create(user=customer)
+
+    address = CustomerAddress(
+        profile=profile,
+        city=data['city'],
+        address=data['address'].strip(),
+        postal_code=data['postal_code'],
+        plaque=(data.get('plaque') or '').strip(),
+        unit=(data.get('unit') or '').strip(),
+        is_default=not profile.addresses.filter(is_active=True).exists(),
+    )
+    address.title = CustomerAddress.make_title(address.address, address.city)
+    address.save()
+
+    merged = {}
+
+    for variant, supply_type, quantity in items:
+        key = (variant.pk, supply_type)
+        merged[key] = merged.get(key, 0) + quantity
+
+    lines = [
+        OrderLine(variant_id=variant_id, supply_type=supply_type, quantity=quantity)
+        for (variant_id, supply_type), quantity in merged.items()
+    ]
+
+    seller_ids = {variant.product.seller_id for variant, _, _ in items}
+    shipping = _default_shipping(seller_ids)
+
+    for variant, _, _ in items:
+        if variant.product.seller_id not in shipping:
+            raise ValidationError(f'فروشگاه «{variant.product.seller.shop_name}» روش ارسال فعال ندارد.')
+
+    paid = data.get('payment') == 'paid'
+
+    order = build_order(
+        customer,
+        address,
+        lines,
+        shipping,
+        (data.get('customer_note') or '').strip(),
+        created_by=by,
+        payment_minutes=PAYMENT_TIMEOUT_MINUTES if paid else STAFF_ORDER_PAYMENT_HOURS * 60,
+    )
+
+    order.created_by_staff = by
+    order.save(update_fields=['created_by_staff', 'updated_at'])
+
+    if paid:
+        now = timezone.now()
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        payment = Payment.objects.create(
+            order=order,
+            amount=order.total_price,
+            status=Payment.Status.SUCCESS,
+            gateway=OFFLINE_GATEWAY,
+            gateway_reference=data['payment_reference'].strip()[:255],
+            verified_at=now,
+        )
+        _finalize_paid_order(order, payment, now)
+    else:
+        notify(
+            customer,
+            f'سفارش #{order.pk} برای شما ثبت شد',
+            f'پشتیبانی چارسو این سفارش را برایتان ثبت کرد. برای قطعی شدن، تا {STAFF_ORDER_PAYMENT_HOURS} ساعت '
+            'از صفحه‌ی سفارش پرداخت کنید.',
+            reverse('orders:order_detail', args=[order.pk]),
+            audience=BUYER,
+        )
+
+    return order

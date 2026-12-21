@@ -7,7 +7,7 @@ RATING_VALIDATORS = [MinValueValidator(1), MaxValueValidator(5)]
 
 
 class ProductReview(models.Model):
-    """نظر و امتیاز خریدار به یک قلم سفارشِ تحویل‌شده (هر قلم یک نظر)."""
+    """نظر و امتیاز خریدار به یک قلم سفارشِ ارسال‌شده (هر قلم یک نظر)."""
 
     order_item = models.OneToOneField(
         'orders.OrderItem',
@@ -55,7 +55,7 @@ class ProductReview(models.Model):
 
 
 class SellerReview(models.Model):
-    """امتیاز خریدار به فروشنده برای یک سفارش فروشنده‌ی تحویل‌شده."""
+    """امتیاز خریدار به فروشنده برای یک سفارش فروشنده‌ی ارسال‌شده."""
 
     seller_order = models.OneToOneField(
         'orders.SellerOrder',

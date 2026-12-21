@@ -45,6 +45,17 @@ select:not([multiple]):not([size]):hover {
   background-image: var(--cs-chevron-active);
 }
 
+/* هر قانون دیگری که shorthand «background» بگذارد، فلش را تکرارشونده و بزرگ می‌کند؛
+   این سه ویژگی در همه‌ی حالت‌ها ثابت می‌مانند. */
+select:not([multiple]):not([size]),
+select:not([multiple]):not([size]):hover,
+select:not([multiple]):not([size]):focus,
+select:not([multiple]):not([size]):active {
+  background-position: left 0.85rem center !important;
+  background-repeat: no-repeat !important;
+  background-size: 1rem 1rem !important;
+}
+
 select:not([multiple]):not([size]):focus,
 select:not([multiple]):not([size]):focus-visible {
   outline: none;
@@ -851,3 +862,152 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
 .cs-picker-button:hover,
 .cs-picker-button.is-focus { background: var(--cs-cream); border-color: var(--cs-primary); }
 .cs-picker-button.is-full { opacity: 0.5; pointer-events: none; }
+
+/* ==========================================================
+   قوانین رمز عبور (وقتی رمز پذیرفته نشد)
+   ========================================================== */
+
+.cs-rules {
+  background: var(--cs-cream);
+  border-radius: 1rem;
+  color: var(--cs-ink);
+  font-size: 0.75rem;
+  line-height: 1.9;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.cs-rules ul {
+  list-style: disc;
+  margin-top: 0.25rem;
+  padding-inline-start: 1.1rem;
+}
+
+/* امتیاز فروشگاه در کارت‌های «فروشگاه‌های چارسو» صفحه‌ی اصلی */
+.cs-shop-rating {
+  align-items: center;
+  color: var(--cs-muted);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.cs-shop-rating b { color: var(--cs-gold); font-weight: 800; }
+
+/* ==========================================================
+   منوی اعلان‌های هدر (زنگوله)
+   ========================================================== */
+
+.cs-notif-wrap { position: relative; }
+
+.cs-notif-menu {
+  background: #fff;
+  border: 1px solid var(--cs-sand);
+  border-radius: 1.25rem;
+  box-shadow: 0 20px 25px -5px rgba(43, 38, 34, 0.14), 0 8px 10px -6px rgba(43, 38, 34, 0.1);
+  left: 0;
+  max-height: min(32rem, 75vh);
+  overflow-y: auto;
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  width: 22rem;
+  z-index: 60;
+}
+
+.cs-notif-menu[hidden] { display: none; }
+
+@media (max-width: 639px) {
+  .cs-notif-menu {
+    left: 0.75rem;
+    position: fixed;
+    right: 0.75rem;
+    top: 4.5rem;
+    width: auto;
+  }
+}
+
+.cs-notif-head {
+  align-items: center;
+  border-bottom: 1px solid var(--cs-line, #ECE3D8);
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+}
+
+.cs-notif-title { color: var(--cs-ink); font-size: 0.9rem; font-weight: 800; }
+.cs-notif-title span { color: var(--cs-primary); font-size: 0.7rem; font-weight: 700; margin-inline-start: 0.25rem; }
+
+.cs-notif-readall {
+  border-radius: 9999px;
+  color: var(--cs-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+}
+
+.cs-notif-readall:hover { background: var(--cs-cream); }
+
+.cs-notif-item {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  text-align: right;
+  transition: background-color 0.15s;
+  width: 100%;
+}
+
+.cs-notif-item:hover { background: var(--cs-cream); }
+.cs-notif-item.is-unread { background: #FDF9F3; }
+
+.cs-notif-dot {
+  border-radius: 9999px;
+  flex-shrink: 0;
+  height: 0.5rem;
+  margin-top: 0.45rem;
+  width: 0.5rem;
+}
+
+.cs-notif-item.is-unread .cs-notif-dot { background: var(--cs-primary); }
+
+.cs-notif-text { display: block; min-width: 0; }
+.cs-notif-item-title { color: var(--cs-ink); display: block; font-size: 0.82rem; font-weight: 600; line-height: 1.7; }
+.cs-notif-item.is-unread .cs-notif-item-title { font-weight: 800; }
+.cs-notif-item-message { color: var(--cs-muted); display: block; font-size: 0.75rem; line-height: 1.7; margin-top: 0.15rem; }
+.cs-notif-item-meta { color: var(--cs-muted); display: block; font-size: 0.68rem; margin-top: 0.2rem; }
+
+.cs-notif-empty { padding: 1.5rem 1rem; text-align: center; font-size: 0.85rem; }
+.cs-notif-loading { color: var(--cs-muted); font-size: 0.8rem; padding: 1.25rem 1rem; text-align: center; }
+
+.cs-notif-all {
+  border-top: 1px solid var(--cs-line, #ECE3D8);
+  color: var(--cs-primary);
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.8rem 1rem;
+  text-align: center;
+}
+
+.cs-notif-all:hover { background: var(--cs-cream); }
+
+/* پشتیبانی: دلیل اینکه برای سفارشی درخواست تازه ثبت نمی‌شود */
+.cs-support-why { color: var(--cs-muted); font-size: 0.75rem; line-height: 1.6; max-width: 20rem; }
+
+/* پنل مدیریت: ردیف محصول در فرم ثبت سفارش */
+.cs-order-row {
+  border: 1px solid var(--cs-line);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .cs-order-row { grid-template-columns: minmax(0, 1fr) 12rem 6rem; }
+  .cs-order-row-error { grid-column: 1 / -1; }
+}
+
+.cs-notif-list form + form { border-top: 1px solid var(--cs-line); }

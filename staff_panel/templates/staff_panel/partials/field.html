@@ -1,0 +1,13 @@
+{# یک فیلد فرم با برچسب، راهنما و خطا #}
+<div{% if wide %} class="sm:col-span-2"{% endif %}>
+  {% if field.widget_type == 'checkbox' %}
+    <label for="{{ field.id_for_label }}" class="flex cursor-pointer items-center gap-2 text-sm font-bold text-ink">
+      {{ field }} {{ field.label }}
+    </label>
+  {% else %}
+    <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-bold text-ink">{{ field.label }}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<p class="mt-1 text-xs leading-6 text-muted">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="cs-field-error">{{ error }}</p>{% endfor %}
+</div>

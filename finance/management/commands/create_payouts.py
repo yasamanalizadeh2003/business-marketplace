@@ -10,6 +10,6 @@ class Command(BaseCommand):
         payouts = create_due_payouts()
 
         for payout in payouts:
-            self.stdout.write(f'تسویه #{payout.pk}: «{payout.seller.shop_name}» {payout.amount:,} تومان')
+            self.stdout.write(f'تسویه #{payout.pk}: فروشگاه «{payout.seller.shop_name}» {payout.amount:,} تومان')
 
         self.stdout.write(self.style.SUCCESS(f'{len(payouts)} تسویه ساخته شد.'))

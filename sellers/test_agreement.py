@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from core.testing import make_city, make_platform_setting, make_product, make_seller, make_shipping_method, make_user
+from core.testing import make_city, make_platform_setting, make_png, make_product, make_seller, make_shipping_method, make_user
 from sellers.agreement import AGREEMENT_VERSION, accept_agreement
 from sellers.models import SellerProfile
 
@@ -25,12 +25,15 @@ class SellerAgreementTests(TestCase):
         self.assertContains(page, 'قرارداد همکاری فروشندگان چارسو')
         self.assertContains(page, '12 درصد')
 
-        response = self.client.post(reverse('seller_signup'), self.data)
+        response = self.client.post(reverse('seller_signup'), {**self.data, 'sample_photo': make_png()})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'باید قرارداد همکاری را بخوانید و بپذیرید')
         self.assertFalse(SellerProfile.objects.exists())
 
-        response = self.client.post(reverse('seller_signup'), {**self.data, 'accept_agreement': 'on'})
+        response = self.client.post(
+            reverse('seller_signup'),
+            {**self.data, 'accept_agreement': 'on', 'sample_photo': make_png()},
+        )
         self.assertRedirects(response, reverse('seller_status'), fetch_redirect_response=False)
 
         seller = SellerProfile.objects.get(user=self.user)
