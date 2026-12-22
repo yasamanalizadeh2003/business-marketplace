@@ -1,0 +1,71 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}دسته‌ها و ویژگی‌ها{% endblock %}
+{% block page_title %}دسته‌ها و ویژگی‌ها{% endblock %}
+{% block page_subtitle %}ویژگی‌هایی مثل رنگ، اندازه یا وزن را تعریف کنید و به دسته‌ها اضافه کنید تا در فرم محصول و صفحه‌ی محصول دیده شوند.{% endblock %}
+
+{% block panel_content %}
+<div class="cs-catalog-grid">
+
+  <!-- دسته‌ها -->
+  <section class="min-w-0 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">دسته‌بندی‌ها</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">
+      برای دیدن و تغییر ویژگی‌های هر دسته، روی آن بزنید. ویژگی‌های هر دسته برای محصولاتی است که در همان دسته ثبت می‌شوند.
+    </p>
+
+    {% if categories %}
+      <ul class="mt-4 divide-y divide-line">
+        {% for category in categories %}
+          <li>
+            <a href="{% url 'staff:catalog_category' category.pk %}" class="cs-catalog-row">
+              <span class="flex min-w-0 items-center gap-2">
+                {% for _ in category.indent %}<span class="cs-tree-indent" aria-hidden="true"></span>{% endfor %}
+                <span class="truncate font-bold text-ink">{{ category.name }}</span>
+                {% if not category.is_active %}<span class="rounded-full bg-cream px-2 py-0.5 text-[11px] font-bold text-muted">غیرفعال</span>{% endif %}
+              </span>
+              <span class="shrink-0 text-xs text-muted">{{ category.attribute_count|fa }} ویژگی · {{ category.product_count|fa }} محصول ←</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 text-sm text-muted">هنوز دسته‌ای تعریف نشده است؛ دسته‌ها را از Django Admin بسازید.</p>
+    {% endif %}
+  </section>
+
+  <!-- ویژگی‌ها -->
+  <section class="min-w-0 rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">همه‌ی ویژگی‌ها</h2>
+
+    <form method="post" action="{% url 'staff:catalog_attribute_create' %}" class="mt-4 space-y-3 rounded-2xl bg-cream p-4" novalidate>
+      {% csrf_token %}
+      <p class="text-sm font-extrabold text-ink">ویژگی تازه</p>
+      {% include 'staff_panel/partials/field.html' with field=form.name %}
+      {% include 'staff_panel/partials/field.html' with field=form.data_type %}
+      <input type="hidden" name="is_active" value="on">
+      <button type="submit" class="w-full rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">ساخت ویژگی</button>
+    </form>
+
+    {% if attributes %}
+      <ul class="mt-4 divide-y divide-line">
+        {% for attribute in attributes %}
+          <li class="flex items-center justify-between gap-3 py-3">
+            <div class="min-w-0">
+              <p class="truncate font-bold text-ink">
+                {{ attribute.name }}
+                {% if not attribute.is_active %}<span class="mr-1 rounded-full bg-cream px-2 py-0.5 text-[11px] font-bold text-muted">غیرفعال</span>{% endif %}
+              </p>
+              <p class="mt-0.5 text-xs text-muted">{{ attribute.get_data_type_display }} · در {{ attribute.category_count|fa }} دسته</p>
+            </div>
+            <a href="{% url 'staff:catalog_attribute_edit' attribute.pk %}" class="shrink-0 text-xs font-bold text-primary hover:underline">ویرایش</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 text-sm text-muted">هنوز ویژگی‌ای تعریف نشده است.</p>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

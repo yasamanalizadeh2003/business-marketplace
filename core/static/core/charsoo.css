@@ -1734,3 +1734,123 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
   .cs-pg-section { padding: 4.5rem 2rem 0; }
   .cs-pg-section-last { padding-bottom: 4.5rem; }
 }
+
+/* ==========================================================
+   پنل مدیریت: دسته‌ها و ویژگی‌ها، و فرم تنوع محصول
+   ========================================================== */
+
+.cs-catalog-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 1280px) {
+  .cs-catalog-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+}
+
+.cs-catalog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.25rem;
+  transition: background-color 0.2s;
+}
+
+.cs-catalog-row:hover { background: var(--cs-hover); }
+
+.cs-tree-indent {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1px;
+  background: var(--cs-sand);
+}
+
+.cs-catalog-link { scroll-margin-top: 6rem; }
+
+.cs-link-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1rem;
+  border-radius: 1rem;
+  background: var(--cs-cream);
+  padding: 0.85rem 1rem;
+}
+
+.cs-link-settings input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--cs-primary);
+}
+
+.cs-link-note {
+  flex-basis: 100%;
+  color: var(--cs-muted);
+  font-size: 0.75rem;
+  line-height: 1.8;
+}
+
+.cs-mini-input {
+  min-width: 0;
+  border: 1px solid var(--cs-line);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--cs-ink);
+  font-size: 0.85rem;
+  outline: none;
+  padding: 0.4rem 0.65rem;
+}
+
+.cs-mini-input:focus { border-color: var(--cs-primary); }
+.cs-mini-number { width: 4.5rem; text-align: center; }
+
+.cs-option-list {
+  margin-top: 0.5rem;
+  border: 1px solid var(--cs-line);
+  border-radius: 1rem;
+}
+
+.cs-option-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.cs-option-list li + li { border-top: 1px solid var(--cs-line); }
+.cs-option-list li.is-off .cs-mini-input { color: var(--cs-muted); text-decoration: line-through; }
+
+.cs-option-rename {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cs-option-rename .cs-mini-input { flex: 1; }
+
+.cs-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--cs-muted);
+  font-size: 0.75rem;
+}
+
+.cs-or::before,
+.cs-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--cs-line);
+}
+
+.cs-sale-block {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--cs-line);
+  padding-top: 1.25rem;
+}

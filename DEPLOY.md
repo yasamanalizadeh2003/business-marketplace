@@ -109,11 +109,12 @@ ZARINPAL_SANDBOX=False
 cd /srv/charsoo/app
 sudo -u charsoo /srv/charsoo/venv/bin/python manage.py migrate
 sudo -u charsoo /srv/charsoo/venv/bin/python manage.py setup_charsoo --commission 10
+sudo -u charsoo /srv/charsoo/venv/bin/python manage.py import_iran_locations
 sudo -u charsoo /srv/charsoo/venv/bin/python manage.py collectstatic --noinput
 sudo -u charsoo /srv/charsoo/venv/bin/python manage.py createsuperuser
 ```
 
-`setup_charsoo` تنظیمات کمیسیون (اینجا ۱۰٪) و ۳۱ استان با مرکزشان را می‌سازد. شهرهای دیگر را از پنل مدیریت اضافه کنید. اجرای دوباره‌اش چیزی را خراب نمی‌کند.
+`setup_charsoo` تنظیمات کمیسیون (اینجا ۱۰٪) و ۳۱ استان با مرکزشان را می‌سازد و `import_iran_locations` همه‌ی شهرهای ایران را اضافه می‌کند. اجرای دوباره‌ی هر دو چیزی را خراب یا تکراری نمی‌کند.
 
 ## ۷. اجرای دائمی با gunicorn
 

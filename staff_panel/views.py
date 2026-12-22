@@ -28,18 +28,42 @@ from finance.services import (
     verify_bank_account,
 )
 from orders.models import Order, SellerOrder
-from products.models import Product, ProductImage, ProductVariant
+from products.forms import VariantAttributeForm
+from products.models import (
+    AttributeOption,
+    Category,
+    CategoryAttribute,
+    Product,
+    ProductAttribute,
+    ProductImage,
+    ProductVariant,
+    VariantAttributeValue,
+)
+from products.services import VARIANT_SALE_FIELDS, save_variant, set_default_variant, set_variant_active
 from reviews.models import ProductReview, SellerReview
 from reviews.services import set_visibility
 from sellers.models import SellerProfile
 from staff_panel.dashboard import dashboard_context
 from staff_panel.decorators import staff_required
+from staff_panel.catalog import (
+    OPTION_ACTIONS,
+    add_options,
+    attach_attribute,
+    option_action,
+    remove_link,
+    save_attribute,
+    update_link,
+)
 from staff_panel.forms import (
+    AttachAttributeForm,
+    AttributeForm,
     ProductSellerForm,
     StaffOrderForm,
     StaffOrderItemFormSet,
     StaffSellerForm,
+    StaffVariantForm,
 )
+from users.forms import DIGITS
 from staff_panel.services import (
     PRODUCT_ACTIONS,
     SELLER_ACTIONS,
@@ -291,6 +315,22 @@ def product_detail(request, pk):
     )
     variant = product.default_variants[0] if product.default_variants else None
     actions = [a for a, (sources, _) in PRODUCT_ACTIONS.items() if product.status in sources]
+    variants = list(
+        ProductVariant.objects
+        .filter(product=product, is_deleted=False)
+        .select_related('inventory')
+        .prefetch_related(
+            Prefetch(
+                'attribute_values',
+                queryset=(
+                    VariantAttributeValue.objects
+                    .select_related('category_attribute__attribute', 'option')
+                    .order_by('category_attribute__sort_order', 'id')
+                ),
+            ),
+        )
+        .order_by('-is_default', 'id')
+    )
 
     deactivated_by_owner = (
         product.status == Product.Status.INACTIVE and not product.deactivated_by_admin()
@@ -302,6 +342,13 @@ def product_detail(request, pk):
     return render(request, 'staff_panel/product_detail.html', {
         'product': product,
         'variant': variant,
+        'variants': variants,
+        'unlabeled_default': (
+            len(variants) > 1
+            and variants[0].is_default
+            and not variants[0].title
+            and not variants[0].attribute_values.all()
+        ),
         'attributes': (
             product.attribute_values
             .select_related('category_attribute__attribute', 'option')
@@ -902,3 +949,361 @@ def order_create(request):
         'payment_hours': STAFF_ORDER_PAYMENT_HOURS,
     })
 
+
+
+
+# --------------------------------------------------
+# تنوع‌های محصول
+# --------------------------------------------------
+
+VARIANT_DONE = {
+    'default': 'تنوع اصلی محصول عوض شد.',
+    'activate': 'تنوع فعال شد.',
+    'deactivate': 'تنوع غیرفعال شد و دیگر به خریداران نمایش داده نمی‌شود.',
+}
+
+
+def _staff_product(pk):
+    return get_object_or_404(
+        Product.objects.select_related('seller', 'category'),
+        pk=pk,
+        is_deleted=False,
+    )
+
+
+def _variant_page(request, product, variant=None):
+    form = StaffVariantForm(
+        request.POST or None,
+        instance=variant or ProductVariant(product=product),
+        prefix='sale',
+    )
+    attribute_form = VariantAttributeForm(
+        request.POST or None,
+        category=product.category,
+        variant=variant,
+        prefix='attrs',
+    )
+
+    if request.method == 'POST':
+        sale_ok = form.is_valid()
+        attributes_ok = attribute_form.is_valid()
+
+        if sale_ok and attributes_ok:
+            data = {field: form.cleaned_data.get(field) for field in VARIANT_SALE_FIELDS}
+            data['title'] = form.cleaned_data.get('title') or ''
+            data['stock_quantity'] = form.cleaned_data.get('stock_quantity') or 0
+
+            try:
+                saved = save_variant(
+                    product=product,
+                    variant_data=data,
+                    attribute_values=attribute_form.get_values(),
+                    created_by=request.user,
+                    variant_id=variant.pk if variant else None,
+                )
+            except ValidationError as exc:
+                _form_service_errors(form, exc)
+            else:
+                label = saved.title or 'تنوع اصلی'
+                messages.success(
+                    request,
+                    f'تنوع «{label}» ذخیره شد.' if variant else f'تنوع «{label}» به محصول اضافه شد.',
+                )
+                return redirect('staff:product_detail', pk=product.pk)
+
+    return render(request, 'staff_panel/variant_form.html', {
+        'product': product,
+        'variant': variant,
+        'form': form,
+        'attribute_form': attribute_form,
+    })
+
+
+@staff_required
+def product_variant_create(request, pk):
+    return _variant_page(request, _staff_product(pk))
+
+
+@staff_required
+def product_variant_edit(request, pk, variant_id):
+    product = _staff_product(pk)
+    variant = get_object_or_404(
+        ProductVariant.objects.select_related('inventory').prefetch_related('attribute_values'),
+        pk=variant_id,
+        product=product,
+        is_deleted=False,
+    )
+    return _variant_page(request, product, variant)
+
+
+@staff_required
+@require_POST
+def product_variant_action(request, pk, variant_id, action):
+    product = _staff_product(pk)
+
+    try:
+        if action == 'default':
+            set_default_variant(product=product, variant_id=variant_id)
+        elif action in ('activate', 'deactivate'):
+            set_variant_active(product=product, variant_id=variant_id, active=action == 'activate')
+        else:
+            raise Http404
+    except ProductVariant.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, VARIANT_DONE[action])
+
+    return redirect('staff:product_detail', pk=product.pk)
+
+
+# --------------------------------------------------
+# دسته‌ها و ویژگی‌ها
+# --------------------------------------------------
+
+def _int(value, default=0):
+    try:
+        return int(str(value).translate(DIGITS).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _form_errors(form):
+    return ' '.join(str(error) for errors in form.errors.values() for error in errors)
+
+
+def _category_tree():
+    """دسته‌ها به ترتیب درخت (هر زیردسته بعد از دسته‌ی والدش) با عمق هر کدام."""
+
+    categories = list(
+        Category.objects
+        .filter(is_deleted=False)
+        .annotate(
+            attribute_count=Count('category_attributes', distinct=True),
+            product_count=Count('products', filter=Q(products__is_deleted=False), distinct=True),
+        )
+        .order_by('sort_order', 'name')
+    )
+    children = {}
+
+    for category in categories:
+        children.setdefault(category.parent_id, []).append(category)
+
+    tree = []
+
+    def walk(parent_id, depth):
+        for category in children.get(parent_id, []):
+            category.depth = depth
+            category.indent = range(depth)
+            tree.append(category)
+
+            if depth < 8:
+                walk(category.pk, depth + 1)
+
+    walk(None, 0)
+
+    placed = {category.pk for category in tree}
+
+    for category in categories:
+        if category.pk not in placed:
+            category.depth = 0
+            category.indent = range(0)
+            tree.append(category)
+
+    return tree
+
+
+@staff_required
+def catalog(request):
+    return render(request, 'staff_panel/catalog.html', {
+        'categories': _category_tree(),
+        'attributes': (
+            ProductAttribute.objects
+            .annotate(category_count=Count('category_attributes'))
+            .order_by('-is_active', 'name')
+        ),
+        'form': AttributeForm(),
+    })
+
+
+@staff_required
+@require_POST
+def catalog_attribute_create(request):
+    form = AttributeForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(request, _form_errors(form))
+        return redirect('staff:catalog')
+
+    try:
+        attribute = save_attribute(
+            name=form.cleaned_data['name'],
+            data_type=form.cleaned_data['data_type'],
+            is_active=form.cleaned_data['is_active'],
+        )
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, f'ویژگی «{attribute.name}» ساخته شد؛ حالا از فهرست دسته‌ها آن را به دسته‌ی مناسب اضافه کنید.')
+
+    return redirect('staff:catalog')
+
+
+@staff_required
+def catalog_attribute_edit(request, pk):
+    attribute = get_object_or_404(ProductAttribute, pk=pk)
+    links = attribute.category_attributes.select_related('category').order_by('category__name')
+    form = AttributeForm(
+        request.POST or None,
+        initial={'name': attribute.name, 'data_type': attribute.data_type, 'is_active': attribute.is_active},
+        lock_type=links.exists(),
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            save_attribute(
+                name=form.cleaned_data['name'],
+                data_type=form.cleaned_data['data_type'],
+                is_active=form.cleaned_data['is_active'],
+                attribute_id=attribute.pk,
+            )
+        except ValidationError as exc:
+            _form_service_errors(form, exc)
+        else:
+            messages.success(request, 'ویژگی ذخیره شد.')
+            return redirect('staff:catalog')
+
+    return render(request, 'staff_panel/catalog_attribute.html', {
+        'attribute': attribute,
+        'form': form,
+        'links': links,
+    })
+
+
+@staff_required
+def catalog_category(request, pk):
+    category = get_object_or_404(Category.objects.select_related('parent'), pk=pk, is_deleted=False)
+    links = list(
+        category.category_attributes
+        .select_related('attribute')
+        .prefetch_related(
+            Prefetch('options', queryset=AttributeOption.objects.order_by('sort_order', 'id')),
+        )
+        .annotate(
+            product_uses=Count('product_values', distinct=True),
+            variant_uses=Count('variant_values', distinct=True),
+        )
+        .order_by('sort_order', 'id')
+    )
+
+    return render(request, 'staff_panel/catalog_category.html', {
+        'category': category,
+        'links': links,
+        'attach_form': AttachAttributeForm(category=category),
+        'product_count': category.products.filter(is_deleted=False).count(),
+    })
+
+
+@staff_required
+@require_POST
+def catalog_category_attach(request, pk):
+    category = get_object_or_404(Category, pk=pk, is_deleted=False)
+    form = AttachAttributeForm(request.POST, category=category)
+
+    if not form.is_valid():
+        messages.error(request, _form_errors(form))
+        return redirect('staff:catalog_category', pk=pk)
+
+    try:
+        with transaction.atomic():
+            attribute = form.cleaned_data['attribute'] or save_attribute(
+                name=form.cleaned_data['new_name'],
+                data_type=form.cleaned_data['new_type'],
+            )
+            attach_attribute(
+                category=category,
+                attribute=attribute,
+                is_variant=form.cleaned_data['is_variant'],
+                is_required=form.cleaned_data['is_required'],
+            )
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        note = ' حالا گزینه‌هایش را اضافه کنید.' if attribute.data_type == ProductAttribute.DataType.OPTION else ''
+        messages.success(request, f'«{attribute.name}» به دسته‌ی «{category.name}» اضافه شد.{note}')
+
+    return redirect('staff:catalog_category', pk=pk)
+
+
+def _link(pk):
+    return get_object_or_404(CategoryAttribute.objects.select_related('attribute'), pk=pk)
+
+
+@staff_required
+@require_POST
+def catalog_link_update(request, pk):
+    link = _link(pk)
+
+    try:
+        update_link(
+            link_id=link.pk,
+            is_variant=request.POST.get('is_variant') == 'on',
+            is_required=request.POST.get('is_required') == 'on',
+            sort_order=_int(request.POST.get('sort_order'), link.sort_order),
+        )
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, f'تنظیم «{link.attribute.name}» ذخیره شد.')
+
+    return redirect('staff:catalog_category', pk=link.category_id)
+
+
+@staff_required
+@require_POST
+def catalog_link_remove(request, pk):
+    link = _link(pk)
+
+    try:
+        name = remove_link(link_id=link.pk)
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, f'«{name}» از این دسته برداشته شد.')
+
+    return redirect('staff:catalog_category', pk=link.category_id)
+
+
+@staff_required
+@require_POST
+def catalog_option_add(request, pk):
+    link = _link(pk)
+
+    try:
+        created = add_options(link_id=link.pk, text=request.POST.get('values', ''))
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, f'{len(created)} گزینه به «{link.attribute.name}» اضافه شد.')
+
+    return redirect(reverse('staff:catalog_category', args=[link.category_id]) + f'#link-{link.pk}')
+
+
+@staff_required
+@require_POST
+def catalog_option_action(request, pk, action):
+    if action not in OPTION_ACTIONS:
+        raise Http404
+
+    option = get_object_or_404(AttributeOption.objects.select_related('category_attribute'), pk=pk)
+    link = option.category_attribute
+
+    try:
+        done = option_action(option_id=option.pk, action=action, value=request.POST.get('value', ''))
+    except ValidationError as exc:
+        _report(request, exc)
+    else:
+        messages.success(request, f'گزینه‌ی «{option.value}» {done}.')
+
+    return redirect(reverse('staff:catalog_category', args=[link.category_id]) + f'#link-{link.pk}')

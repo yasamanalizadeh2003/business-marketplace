@@ -92,7 +92,10 @@ class ProductAttributeForm(forms.Form):
     """
     فرم پویا برای دریافت ویژگی‌های توصیفی محصول.
     ویژگی‌ها بر اساس دسته‌بندی انتخاب‌شده ساخته می‌شوند.
+    VariantAttributeForm همین فرم است برای ویژگی‌های سازنده‌ی تنوع (مثل رنگ یا اندازه).
     """
+
+    for_variants = False
 
     INPUT_CLASS = (
         'w-full rounded-xl border border-[#ECE6DE] bg-white '
@@ -127,7 +130,7 @@ class ProductAttributeForm(forms.Form):
             CategoryAttribute.objects
             .filter(
                 category=category,
-                is_variant=False,
+                is_variant=self.for_variants,
                 attribute__is_active=True,
             )
             .select_related('attribute')
@@ -135,13 +138,7 @@ class ProductAttributeForm(forms.Form):
             .order_by('sort_order', 'id')
         )
 
-        existing_values = {}
-
-        if product and product.pk:
-            existing_values = {
-                item.category_attribute_id: item
-                for item in product.attribute_values.all()
-            }
+        existing_values = self.existing_values()
 
         for category_attribute in self.category_attributes:
             attribute = category_attribute.attribute
@@ -281,6 +278,37 @@ class ProductAttributeForm(forms.Form):
             values.append(data)
 
         return values
+
+    def existing_values(self):
+        """مقدارهای ذخیره‌شده‌ی قبلی، برای پر کردن فرم ویرایش."""
+
+        if self.product and self.product.pk:
+            return {
+                item.category_attribute_id: item
+                for item in self.product.attribute_values.all()
+            }
+
+        return {}
+
+
+class VariantAttributeForm(ProductAttributeForm):
+    """مقدار ویژگی‌های سازنده‌ی تنوع (مثل رنگ یا اندازه) برای یک تنوع محصول."""
+
+    for_variants = True
+
+    def __init__(self, *args, category=None, variant=None, **kwargs):
+        self.variant = variant
+        super().__init__(*args, category=category, **kwargs)
+
+    def existing_values(self):
+        if self.variant is not None and self.variant.pk:
+            return {
+                item.category_attribute_id: item
+                for item in self.variant.attribute_values.all()
+            }
+
+        return {}
+
 
 class ProductVariantForm(forms.ModelForm):
     """

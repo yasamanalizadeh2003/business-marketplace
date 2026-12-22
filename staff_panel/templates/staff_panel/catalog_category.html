@@ -1,0 +1,135 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}ویژگی‌های {{ category.name }}{% endblock %}
+{% block page_title %}ویژگی‌های «{{ category.name }}»{% endblock %}
+{% block page_subtitle %}{% if category.parent %}زیردسته‌ی {{ category.parent.name }} · {% endif %}{{ product_count|fa }} محصول در این دسته{% endblock %}
+
+{% block panel_content %}
+<a href="{% url 'staff:catalog' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← دسته‌ها و ویژگی‌ها</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  <div class="min-w-0 space-y-4 lg:col-span-2">
+    {% for link in links %}
+      {% with locked=link.product_uses|add:link.variant_uses %}
+      <section id="link-{{ link.pk }}" class="cs-catalog-link rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-lg font-extrabold text-ink">{{ link.attribute.name }}</h2>
+            <p class="mt-2 flex flex-wrap gap-2 text-xs">
+              <span class="rounded-full bg-cream px-2.5 py-1 font-bold text-muted">{{ link.attribute.get_data_type_display }}</span>
+              {% if link.is_variant %}
+                <span class="rounded-full bg-gold-soft px-2.5 py-1 font-bold text-primary">سازنده‌ی تنوع</span>
+              {% else %}
+                <span class="rounded-full bg-cream px-2.5 py-1 font-bold text-muted">ویژگی کل محصول</span>
+              {% endif %}
+              {% if link.is_required %}<span class="rounded-full bg-red-50 px-2.5 py-1 font-bold text-red-700">الزامی</span>{% endif %}
+              {% if not link.attribute.is_active %}<span class="rounded-full bg-amber-50 px-2.5 py-1 font-bold text-amber-700">ویژگی غیرفعال است</span>{% endif %}
+            </p>
+            <p class="mt-2 text-xs text-muted">
+              {% if locked %}برای {{ link.product_uses|fa }} محصول و {{ link.variant_uses|fa }} تنوع ثبت شده است.{% else %}هنوز در محصولی استفاده نشده است.{% endif %}
+            </p>
+          </div>
+
+          {% if not locked %}
+            <form method="post" action="{% url 'staff:catalog_link_remove' link.pk %}"
+                  onsubmit="return confirm('«{{ link.attribute.name }}» از این دسته برداشته شود؟');">
+              {% csrf_token %}
+              <button type="submit" class="text-xs font-bold text-red-600 hover:underline">برداشتن از دسته</button>
+            </form>
+          {% endif %}
+        </div>
+
+        <!-- تنظیم نقش، الزام و ترتیب -->
+        <form method="post" action="{% url 'staff:catalog_link_update' link.pk %}" class="cs-link-settings">
+          {% csrf_token %}
+          <label class="flex cursor-pointer items-center gap-2 text-sm font-bold text-ink">
+            <input type="checkbox" name="is_variant" {% if link.is_variant %}checked{% endif %}{% if locked %} disabled{% endif %}>
+            سازنده‌ی تنوع
+          </label>
+          {% if locked %}<input type="hidden" name="is_variant" value="{% if link.is_variant %}on{% endif %}">{% endif %}
+          <label class="flex cursor-pointer items-center gap-2 text-sm font-bold text-ink">
+            <input type="checkbox" name="is_required" {% if link.is_required %}checked{% endif %}>
+            الزامی
+          </label>
+          <label class="flex items-center gap-2 text-sm font-bold text-ink">
+            ترتیب نمایش
+            <input type="number" name="sort_order" min="0" value="{{ link.sort_order }}" class="cs-mini-input cs-mini-number">
+          </label>
+          <button type="submit" class="rounded-full border border-line bg-white px-4 py-2 text-xs font-bold text-ink transition hover:border-primary hover:text-primary">ذخیره</button>
+          {% if locked %}<p class="cs-link-note">نقش این ویژگی دیگر عوض نمی‌شود، چون برای محصولات مقدار دارد.</p>{% endif %}
+        </form>
+
+        {% if link.attribute.data_type == 'OPTION' %}
+          <div class="mt-4">
+            <h3 class="text-sm font-extrabold text-ink">گزینه‌ها</h3>
+
+            {% if link.options.all %}
+              <ul class="cs-option-list">
+                {% for option in link.options.all %}
+                  <li{% if not option.is_active %} class="is-off"{% endif %}>
+                    <form method="post" action="{% url 'staff:catalog_option_action' option.pk 'rename' %}" class="cs-option-rename">
+                      {% csrf_token %}
+                      <input type="text" name="value" value="{{ option.value }}" maxlength="150" class="cs-mini-input" aria-label="مقدار گزینه">
+                      <button type="submit" class="text-xs font-bold text-primary hover:underline">ذخیره</button>
+                    </form>
+                    {% if not option.is_active %}<span class="rounded-full bg-cream px-2 py-0.5 text-[11px] font-bold text-muted">غیرفعال</span>{% endif %}
+                    <form method="post" action="{% url 'staff:catalog_option_action' option.pk 'toggle' %}">
+                      {% csrf_token %}
+                      <button type="submit" class="text-xs font-bold text-muted hover:text-primary">{% if option.is_active %}غیرفعال کن{% else %}فعال کن{% endif %}</button>
+                    </form>
+                    <form method="post" action="{% url 'staff:catalog_option_action' option.pk 'delete' %}"
+                          onsubmit="return confirm('گزینه‌ی «{{ option.value }}» پاک شود؟');">
+                      {% csrf_token %}
+                      <button type="submit" class="text-xs font-bold text-red-600 hover:underline">حذف</button>
+                    </form>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="mt-2 rounded-2xl bg-amber-50 p-3 text-xs leading-6 text-amber-700">
+                این ویژگی هنوز گزینه‌ای ندارد؛ تا گزینه اضافه نکنید، در فرم محصول چیزی برای انتخاب ندارد.
+              </p>
+            {% endif %}
+
+            <form method="post" action="{% url 'staff:catalog_option_add' link.pk %}" class="mt-3 space-y-2">
+              {% csrf_token %}
+              <label for="options-{{ link.pk }}" class="block text-xs font-bold text-ink">افزودن گزینه</label>
+              <textarea id="options-{{ link.pk }}" name="values" rows="2"
+                        placeholder="هر گزینه در یک خط یا با ویرگول؛ مثلاً: قرمز، آبی، سبز"
+                        class="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-primary"></textarea>
+              <button type="submit" class="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark">افزودن گزینه‌ها</button>
+            </form>
+          </div>
+        {% endif %}
+      </section>
+      {% endwith %}
+    {% empty %}
+      <section class="rounded-3xl border border-dashed border-line bg-white p-8 text-center">
+        <p class="font-bold text-ink">این دسته هنوز ویژگی‌ای ندارد.</p>
+        <p class="mt-2 text-sm leading-7 text-muted">از کادر «افزودن ویژگی»، ویژگی‌هایی مثل وزن، طعم، رنگ یا اندازه را اضافه کنید.</p>
+      </section>
+    {% endfor %}
+  </div>
+
+  <aside class="min-w-0">
+    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+      <h2 class="text-lg font-extrabold text-ink">افزودن ویژگی به این دسته</h2>
+      <form method="post" action="{% url 'staff:catalog_category_attach' category.pk %}" class="mt-4 space-y-4" novalidate>
+        {% csrf_token %}
+        {% include 'staff_panel/partials/field.html' with field=attach_form.attribute %}
+        <p class="cs-or">یا</p>
+        {% include 'staff_panel/partials/field.html' with field=attach_form.new_name %}
+        {% include 'staff_panel/partials/field.html' with field=attach_form.new_type %}
+        <div class="space-y-3 border-t border-line pt-4">
+          {% include 'staff_panel/partials/field.html' with field=attach_form.is_variant %}
+          {% include 'staff_panel/partials/field.html' with field=attach_form.is_required %}
+        </div>
+        <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">افزودن به دسته</button>
+      </form>
+    </section>
+  </aside>
+
+</div>
+{% endblock %}

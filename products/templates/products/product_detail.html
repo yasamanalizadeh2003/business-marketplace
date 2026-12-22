@@ -160,6 +160,12 @@
 
                 {% if variant %}
 
+                    {% if other_variants and variant.title %}
+                        <p class="mb-4 rounded-xl bg-[#FBF6EE] px-3 py-2 text-sm leading-7 text-[#2B2622]">
+                            قیمت و موجودی زیر برای <b>{{ variant.title }}</b> است؛ تنوع‌های دیگر را در کادر بالا ببینید.
+                        </p>
+                    {% endif %}
+
                     <div class="mb-4 flex items-center justify-between">
                         <span class="text-sm text-[#8A817A]">واحد فروش</span>
                         <span class="font-semibold text-[#2B2622]">

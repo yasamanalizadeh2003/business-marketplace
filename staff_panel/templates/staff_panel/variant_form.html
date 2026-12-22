@@ -1,0 +1,89 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}{% if variant %}ویرایش تنوع{% else %}افزودن تنوع{% endif %}{% endblock %}
+{% block page_title %}{% if variant %}ویرایش تنوع «{{ variant.title|default:"تنوع اصلی" }}»{% else %}افزودن تنوع{% endif %}{% endblock %}
+{% block page_subtitle %}{{ product.title }} · {{ product.seller.shop_name|shop }}{% endblock %}
+
+{% block panel_content %}
+<a href="{% url 'staff:product_detail' product.pk %}#variants" class="text-sm font-semibold text-muted transition hover:text-primary">← بازگشت به محصول</a>
+
+<form method="post" class="space-y-6" novalidate data-variant-form>
+  {% csrf_token %}
+  {% include 'partials/form_errors.html' %}
+  {% if attribute_form.errors %}{% include 'partials/form_errors.html' with form=attribute_form %}{% endif %}
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۱. این تنوع چیست؟</h2>
+    <p class="mt-1 text-sm leading-7 text-muted">
+      چیزی که این تنوع را از بقیه‌ی تنوع‌های همین محصول جدا می‌کند؛ مثل اندازه، رنگ یا وزن. دو تنوع با مشخصات یکسان ثبت نمی‌شود.
+    </p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.title wide=True %}
+      {% for field in attribute_form %}
+        {% include 'staff_panel/partials/field.html' with field=field %}
+      {% endfor %}
+    </div>
+    {% if not attribute_form.fields %}
+      <p class="mt-4 rounded-2xl bg-cream p-3 text-xs leading-6 text-muted">
+        دسته‌ی «{{ product.category.name }}» ویژگی سازنده‌ی تنوع ندارد. اگر تنوع‌ها مثلاً در اندازه یا رنگ فرق دارند، در
+        <a href="{% url 'staff:catalog_category' product.category_id %}" class="font-bold text-primary underline">ویژگی‌های همین دسته</a>
+        یک ویژگی «سازنده‌ی تنوع» اضافه کنید؛ وگرنه فقط عنوان بنویسید.
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">۲. قیمت و موجودی</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      {% include 'staff_panel/partials/field.html' with field=form.unit %}
+    </div>
+
+    <div class="cs-sale-block">
+      {% include 'staff_panel/partials/field.html' with field=form.has_stock %}
+      <div class="mt-4 grid gap-4 sm:grid-cols-2" data-show-when="stock">
+        {% include 'staff_panel/partials/field.html' with field=form.stock_price %}
+        {% include 'staff_panel/partials/field.html' with field=form.stock_quantity %}
+      </div>
+    </div>
+
+    <div class="cs-sale-block">
+      {% include 'staff_panel/partials/field.html' with field=form.accepts_preorders %}
+      <div class="mt-4 grid gap-4 sm:grid-cols-2" data-show-when="preorder">
+        {% include 'staff_panel/partials/field.html' with field=form.preorder_pricing_type %}
+        <div data-show-when="fixed">
+          {% include 'staff_panel/partials/field.html' with field=form.preorder_price %}
+        </div>
+        {% include 'staff_panel/partials/field.html' with field=form.preparation_days %}
+        {% include 'staff_panel/partials/field.html' with field=form.daily_preorder_capacity %}
+        {% include 'staff_panel/partials/field.html' with field=form.preorder_min_qty %}
+        {% include 'staff_panel/partials/field.html' with field=form.preorder_max_qty %}
+      </div>
+    </div>
+  </section>
+
+  <button type="submit" class="w-full rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white transition hover:bg-primary-dark">
+    {% if variant %}ذخیره‌ی تنوع{% else %}افزودن تنوع{% endif %}
+  </button>
+</form>
+
+<script>
+  // فقط فیلدهای روش فروشِ روشن نمایش داده می‌شوند
+  (function () {
+    var form = document.querySelector('[data-variant-form]');
+    if (!form) return;
+
+    var stock = form.querySelector('[name="sale-has_stock"]');
+    var preorder = form.querySelector('[name="sale-accepts_preorders"]');
+    var pricing = form.querySelector('[name="sale-preorder_pricing_type"]');
+
+    function sync() {
+      form.querySelectorAll('[data-show-when="stock"]').forEach(function (el) { el.hidden = !stock.checked; });
+      form.querySelectorAll('[data-show-when="preorder"]').forEach(function (el) { el.hidden = !preorder.checked; });
+      form.querySelectorAll('[data-show-when="fixed"]').forEach(function (el) { el.hidden = pricing.value !== 'FIXED'; });
+    }
+
+    [stock, preorder, pricing].forEach(function (el) { if (el) el.addEventListener('change', sync); });
+    sync();
+  })();
+</script>
+{% endblock %}

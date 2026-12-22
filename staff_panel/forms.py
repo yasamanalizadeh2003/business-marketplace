@@ -7,7 +7,8 @@ from django.forms import formset_factory
 
 from cart.models import CartItem
 from locations.models import City
-from products.models import Product, ProductVariant
+from products.forms import ProductVariantForm
+from products.models import Product, ProductAttribute, ProductVariant
 from sellers.models import SellerProfile
 from sellers.models import validate_national_code
 from users.forms import DIGITS
@@ -382,3 +383,116 @@ class StaffOrderForm(AccountFieldsForm):
             self.add_error('payment_reference', 'کد پیگیری یا شماره‌ی تراکنش پرداخت را بنویسید.')
 
         return cleaned
+
+
+
+# --------------------------------------------------
+# ویژگی‌ها و تنوع‌ها
+# --------------------------------------------------
+
+TYPE_HELP = (
+    'متن: هر نوشته‌ای · عدد صحیح و اعشاری: مثل وزن یا ابعاد · بله یا خیر: مثل «بدون شکر» · '
+    'انتخاب از گزینه‌ها: فهرست ثابت، مثل رنگ‌ها یا اندازه‌ها.'
+)
+
+
+class AttributeForm(forms.Form):
+    name = forms.CharField(
+        label='نام ویژگی',
+        max_length=100,
+        widget=forms.TextInput(attrs={'placeholder': 'مثلاً رنگ، اندازه، وزن یا طعم'}),
+        error_messages={'required': 'نام ویژگی را بنویسید.'},
+    )
+    data_type = forms.ChoiceField(
+        label='نوع مقدار',
+        choices=ProductAttribute.DataType.choices,
+        help_text=TYPE_HELP,
+    )
+    is_active = forms.BooleanField(
+        label='فعال (در فرم محصولات و صفحه‌ی محصول نمایش داده شود)',
+        required=False,
+        initial=True,
+    )
+
+    def __init__(self, *args, lock_type=False, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if lock_type:
+            self.fields['data_type'].disabled = True
+            self.fields['data_type'].help_text = 'این ویژگی به دسته‌بندی وصل است و نوعش عوض نمی‌شود.'
+
+        _styled(self)
+
+
+class AttachAttributeForm(forms.Form):
+    """افزودن یک ویژگی موجود، یا ساخت ویژگی تازه، به یک دسته."""
+
+    attribute = forms.ModelChoiceField(
+        label='ویژگی موجود',
+        queryset=ProductAttribute.objects.none(),
+        required=False,
+        empty_label='انتخاب از ویژگی‌های تعریف‌شده',
+    )
+    new_name = forms.CharField(
+        label='یا ویژگی تازه',
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'نام ویژگی تازه'}),
+    )
+    new_type = forms.ChoiceField(
+        label='نوع ویژگی تازه',
+        choices=[('', 'نوع مقدار')] + list(ProductAttribute.DataType.choices),
+        required=False,
+    )
+    is_variant = forms.BooleanField(
+        label='سازنده‌ی تنوع است',
+        required=False,
+        help_text='مثل رنگ یا اندازه: برای هر تنوع محصول جدا ثبت می‌شود. بقیه‌ی ویژگی‌ها یک بار برای کل محصول پر می‌شوند.',
+    )
+    is_required = forms.BooleanField(label='پر کردنش الزامی است', required=False)
+
+    def __init__(self, *args, category, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['attribute'].queryset = (
+            ProductAttribute.objects
+            .exclude(category_attributes__category=category)
+            .order_by('name')
+        )
+        self.fields['attribute'].label_from_instance = (
+            lambda item: f'{item.name} ({item.get_data_type_display()}){"" if item.is_active else " · غیرفعال"}'
+        )
+        _styled(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        attribute = cleaned.get('attribute')
+        new_name = ' '.join((cleaned.get('new_name') or '').split())
+
+        if attribute and new_name:
+            raise ValidationError('یا یک ویژگی موجود انتخاب کنید یا نام ویژگی تازه را بنویسید، نه هر دو.')
+
+        if not attribute and not new_name:
+            raise ValidationError('یک ویژگی موجود انتخاب کنید یا نام ویژگی تازه را بنویسید.')
+
+        if new_name and not cleaned.get('new_type'):
+            self.add_error('new_type', 'نوع ویژگی تازه را انتخاب کنید.')
+
+        cleaned['new_name'] = new_name
+        return cleaned
+
+
+class StaffVariantForm(ProductVariantForm):
+    """تنظیمات فروش یک تنوع به‌اضافه‌ی عنوانش؛ برای افزودن و ویرایش تنوع در پنل مدیریت."""
+
+    class Meta(ProductVariantForm.Meta):
+        fields = ['title', *ProductVariantForm.Meta.fields]
+        labels = {**ProductVariantForm.Meta.labels, 'title': 'عنوان تنوع'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        title = self.fields['title']
+        title.required = False
+        title.widget.attrs['placeholder'] = 'مثلاً «یک کیلویی» یا «قرمز، سایز ۳۸»'
+        title.help_text = 'اگر خالی بماند، از ویژگی‌های همین تنوع ساخته می‌شود.'
+        self.fields['stock_quantity'].help_text = 'کل موجودی انبار؛ تغییرش در تاریخچه‌ی موجودی ثبت می‌شود.'
+        _styled(self)

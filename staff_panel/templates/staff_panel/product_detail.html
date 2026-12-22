@@ -55,41 +55,104 @@
       {% endif %}
     </section>
 
-    <!-- فروش -->
-    <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
-      <h2 class="text-lg font-extrabold text-ink">روش فروش و قیمت</h2>
-      {% if variant %}
-        <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-          <div><dt class="text-muted">واحد فروش</dt><dd class="mt-1 font-bold text-ink">{{ variant.get_unit_display }}</dd></div>
-          <div>
-            <dt class="text-muted">بسته‌بندی هدیه</dt>
-            <dd class="mt-1 font-bold text-ink">
-              {% if product.supports_gift_packaging %}دارد{% if product.gift_packaging_fee %} · {{ product.gift_packaging_fee|price }} تومان{% else %} · رایگان{% endif %}{% else %}ندارد{% endif %}
-            </dd>
-          </div>
-          {% if variant.has_stock %}
-            <div><dt class="text-muted">قیمت موجودی آماده</dt><dd class="mt-1 font-bold text-ink">{{ variant.stock_price|price }} تومان</dd></div>
-            <div><dt class="text-muted">موجودی قابل فروش</dt><dd class="mt-1 font-bold text-ink">{{ variant.inventory.available_quantity|default:0 }} {{ variant.get_unit_display }}</dd></div>
-          {% endif %}
-          {% if variant.accepts_preorders %}
-            <div>
-              <dt class="text-muted">سفارش سفارشی</dt>
-              <dd class="mt-1 font-bold text-ink">
-                {% if variant.preorder_price %}{{ variant.preorder_price|price }} تومان{% else %}{{ variant.get_preorder_pricing_type_display|default:"—" }}{% endif %}
-              </dd>
-            </div>
-            <div><dt class="text-muted">آماده‌سازی و ظرفیت</dt><dd class="mt-1 font-bold text-ink">{{ variant.preparation_days|default:"—" }} روز · روزی {{ variant.daily_preorder_capacity|default:"—" }} {{ variant.get_unit_display }}</dd></div>
-            {% if variant.preorder_min_qty or variant.preorder_max_qty %}
-              <div><dt class="text-muted">محدوده‌ی تعداد سفارش</dt><dd class="mt-1 font-bold text-ink">{{ variant.preorder_min_qty|default:"بدون حداقل" }} تا {{ variant.preorder_max_qty|default:"بدون حداکثر" }}</dd></div>
-            {% endif %}
-          {% endif %}
-          {% if not variant.has_stock and not variant.accepts_preorders %}
-            <div class="sm:col-span-2"><dd class="text-red-600">هیچ روش فروشی فعال نیست.</dd></div>
-          {% endif %}
-        </dl>
-      {% else %}
-        <p class="mt-3 text-sm text-red-600">این محصول تنوع فعال ندارد.</p>
+    <!-- تنوع‌ها و فروش -->
+    <section id="variants" class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-extrabold text-ink">تنوع‌ها و فروش</h2>
+        <a href="{% url 'staff:product_variant_create' product.pk %}"
+           class="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark">+ افزودن تنوع</a>
+      </div>
+      <p class="mt-2 text-sm leading-7 text-muted">
+        هر تنوع قیمت و موجودی جدا دارد؛ مثل اندازه‌ها یا رنگ‌های یک محصول. قیمت تنوع اصلی در کارت محصول نمایش داده می‌شود.
+      </p>
+      <p class="mt-1 text-xs text-muted">
+        بسته‌بندی هدیه: {% if product.supports_gift_packaging %}دارد{% if product.gift_packaging_fee %} · {{ product.gift_packaging_fee|price }} تومان{% else %} · رایگان{% endif %}{% else %}ندارد{% endif %}
+      </p>
+
+      {% if unlabeled_default %}
+        <p class="mt-3 rounded-2xl bg-amber-50 p-3 text-xs leading-6 text-amber-700">
+          تنوع اصلی عنوان یا ویژگی ندارد؛ آن را ویرایش کنید تا خریدار تنوع‌ها را از هم تشخیص دهد.
+        </p>
       {% endif %}
+
+      <div class="mt-4 space-y-3">
+        {% for item in variants %}
+          <article class="rounded-2xl border border-line p-4{% if not item.is_active %} bg-cream{% endif %}">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-extrabold text-ink">
+                  {{ item.title|default:"تنوع اصلی" }}
+                  {% if item.is_default %}<span class="mr-1 rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-primary">اصلی</span>{% endif %}
+                  {% if not item.is_active %}<span class="mr-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">غیرفعال</span>{% endif %}
+                </p>
+                {% if item.attribute_values.all %}
+                  <p class="mt-1 text-xs leading-6 text-muted">
+                    {% for value in item.attribute_values.all %}{{ value.category_attribute.attribute.name }}: {{ value.display_value }}{% if not forloop.last %} · {% endif %}{% endfor %}
+                  </p>
+                {% endif %}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="{% url 'staff:product_variant_edit' product.pk item.pk %}"
+                   class="rounded-full border border-line px-3 py-1.5 text-xs font-bold text-ink transition hover:border-primary hover:text-primary">ویرایش</a>
+                {% if not item.is_default and item.is_active %}
+                  <form method="post" action="{% url 'staff:product_variant_action' product.pk item.pk 'default' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="rounded-full border border-line px-3 py-1.5 text-xs font-bold text-ink transition hover:border-primary hover:text-primary">تنوع اصلی شود</button>
+                  </form>
+                {% endif %}
+                {% if not item.is_default %}
+                  {% if item.is_active %}
+                    <form method="post" action="{% url 'staff:product_variant_action' product.pk item.pk 'deactivate' %}"
+                          onsubmit="return confirm('این تنوع غیرفعال شود؟ دیگر به خریداران نمایش داده نمی‌شود.');">
+                      {% csrf_token %}
+                      <button type="submit" class="rounded-full border border-line px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-50">غیرفعال کردن</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{% url 'staff:product_variant_action' product.pk item.pk 'activate' %}">
+                      {% csrf_token %}
+                      <button type="submit" class="rounded-full border border-line px-3 py-1.5 text-xs font-bold text-primary transition hover:border-primary">فعال کردن</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </div>
+
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt class="text-muted">واحد فروش</dt><dd class="mt-1 font-bold text-ink">{{ item.get_unit_display }}</dd></div>
+              {% if item.has_stock %}
+                <div>
+                  <dt class="text-muted">موجودی آماده</dt>
+                  <dd class="mt-1 font-bold text-ink">{{ item.stock_price|price }} تومان · {{ item.ready_quantity }} {{ item.get_unit_display }} قابل فروش</dd>
+                </div>
+              {% endif %}
+              {% if item.accepts_preorders %}
+                <div>
+                  <dt class="text-muted">سفارش سفارشی</dt>
+                  <dd class="mt-1 font-bold text-ink">
+                    {% if item.preorder_price %}{{ item.preorder_price|price }} تومان{% else %}{{ item.get_preorder_pricing_type_display|default:"—" }}{% endif %}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-muted">آماده‌سازی و ظرفیت</dt>
+                  <dd class="mt-1 font-bold text-ink">{{ item.preparation_days|default:"—" }} روز · روزی {{ item.daily_preorder_capacity|default:"—" }} {{ item.get_unit_display }}</dd>
+                </div>
+                {% if item.preorder_min_qty or item.preorder_max_qty %}
+                  <div>
+                    <dt class="text-muted">محدوده‌ی تعداد سفارش</dt>
+                    <dd class="mt-1 font-bold text-ink">{{ item.preorder_min_qty|default:"بدون حداقل" }} تا {{ item.preorder_max_qty|default:"بدون حداکثر" }}</dd>
+                  </div>
+                {% endif %}
+              {% endif %}
+              {% if not item.has_stock and not item.accepts_preorders %}
+                <div class="sm:col-span-2"><dd class="text-red-600">هیچ روش فروشی فعال نیست.</dd></div>
+              {% endif %}
+            </dl>
+          </article>
+        {% empty %}
+          <p class="text-sm text-red-600">این محصول هنوز تنوعی ندارد.</p>
+        {% endfor %}
+      </div>
     </section>
   </div>
 
