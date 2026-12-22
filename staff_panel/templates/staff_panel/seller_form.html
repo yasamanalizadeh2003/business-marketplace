@@ -5,7 +5,7 @@
 {% block page_subtitle %}فروشگاهی که اینجا ثبت می‌کنید، همان لحظه تأییدشده است و به فروشنده خبر داده می‌شود.{% endblock %}
 
 {% block panel_content %}
-<a href="{% url 'staff:sellers' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← فروشندگان</a>
+<a href="{% url 'staff:sellers' %}" class="cs-panel-back text-sm font-semibold text-muted transition hover:text-primary">← فروشندگان</a>
 
 <form method="post" enctype="multipart/form-data" class="space-y-6" novalidate>
   {% csrf_token %}

@@ -1,0 +1,7 @@
+{# یک وضعیت در صفحه‌ی آمار؛ لینک به فهرست همان سفارش‌ها در همان بازه‌ی زمانی #}
+<a href="{% url 'staff:orders' %}?state={{ item.key }}{% if range_key != 'all' %}&amp;range={{ range_key }}{% endif %}"
+   class="cs-state-tile{% if not item.count %} is-zero{% endif %}">
+  <span class="cs-state-name"><i class="cs-swatch cs-tone-{{ item.group }}"></i>{{ item.label }}</span>
+  <span class="cs-state-count"><b>{{ item.count|fa_count }}</b>{% if item.count %} <small>{{ item.share }}</small>{% endif %}</span>
+  <span class="cs-state-hint">{{ item.hint }}</span>
+</a>

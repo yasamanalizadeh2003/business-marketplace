@@ -5,7 +5,7 @@
 {% block page_subtitle %}{{ product.title }} · {{ product.seller.shop_name|shop }}{% endblock %}
 
 {% block panel_content %}
-<a href="{% url 'staff:product_detail' product.pk %}#variants" class="text-sm font-semibold text-muted transition hover:text-primary">← بازگشت به محصول</a>
+<a href="{% url 'staff:product_detail' product.pk %}#variants" class="cs-panel-back text-sm font-semibold text-muted transition hover:text-primary">← بازگشت به محصول</a>
 
 <form method="post" class="space-y-6" novalidate data-variant-form>
   {% csrf_token %}

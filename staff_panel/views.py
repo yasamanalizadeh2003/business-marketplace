@@ -63,6 +63,16 @@ from staff_panel.forms import (
     StaffSellerForm,
     StaffVariantForm,
 )
+from staff_panel.order_stats import (
+    GROUPS,
+    RANGE_LABELS,
+    RANGES,
+    STATE_LABELS,
+    STATES,
+    in_range,
+    order_stats,
+    with_state,
+)
 from users.forms import DIGITS
 from staff_panel.services import (
     PRODUCT_ACTIONS,
@@ -84,19 +94,23 @@ PER_PAGE = 20
 # ابزارهای مشترک
 # --------------------------------------------------
 
-def _tabs(request, choices, counts, default):
-    """زبانه‌های وضعیت؛ choices = [(کلید، عنوان)] و کلید 'all' یعنی همه."""
+def _tabs(request, choices, counts, default, keep=()):
+    """
+    زبانه‌های وضعیت؛ choices = [(کلید، عنوان)] و کلید 'all' یعنی همه.
+    keep: فیلترهای دیگری که با عوض شدن زبانه باید بمانند (q همیشه می‌ماند).
+    """
 
     current = request.GET.get('status') or default
 
     if current not in {key for key, _ in choices}:
         current = default
 
-    q = request.GET.get('q', '').strip()
+    kept = {name: request.GET.get(name, '').strip() for name in ('q', *keep)}
+    kept = {name: value for name, value in kept.items() if value}
     tabs = []
 
     for key, label in choices:
-        params = urlencode({'status': key, 'q': q} if q else {'status': key})
+        params = urlencode({'status': key, **kept})
         tabs.append({
             'key': key,
             'label': label,
@@ -388,11 +402,32 @@ ORDER_TABS = [
 ]
 
 
+def _choice(request, name, allowed, default=''):
+    value = request.GET.get(name, default)
+    return value if value in allowed else default
+
+
 @staff_required
 def orders(request):
-    base = Order.objects.all()
-    status, tabs = _tabs(request, ORDER_TABS, _counts(base, 'payment_status'), 'PAID')
     q = request.GET.get('q', '').strip().lstrip('#')
+    state = _choice(request, 'state', STATE_LABELS)
+    range_key = _choice(request, 'range', RANGE_LABELS, 'all')
+    filtered = bool(q or state or range_key != 'all')
+
+    base = with_state(in_range(Order.objects.all(), range_key))
+
+    if state:
+        base = base.filter(state=state)
+
+    # با جست‌وجو یا فیلتر، همه‌ی سفارش‌ها دیده می‌شوند؛ وگرنه مثلاً «منقضی شده» در
+    # زبانه‌ی «پرداخت‌شده» همیشه خالی است.
+    status, tabs = _tabs(
+        request,
+        ORDER_TABS,
+        _counts(base, 'payment_status'),
+        'all' if filtered else 'PAID',
+        keep=('state', 'range'),
+    )
 
     queryset = base.select_related('user').annotate(sellers_count=Count('seller_orders', distinct=True))
 
@@ -417,7 +452,28 @@ def orders(request):
         'tabs': tabs,
         'status': status,
         'q': q,
+        'state': state,
+        'states': [(key, label) for key, label, _, _ in STATES],
+        'range_key': range_key,
+        'ranges': RANGES,
+        'filtered': filtered,
         'keep_query': _keep_query(request),
+    })
+
+
+@staff_required
+def order_statistics(request):
+    range_key = _choice(request, 'range', RANGE_LABELS, 'all')
+
+    return render(request, 'staff_panel/order_stats.html', {
+        'stats': order_stats(range_key),
+        'groups': GROUPS,
+        'range_key': range_key,
+        'range_label': RANGE_LABELS[range_key],
+        'tabs': [
+            {'label': label, 'query': f'range={key}', 'active': key == range_key}
+            for key, label in RANGES
+        ],
     })
 
 

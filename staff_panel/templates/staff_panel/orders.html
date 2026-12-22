@@ -1,5 +1,5 @@
 {% extends "staff_panel/base.html" %}
-{% load price_tags jalali %}
+{% load price_tags jalali staff_tags %}
 
 {% block head_title %}سفارش‌ها{% endblock %}
 {% block page_title %}سفارش‌ها{% endblock %}
@@ -11,7 +11,7 @@
 {% include "staff_panel/partials/add_button.html" with url=add_url label="ثبت سفارش" hint="سفارش تلفنی یا حضوری را برای مشتری ثبت کنید." %}
 
 {% include "staff_panel/partials/tabs.html" %}
-{% include "staff_panel/partials/search.html" with placeholder="شماره سفارش، موبایل یا نام خریدار، نام فروشگاه" %}
+{% include "staff_panel/partials/order_filters.html" %}
 
 <div class="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
   {% if orders %}
@@ -41,7 +41,7 @@
               <td class="px-4 py-3 text-muted">{{ order.sellers_count }}</td>
               <td class="px-4 py-3 font-bold text-primary">{{ order.total_price|price }} <span class="text-xs font-normal text-muted">تومان</span></td>
               <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.payment_status text=order.get_payment_status_display %}</td>
-              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.status text=order.get_status_display %}</td>
+              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.state text=order.state|order_state %}</td>
             </tr>
           {% endfor %}
         </tbody>

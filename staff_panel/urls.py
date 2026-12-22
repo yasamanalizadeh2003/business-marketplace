@@ -36,6 +36,7 @@ urlpatterns = [
     path('catalog/options/<int:pk>/<slug:action>/', views.catalog_option_action, name='catalog_option_action'),
 
     path('orders/', views.orders, name='orders'),
+    path('orders/stats/', views.order_statistics, name='order_stats'),
     path('orders/new/', views.order_create, name='order_create'),
     path('orders/<int:pk>/', views.order_detail, name='order_detail'),
 

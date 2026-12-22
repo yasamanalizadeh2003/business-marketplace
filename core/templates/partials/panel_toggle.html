@@ -1,0 +1,11 @@
+{% comment %}
+دکمه‌ی باز و بسته کردن منوی کناری پنل‌ها (core/panel_menu.js).
+news: اگر چیزی در منو منتظر کاربر است، نقطه‌ای روی دکمه می‌آید تا با منوی بسته هم دیده شود.
+{% endcomment %}
+<button type="button" class="cs-panel-toggle" data-panel-toggle aria-controls="panel-menu"
+        aria-expanded="{% if request.COOKIES.cs_panel_menu == 'closed' %}false{% else %}true{% endif %}">
+  <svg class="cs-panel-icon-menu" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+  <svg class="cs-panel-icon-close" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 5l7 7-7 7m6-14l7 7-7 7"/></svg>
+  <span class="cs-panel-toggle-text">منوی پنل</span>
+  {% if news %}<span class="cs-panel-dot" aria-hidden="true"></span>{% endif %}
+</button>

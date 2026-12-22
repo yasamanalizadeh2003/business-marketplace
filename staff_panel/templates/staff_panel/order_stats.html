@@ -1,0 +1,155 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}آمار سفارش‌ها{% endblock %}
+{% block page_title %}آمار سفارش‌ها{% endblock %}
+{% block page_subtitle %}هر سفارش یک بار و با وضعیت همین لحظه‌اش شمرده می‌شود. روی هر وضعیت بزنید تا فهرستش باز شود.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/tabs.html" %}
+
+<!-- کل سفارش‌ها -->
+<section class="cs-stat-hero">
+  <div>
+    <p class="text-sm font-bold text-ink">{% if range_key == 'all' %}کل سفارش‌های ثبت‌شده{% else %}سفارش‌های ثبت‌شده در {{ range_label }}{% endif %}</p>
+    <p class="cs-stat-total">{{ stats.total|fa_count }}</p>
+    <p class="text-xs text-muted">امروز: {{ stats.today|fa_count }} سفارش</p>
+  </div>
+
+  <div class="min-w-0">
+    <div class="cs-split-bar{% if not stats.total %} is-empty{% endif %}" aria-hidden="true">
+      {% for group in stats.groups %}{% if group.count %}<span class="cs-tone-{{ group.key }}" style="flex-grow: {{ group.count|stringformat:'d' }}"></span>{% endif %}{% endfor %}
+    </div>
+    <dl class="cs-split-list">
+      {% for group in stats.groups %}
+        <div>
+          <dt><i class="cs-swatch cs-tone-{{ group.key }}"></i>{{ group.label }}</dt>
+          <dd><b>{{ group.count|fa_count }}</b> <span>{{ group.share }}</span></dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+
+<!-- تعداد هر وضعیت -->
+<section>
+  <h2 class="mb-3 text-lg font-extrabold text-ink">در جریان</h2>
+  <div class="cs-state-grid is-five">
+    {% for item in stats.active_states %}{% include "staff_panel/partials/state_tile.html" %}{% endfor %}
+  </div>
+</section>
+
+<section>
+  <h2 class="mb-3 text-lg font-extrabold text-ink">تمام‌شده</h2>
+  <div class="cs-state-grid is-four">
+    {% for item in stats.done_states %}{% include "staff_panel/partials/state_tile.html" %}{% endfor %}
+  </div>
+</section>
+
+<!-- نمودارها -->
+{% if stats.trend %}
+  {% with trend=stats.trend %}
+    <section class="cs-chart-card" aria-labelledby="trend-title">
+      <div class="cs-chart-top">
+        <div class="min-w-0">
+          <h2 id="trend-title" class="text-lg font-extrabold text-ink">سفارش‌های ثبت‌شده در هر {{ trend.unit }}</h2>
+          <p class="mt-1 text-xs leading-6 text-muted">بلندی هر ستون، تعداد سفارش‌های همان {{ trend.unit }} است و رنگ‌ها وضعیت فعلی آن‌ها را نشان می‌دهند.</p>
+        </div>
+        {% include "staff_panel/partials/chart_legend.html" %}
+      </div>
+
+      <div class="cs-trend" data-chart="columns" tabindex="0" role="group"
+           aria-label="نمودار ستونی سفارش‌های ثبت‌شده در هر {{ trend.unit }}. با کلیدهای چپ و راست بین ستون‌ها حرکت کنید.">
+        <div class="cs-trend-axis" aria-hidden="true">
+          {% for tick in trend.ticks %}<span>{{ tick.value|fa_count }}</span>{% endfor %}
+        </div>
+        <div class="cs-trend-plot">
+          {% for tick in trend.ticks %}{% if tick.value %}<i class="cs-trend-line" style="bottom: {{ tick.at }}%"></i>{% endif %}{% endfor %}
+          {% for column in trend.columns %}
+            <div class="cs-trend-col" data-mark>
+              <div class="cs-trend-stack" style="height: {{ column.height }}%">
+                {% for part in column.parts %}{% if part.count %}<span class="cs-tone-{{ part.key }}" style="flex-grow: {{ part.count|stringformat:'d' }}"></span>{% endif %}{% endfor %}
+              </div>
+              {% if column.labelled %}<span class="cs-trend-label{% if column.minor %} is-minor{% endif %}" aria-hidden="true">{{ column.short }}</span>{% endif %}
+              <template>
+                <p class="cs-tip-title">{{ column.title }}</p>
+                <p class="cs-tip-main"><b>{{ column.total|fa_count }}</b> سفارش ثبت شده</p>
+                {% for part in column.parts %}{% if part.count %}<p><i class="cs-key cs-tone-{{ part.key }}"></i><b>{{ part.count|fa_count }}</b> {{ part.label }}</p>{% endif %}{% endfor %}
+              </template>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="cs-chart-tip" data-tip role="status" hidden></div>
+      </div>
+
+      <details class="cs-chart-table">
+        <summary>نمایش همین عددها در جدول</summary>
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{{ trend.unit }}</th>
+                <th scope="col">ثبت‌شده</th>
+                {% for key, label in groups %}<th scope="col">{{ label }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for column in trend.columns reversed %}
+                <tr>
+                  <th scope="row">{{ column.title }}</th>
+                  <td><b>{{ column.total|fa_count }}</b></td>
+                  {% for part in column.parts %}<td>{{ part.count|fa_count }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="cs-chart-card" aria-labelledby="bars-title">
+      <div class="cs-chart-top">
+        <h2 id="bars-title" class="text-lg font-extrabold text-ink">سفارش‌ها به تفکیک وضعیت</h2>
+        {% include "staff_panel/partials/chart_legend.html" %}
+      </div>
+
+      <div class="cs-bars" data-chart="bars">
+        {% for item in stats.states %}
+          <a href="{% url 'staff:orders' %}?state={{ item.key }}{% if range_key != 'all' %}&amp;range={{ range_key }}{% endif %}" class="cs-bar-row" data-mark>
+            <span class="cs-bar-name">{{ item.label }}</span>
+            <span class="cs-bar-track">
+              <span class="cs-bar cs-tone-{{ item.group }}" style="--size: {{ item.width }}"></span>
+              <b>{{ item.count|fa_count }}</b>
+            </span>
+            <template>
+              <p class="cs-tip-main"><b>{{ item.count|fa_count }}</b> سفارش، {{ item.share }} از کل</p>
+              <p><i class="cs-key cs-tone-{{ item.group }}"></i>{{ item.label }}: {{ item.hint }}</p>
+            </template>
+          </a>
+        {% endfor %}
+        <div class="cs-chart-tip" data-tip hidden></div>
+      </div>
+    </section>
+  {% endwith %}
+{% else %}
+  <section class="rounded-3xl border border-dashed border-line bg-white p-8 text-center">
+    <p class="font-bold text-ink">{% if range_key == 'all' %}هنوز سفارشی ثبت نشده است.{% else %}در {{ range_label }} سفارشی ثبت نشده است.{% endif %}</p>
+    <p class="mt-2 text-sm leading-7 text-muted">با ثبت اولین سفارش، نمودارها همین‌جا نمایش داده می‌شوند.</p>
+  </section>
+{% endif %}
+
+<!-- درخواست‌های سفارش اختصاصی -->
+{% if stats.custom_requests %}
+  <section class="cs-chart-card">
+    <h2 class="text-lg font-extrabold text-ink">درخواست‌های سفارش اختصاصی: {{ stats.custom_requests.total|fa_count }}</h2>
+    <p class="mt-1 text-xs leading-6 text-muted">درخواست تا وقتی فروشنده نپذیرد سفارش نیست و در عددهای بالا نمی‌آید؛ بعد از پذیرش، سفارشش آن‌جا هم شمرده می‌شود.</p>
+    <dl class="cs-request-list">
+      {% for row in stats.custom_requests.rows %}
+        <div{% if not row.count %} class="is-zero"{% endif %}><dt>{{ row.label }}</dt><dd>{{ row.count|fa_count }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+{% endif %}
+
+<script src="{% asset 'core/chart_tips.js' %}" defer></script>
+{% endblock %}

@@ -3,6 +3,7 @@
 
 - «shop»: نام فروشگاه با پیشوند «فروشگاه»
 - «fa»: عدد با رقم فارسی (مثلاً 24 → ۲۴)
+- «fa_count»: تعداد با رقم فارسی و جداکننده‌ی هزارگان (1284 → ۱٬۲۸۴)
 - «asset»: آدرس CSS و JS خود چارسو که بعد از هر به‌روزرسانی، مرورگر نسخه‌ی تازه‌اش را می‌گیرد
 """
 
@@ -30,6 +31,11 @@ def fa(value):
     if value is None:
         return ''
     return str(value).translate(FA_DIGITS)
+
+
+@register.filter(name='fa_count')
+def fa_count(value):
+    return f'{int(value or 0):,}'.replace(',', '٬').translate(FA_DIGITS)
 
 
 @register.simple_tag(name='asset')

@@ -1854,3 +1854,552 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
   border-top: 1px solid var(--cs-line);
   padding-top: 1.25rem;
 }
+
+/* ==========================================================
+   پنل‌ها (مدیریت، فروشنده، خریدار): منوی کناری کشویی
+   دسکتاپ: با دکمه جمع می‌شود و محتوا تمام عرض را می‌گیرد.
+   موبایل: از سمت راست روی صفحه باز می‌شود. (رفتار در core/panel_menu.js)
+   ========================================================== */
+
+.cs-panel-page { overflow-x: clip; }
+
+.cs-panel {
+  --cs-panel-top: 6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* نوار «فروشنده شوید» بالای سایت، سرصفحه را بلندتر می‌کند */
+.cs-panel.has-topbar { --cs-panel-top: 7.75rem; }
+
+.cs-panel-menu {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--cs-sand) transparent;
+  scrollbar-width: thin;
+}
+
+.cs-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.85rem 1rem;
+  position: relative;
+}
+
+/* لینک «← همه سفارش‌ها» زیر عنوان صفحه‌های جزئیات */
+.cs-panel-back { display: block; margin-block: -0.5rem 1rem; width: fit-content; }
+
+/* ---- دکمه‌ی باز و بسته کردن ---- */
+
+.cs-panel-toggle {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 0.9rem;
+  color: var(--cs-ink);
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  gap: 0.5rem;
+  height: 2.75rem;
+  justify-content: center;
+  padding: 0 0.95rem;
+  position: relative;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.cs-panel-toggle:hover { border-color: var(--cs-primary); color: var(--cs-primary); }
+
+.cs-panel-toggle:focus-visible,
+.cs-panel-close:focus-visible {
+  outline: 2px solid var(--cs-gold);
+  outline-offset: 2px;
+}
+
+.is-hero .cs-panel-toggle {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.is-hero .cs-panel-toggle:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: var(--cs-gold);
+  color: var(--cs-gold);
+}
+
+.cs-panel-icon-close { display: none; }
+
+/* چیزی در منوی بسته منتظر کاربر است */
+.cs-panel-dot {
+  background: var(--cs-gold);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  height: 0.85rem;
+  position: absolute;
+  left: -0.25rem;
+  top: -0.25rem;
+  width: 0.85rem;
+}
+
+.is-hero .cs-panel-dot { border-color: var(--cs-primary); }
+
+.cs-panel-close {
+  border-radius: 999px;
+  color: var(--cs-muted);
+  flex-shrink: 0;
+  font-weight: 800;
+  height: 2.5rem;
+  margin-right: auto;
+  width: 2.5rem;
+}
+
+.cs-panel-close:hover { background: var(--cs-cream); color: var(--cs-primary); }
+
+/* ---- موبایل و تبلت: منو روی صفحه ---- */
+
+@media (max-width: 1023.98px) {
+  .cs-panel-menu {
+    border-radius: 1.5rem 0 0 1.5rem;
+    border-width: 0 0 0 1px;
+    bottom: 0;
+    box-shadow: 0 0 40px rgba(43, 38, 34, 0.25);
+    padding: 1.25rem;
+    position: fixed;
+    right: 0;
+    top: 0;
+    transform: translateX(100%);
+    transition: transform 0.26s ease, visibility 0s linear 0.26s;
+    visibility: hidden;
+    width: min(19rem, 86vw);
+    z-index: 70;
+  }
+
+  .cs-panel.is-open .cs-panel-menu {
+    transform: none;
+    transition: transform 0.26s ease;
+    visibility: visible;
+  }
+
+  .cs-panel-backdrop {
+    background: rgba(43, 38, 34, 0.45);
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    position: fixed;
+    transition: opacity 0.26s ease;
+    z-index: 65;
+  }
+
+  .cs-panel.is-open .cs-panel-backdrop { opacity: 1; pointer-events: auto; }
+}
+
+@media (max-width: 639.98px) {
+  .cs-panel-head > div { flex-basis: 100%; }
+}
+
+/* ---- دسکتاپ: منو کنار محتوا جمع و باز می‌شود ---- */
+
+@media (min-width: 1024px) {
+  .cs-panel {
+    column-gap: 1.5rem;
+    grid-template-columns: 17.5rem minmax(0, 1fr);
+    transition: grid-template-columns 0.28s ease, column-gap 0.28s ease;
+  }
+
+  .cs-panel-menu {
+    align-self: start;
+    border-radius: 1.5rem;
+    box-shadow: 0 1px 3px rgba(43, 38, 34, 0.1);
+    max-height: calc(100vh - var(--cs-panel-top) - 2.5rem);
+    padding: 1.25rem;
+    position: sticky;
+    top: var(--cs-panel-top);
+    transition: transform 0.28s ease, opacity 0.2s ease;
+    width: 17.5rem;
+  }
+
+  .cs-panel[data-menu='closed'] {
+    column-gap: 0;
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .cs-panel[data-menu='closed'] .cs-panel-menu {
+    opacity: 0;
+    transform: translateX(calc(100% + 1.5rem));
+    transition: transform 0.28s ease, opacity 0.2s ease, visibility 0s linear 0.28s;
+    visibility: hidden;
+  }
+
+  .cs-panel-backdrop,
+  .cs-panel-close,
+  .cs-panel-toggle-text { display: none; }
+
+  .cs-panel-head { flex-wrap: nowrap; }
+  .cs-panel-toggle { padding: 0; width: 2.75rem; }
+
+  .cs-panel:not([data-menu='closed']) .cs-panel-icon-menu,
+  .cs-panel:not([data-menu='closed']) .cs-panel-dot { display: none; }
+  .cs-panel:not([data-menu='closed']) .cs-panel-icon-close { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-panel,
+  .cs-panel-menu,
+  .cs-panel-backdrop { transition: none !important; }
+}
+
+/* ==========================================================
+   پنل مدیریت: فیلتر سفارش‌ها، آمار سفارش‌ها و نمودارها
+   ========================================================== */
+
+.cs-filter-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cs-filter-search { flex: 1 1 16rem; min-width: 0; }
+
+@media (max-width: 639.98px) {
+  .cs-filter-search,
+  .cs-filter-row button { flex-basis: 100%; }
+  .cs-filter-row select { flex: 1 1 8rem; min-width: 0; }
+}
+
+/*
+ * سه رنگ ثابت برای سه گروه وضعیت، در همه‌ی نمودارهای صفحه.
+ * با هم و با زمینه‌ی سفید برای افراد کوررنگ هم سنجیده شده‌اند؛ اگر عوض شدند دوباره بسنجید.
+ */
+.cs-tone-shipped { --cs-tone: #1F8A70; }
+.cs-tone-active { --cs-tone: #C4860F; }
+.cs-tone-closed { --cs-tone: #9A1B36; }
+
+[class*='cs-tone-'] {
+  background: var(--cs-tone);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.cs-swatch {
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+  height: 0.7rem;
+  width: 0.7rem;
+}
+
+/* ---- کل سفارش‌ها ---- */
+
+.cs-stat-hero,
+.cs-chart-card {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 3px rgba(43, 38, 34, 0.1);
+  padding: 1.25rem;
+}
+
+.cs-stat-hero { display: grid; gap: 1.25rem; }
+
+.cs-stat-total {
+  color: var(--cs-primary);
+  font-size: 3.25rem;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.cs-split-bar {
+  border-radius: 999px;
+  display: flex;
+  gap: 2px;
+  height: 0.6rem;
+  overflow: hidden;
+}
+
+.cs-split-bar.is-empty { background: var(--cs-line); }
+.cs-split-bar span { flex-basis: 0; min-width: 4px; }
+
+.cs-split-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-top: 1rem;
+}
+
+.cs-split-list dt {
+  align-items: center;
+  color: var(--cs-muted);
+  display: flex;
+  font-size: 0.8125rem;
+  gap: 0.45rem;
+}
+
+.cs-split-list dd { margin-top: 0.2rem; }
+.cs-split-list b { color: var(--cs-ink); font-size: 1.35rem; font-weight: 800; }
+.cs-split-list dd span { color: var(--cs-muted); font-size: 0.8125rem; }
+
+/* ---- یک خانه برای هر وضعیت ---- */
+
+/* هر خانه سه سطر مشترک با هم‌ردیف‌هایش دارد: عنوان، عدد، توضیح. فاصله‌ی ردیف‌ها margin خانه‌هاست */
+.cs-state-grid {
+  column-gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: -0.75rem;
+}
+
+.cs-state-tile {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgba(43, 38, 34, 0.08);
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid; /* عنوان دوخطیِ یک خانه، عدد بقیه‌ی ردیف را از خط خارج نمی‌کند */
+  margin-bottom: 0.75rem;
+  padding: 0.95rem 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.cs-state-tile:hover { border-color: var(--cs-primary); box-shadow: 0 6px 18px rgba(43, 38, 34, 0.1); }
+
+.cs-state-tile:focus-visible,
+.cs-bar-row:focus-visible,
+.cs-trend:focus-visible,
+.cs-chart-table summary:focus-visible {
+  outline: 2px solid var(--cs-gold);
+  outline-offset: 2px;
+}
+
+.cs-state-name {
+  align-items: baseline;
+  color: var(--cs-ink);
+  display: flex;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  gap: 0.45rem;
+  line-height: 1.6;
+}
+
+.cs-state-name .cs-swatch { height: 0.6rem; width: 0.6rem; }
+
+.cs-state-count { padding-top: 0.35rem; }
+.cs-state-count b { color: var(--cs-ink); font-size: 1.75rem; font-weight: 800; line-height: 1.5; }
+.cs-state-count small { color: var(--cs-muted); font-size: 0.75rem; margin-right: 0.25rem; }
+.cs-state-tile.is-zero .cs-state-count b { color: #B9AFA6; }
+.cs-state-hint { color: var(--cs-muted); font-size: 0.6875rem; line-height: 1.75; }
+
+/* ---- نمودارها ---- */
+
+.cs-chart-top {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  justify-content: space-between;
+}
+
+.cs-chart-legend {
+  color: var(--cs-ink);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+  gap: 0.35rem 1rem;
+  padding-top: 0.35rem;
+}
+
+.cs-chart-legend li { align-items: center; display: flex; gap: 0.4rem; }
+
+/* ستون‌ها از چپ (قدیمی) به راست (تازه) */
+.cs-trend {
+  --cs-plot: 15rem;
+  border-radius: 0.75rem;
+  column-gap: 0.6rem;
+  direction: ltr;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 1.5rem;
+  outline: none;
+  padding-bottom: 1.9rem;
+  position: relative;
+  touch-action: pan-y; /* کشیدن افقی انگشت بین ستون‌ها حرکت می‌کند، نه صفحه */
+}
+
+.cs-trend-axis {
+  color: var(--cs-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  height: var(--cs-plot);
+  justify-content: space-between;
+  text-align: right;
+}
+
+.cs-trend-axis span { line-height: 1rem; margin-block: -0.5rem; }
+
+.cs-trend-plot {
+  border-bottom: 1px solid #C9BDAF;
+  display: flex;
+  height: var(--cs-plot);
+  position: relative;
+}
+
+.cs-trend-line {
+  border-top: 1px solid #F0E9DF;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.cs-trend-col {
+  align-items: flex-end;
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  position: relative;
+}
+
+.cs-trend-col.is-active { background: rgba(232, 189, 98, 0.16); }
+
+.cs-trend-stack {
+  border-radius: 4px 4px 0 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  overflow: hidden;
+  width: min(1.5rem, 66%);
+}
+
+.cs-trend-stack span { flex-basis: 0; min-height: 2px; }
+
+.cs-trend-label {
+  color: var(--cs-muted);
+  direction: rtl;
+  font-size: 0.6875rem;
+  left: 50%;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 639.98px) {
+  .cs-trend { --cs-plot: 12rem; column-gap: 0.4rem; }
+  .cs-trend-label.is-minor { display: none; }
+}
+
+/* ردیف‌ها از راست به چپ */
+.cs-bars { margin-top: 1rem; position: relative; }
+
+.cs-bar-row {
+  align-items: center;
+  border-radius: 0.6rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  padding-inline: 0.5rem;
+}
+
+.cs-bar-row.is-active { background: rgba(232, 189, 98, 0.16); }
+.cs-bar-name { color: var(--cs-ink); font-size: 0.8125rem; font-weight: 600; }
+
+.cs-bar-track {
+  align-items: center;
+  border-right: 1px solid #C9BDAF;
+  display: flex;
+  gap: 0.5rem;
+  min-height: 2.15rem;
+}
+
+.cs-bar {
+  border-radius: 4px 0 0 4px;
+  height: 0.95rem;
+  /* جای عددِ سر میله کنار گذاشته می‌شود */
+  width: calc((100% - 3.5rem) * var(--size) / 100);
+}
+
+.cs-bar-track b { color: var(--cs-ink); font-size: 0.8125rem; font-weight: 800; }
+
+@media (max-width: 639.98px) {
+  .cs-bar-row { gap: 0.5rem; grid-template-columns: 7.5rem minmax(0, 1fr); padding-inline: 0; }
+  .cs-bar-name { font-size: 0.75rem; line-height: 1.6; }
+}
+
+/* راهنمای شناور */
+.cs-chart-tip {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 0.85rem;
+  box-shadow: 0 10px 28px rgba(43, 38, 34, 0.16);
+  color: var(--cs-muted);
+  direction: rtl;
+  font-size: 0.75rem;
+  line-height: 1.9;
+  max-width: min(17rem, 80%);
+  padding: 0.6rem 0.85rem;
+  pointer-events: none;
+  position: absolute;
+  width: max-content;
+  z-index: 5;
+}
+
+.cs-chart-tip b { color: var(--cs-ink); font-weight: 800; }
+.cs-tip-title { color: var(--cs-ink); font-weight: 700; }
+.cs-tip-main b { font-size: 1rem; }
+
+.cs-key {
+  border-radius: 999px;
+  display: inline-block;
+  height: 3px;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+  width: 0.9rem;
+}
+
+/* همان عددها در جدول */
+.cs-chart-table { border-top: 1px solid var(--cs-line); margin-top: 1rem; padding-top: 0.85rem; }
+
+.cs-chart-table summary {
+  color: var(--cs-primary);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.cs-chart-table table { font-size: 0.8125rem; margin-top: 0.75rem; min-width: 34rem; text-align: right; width: 100%; }
+.cs-chart-table thead th { background: var(--cs-cream); color: var(--cs-muted); font-size: 0.75rem; font-weight: 700; padding: 0.6rem 0.85rem; }
+.cs-chart-table tbody th { color: var(--cs-ink); font-weight: 600; padding: 0.5rem 0.85rem; }
+.cs-chart-table td { color: var(--cs-muted); font-variant-numeric: tabular-nums; padding: 0.5rem 0.85rem; }
+.cs-chart-table td b { color: var(--cs-ink); }
+.cs-chart-table tbody tr { border-bottom: 1px solid var(--cs-line); }
+
+/* درخواست‌های سفارش اختصاصی */
+.cs-request-list { display: grid; gap: 0.75rem 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; }
+.cs-request-list > div { display: flex; flex-direction: column; justify-content: space-between; }
+.cs-request-list dt { color: var(--cs-muted); font-size: 0.75rem; }
+.cs-request-list dd { color: var(--cs-ink); font-size: 1.25rem; font-weight: 800; }
+.cs-request-list .is-zero dd { color: #B9AFA6; }
+
+@media (min-width: 640px) {
+  .cs-stat-hero,
+  .cs-chart-card { padding: 1.5rem; }
+  .cs-stat-hero { align-items: center; grid-template-columns: minmax(12rem, auto) minmax(0, 1fr); gap: 2.5rem; }
+  .cs-state-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cs-state-grid.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cs-request-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1280px) {
+  .cs-state-grid.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .cs-request-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

@@ -1,5 +1,7 @@
 from django import template
 
+from staff_panel.order_stats import CLOSED, SHIPPED, STATE_GROUPS, STATE_LABELS
+
 register = template.Library()
 
 # رنگ نشان وضعیت‌ها (همه‌ی کلاس‌ها در CSS ساخته‌شده‌ی سایت وجود دارند)
@@ -30,6 +32,16 @@ TONES = {
 @register.filter
 def tone(status):
     return TONES.get(str(status), 'bg-gold-soft text-primary')
+
+
+STATE_TONES = {SHIPPED: 'bg-green-50 text-green-700', CLOSED: 'bg-red-50 text-red-700'}
+TONES.update({state: STATE_TONES[group] for state, group in STATE_GROUPS.items() if group in STATE_TONES})
+
+
+@register.filter
+def order_state(state):
+    """عنوان فارسی وضعیت یکتای سفارش (staff_panel/order_stats.py)."""
+    return STATE_LABELS.get(state, state)
 
 
 GATEWAY_LABELS = {

@@ -5,7 +5,7 @@
 {% block page_subtitle %}برای سفارش تلفنی یا حضوری؛ موجودی و قیمت‌ها مثل خرید از سایت بررسی می‌شود.{% endblock %}
 
 {% block panel_content %}
-<a href="{% url 'staff:orders' %}" class="text-sm font-semibold text-muted transition hover:text-primary">← سفارش‌ها</a>
+<a href="{% url 'staff:orders' %}" class="cs-panel-back text-sm font-semibold text-muted transition hover:text-primary">← سفارش‌ها</a>
 
 <form method="post" class="space-y-6" novalidate>
   {% csrf_token %}

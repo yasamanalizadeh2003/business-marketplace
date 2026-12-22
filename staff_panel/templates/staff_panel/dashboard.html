@@ -41,7 +41,10 @@
 
 <!-- نگاه کلی -->
 <section>
-  <h2 class="mb-3 text-lg font-extrabold text-ink">نگاه کلی</h2>
+  <div class="mb-3 flex items-center justify-between gap-3">
+    <h2 class="text-lg font-extrabold text-ink">نگاه کلی</h2>
+    <a href="{% url 'staff:order_stats' %}" class="text-xs font-bold text-primary hover:underline">آمار و نمودار سفارش‌ها</a>
+  </div>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-3xl border border-line bg-white p-5 shadow-sm">
       <p class="text-sm text-muted">فروش امروز</p>
