@@ -24,7 +24,8 @@
 
     {% tailwind_css %}
 
-    <link rel="stylesheet" href="{% static 'core/charsoo.css' %}">
+    {# asset: در حالت توسعه نسخه‌ی فایل به آدرس اضافه می‌شود تا مرورگر CSS و JS قدیمی را از کش نخواند #}
+    <link rel="stylesheet" href="{% asset 'core/charsoo.css' %}">
 
     <script
         defer
@@ -289,9 +290,9 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 {% endblock %}
 
-    <script src="{% static 'core/cart_drawer.js' %}" defer></script>
-<script src="{% static 'core/notification_menu.js' %}" defer></script>
-    <script src="{% static 'core/ajax_form.js' %}" defer></script>
-    <script src="{% static 'core/image_picker.js' %}" defer></script>
+    <script src="{% asset 'core/cart_drawer.js' %}" defer></script>
+    <script src="{% asset 'core/notification_menu.js' %}" defer></script>
+    <script src="{% asset 'core/ajax_form.js' %}" defer></script>
+    <script src="{% asset 'core/image_picker.js' %}" defer></script>
 </body>
 </html>

@@ -1,9 +1,11 @@
 """تست‌های مرحله ۱۱: صفحه‌ی «درباره ما» و «راهنمای سفارش اختصاصی»."""
 
+import os
 import re
 
+from django.contrib.staticfiles import finders
 from django.template import Context, Template
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from core.testing import (
@@ -179,3 +181,34 @@ class PersianDigitsFilterTests(SimpleTestCase):
         )
 
         self.assertEqual(output, '۱۴۰۵||تا ۲۴ ساعت')
+
+
+PLAIN_STATIC = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+
+
+@override_settings(STORAGES=PLAIN_STATIC)
+class AssetVersionTests(TestCase):
+    """در حالت توسعه، آدرس CSS و JS چارسو نسخه دارد تا مرورگر فایل قدیمی را از کش نخواند."""
+
+    def render(self):
+        return Template("{% asset 'core/charsoo.css' %}").render(Context())
+
+    def test_development_urls_carry_the_file_version(self):
+        version = int(os.path.getmtime(finders.find('core/charsoo.css')))
+
+        with self.settings(DEBUG=True):
+            self.assertEqual(self.render(), f'/static/core/charsoo.css?v={version}')
+
+    def test_production_urls_stay_plain(self):
+        with self.settings(DEBUG=False):
+            self.assertEqual(self.render(), '/static/core/charsoo.css')
+
+    def test_pages_use_versioned_css_and_js_in_development(self):
+        with self.settings(DEBUG=True):
+            html = self.client.get(reverse('about')).content.decode()
+
+        for name in ('charsoo.css', 'cart_drawer.js', 'notification_menu.js', 'ajax_form.js', 'image_picker.js'):
+            self.assertRegex(html, rf'/static/core/{re.escape(name)}\?v=\d+"')
