@@ -5,6 +5,8 @@
 جایی در اطلاعاتش آمده باشند؛ مثلاً «کیف چرم قرمز» محصولی را پیدا می‌کند که
 عنوانش «کیف دوشی» است، جنسش «چرم» و یکی از تنوع‌هایش «قرمز».
 برای جلوگیری از ردیف تکراری، ویژگی‌ها و تنوع‌ها با Exists بررسی می‌شوند.
+
+«search_text» همین روش را برای فهرست‌های ساده (فروشگاه، کاربر، سفارش) به کار می‌برد.
 """
 
 import re
@@ -12,6 +14,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db.models import Exists, OuterRef, Q
 
+from core.shop_names import PREFIX as SHOP_WORD
 from products.models import (
     ProductAttribute,
     ProductAttributeValue,
@@ -22,6 +25,7 @@ from products.models import (
 MAX_TERMS = 6
 
 DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+TO_PERSIAN_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 # حروف عربی رایج در متن فارسی؛ هر دو شکل جست‌وجو می‌شوند.
 TO_PERSIAN = str.maketrans({'ي': 'ی', 'ى': 'ی', 'ك': 'ک'})
@@ -44,8 +48,11 @@ def search_terms(query):
 
 
 def _spellings(term):
-    arabic = term.translate(TO_ARABIC)
-    return [term] if arabic == term else [term, arabic]
+    """شکل‌های یک کلمه در دیتابیس: حرف فارسی یا عربی، و رقم لاتین یا فارسی («۲» در «کیک ۲ طبقه»)."""
+
+    spellings = [term, term.translate(TO_ARABIC)]
+    spellings += [spelling.translate(TO_PERSIAN_DIGITS) for spelling in spellings]
+    return list(dict.fromkeys(spellings))
 
 
 def _text_q(fields, term):
@@ -121,5 +128,31 @@ def search_products(queryset, query):
 
     for term in search_terms(query):
         queryset = queryset.filter(_term_q(term))
+
+    return queryset
+
+
+def search_text(queryset, query, fields, *, by_id=False):
+    """
+    جست‌وجو در چند فیلد متنی؛ هر کلمه باید در یکی از آن‌ها باشد، پس نام و نام خانوادگی با هم هم پیدا می‌شود.
+
+    واژه‌ی «فروشگاه» اول نام فروشگاه‌ها فقط در نمایش اضافه می‌شود و در دیتابیس نیست؛ برای همین
+    وقتی نام فروشگاه یکی از فیلدهاست، این واژه نادیده گرفته می‌شود.
+
+    by_id: عدد با شماره‌ی خود ردیف هم مقایسه شود (مثل شماره سفارش).
+    """
+
+    has_shop_name = any(field.split('__')[-1] == 'shop_name' for field in fields)
+
+    for term in search_terms(query):
+        if has_shop_name and term == SHOP_WORD:
+            continue
+
+        condition = _text_q(fields, term)
+
+        if by_id and term.isdecimal():
+            condition |= Q(pk=int(term))
+
+        queryset = queryset.filter(condition)
 
     return queryset

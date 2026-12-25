@@ -1,0 +1,35 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}محصولات {{ seller.shop_name|shop }}{% endblock %}
+{% block page_title %}محصولات {{ seller.shop_name|shop }}{% endblock %}
+{% block page_subtitle %}{{ seller.user.get_full_name|default:seller.contact_phone }} · {{ seller.city.name }}{% endblock %}
+
+{% block panel_content %}
+
+<a href="{% url 'staff:product_shops' %}" class="cs-panel-back text-sm font-semibold text-muted transition hover:text-primary">← همه فروشگاه‌ها</a>
+
+<div class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-white p-4 shadow-sm">
+  <div class="flex flex-wrap items-center gap-3 text-sm">
+    <a href="{% url 'staff:seller_detail' seller.pk %}" class="font-bold text-primary hover:underline">پرونده‌ی فروشنده</a>
+    {% if seller.is_approved %}<a href="{{ seller.get_absolute_url }}" target="_blank" class="font-bold text-primary hover:underline">صفحه‌ی فروشگاه ↗</a>{% endif %}
+  </div>
+  {% if seller.is_approved %}
+    <a href="{% url 'staff:product_create' %}?seller={{ seller.pk }}" class="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark">+ افزودن محصول برای این فروشگاه</a>
+  {% endif %}
+</div>
+
+{% if not seller.is_approved %}
+  <p class="rounded-2xl bg-amber-50 p-3 text-sm leading-7 text-amber-700">این فروشگاه {{ seller.get_status_display }} است؛ محصولاتش به خریداران نمایش داده نمی‌شوند.</p>
+{% endif %}
+
+{% if tabs.0.count %}
+  {% include "staff_panel/partials/tabs.html" %}
+  {% include "staff_panel/partials/search.html" with placeholder="نام محصول یا دسته‌بندی" %}
+  {% include "staff_panel/partials/product_table.html" %}
+{% else %}
+  <div class="rounded-3xl border border-line bg-white shadow-sm">
+    {% include "staff_panel/partials/empty.html" with title="این فروشگاه هنوز محصولی ندارد." %}
+  </div>
+{% endif %}
+
+{% endblock %}

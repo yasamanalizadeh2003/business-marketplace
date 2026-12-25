@@ -1,0 +1,47 @@
+{% extends "staff_panel/base.html" %}
+
+{% block head_title %}محصولات بر اساس فروشگاه{% endblock %}
+{% block page_title %}محصولات بر اساس فروشگاه{% endblock %}
+{% block page_subtitle %}روی هر فروشگاه بزنید تا محصولاتش را ببینید.{% endblock %}
+
+{% block panel_content %}
+
+{% include "staff_panel/partials/product_views.html" with current="shops" %}
+{% include "staff_panel/partials/search.html" with placeholder="نام فروشگاه، صاحب آن یا موبایل" %}
+
+{% if shops %}
+  <ul class="cs-shop-grid">
+    {% for seller in shops %}
+      <li class="min-w-0">
+        <a href="{% url 'staff:shop_products' seller.pk %}"
+           class="group flex h-full min-w-0 items-center gap-3 rounded-[22px] border border-line bg-white px-4 py-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-lg">
+          <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#FBE5E3] text-xl font-extrabold text-primary transition group-hover:bg-primary group-hover:text-white" aria-hidden="true">{{ seller.shop_name|slice:":1" }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-extrabold text-ink transition group-hover:text-primary">{{ seller.shop_name|shop }}</span>
+            <span class="mt-1 block truncate text-xs text-muted">{{ seller.user.get_full_name|default:seller.contact_phone }} · {{ seller.city.name }}</span>
+            <span class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              {% if seller.products_count %}
+                <span class="font-bold text-ink">{{ seller.products_count|fa_count }} محصول</span>
+              {% else %}
+                <span class="text-muted">هنوز محصولی ندارد</span>
+              {% endif %}
+              {% if seller.pending_count %}<span class="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-700">{{ seller.pending_count|fa_count }} در انتظار بررسی</span>{% endif %}
+              {% if seller.status != 'APPROVED' %}<span class="rounded-full bg-cream px-2 py-0.5 font-bold text-muted">{{ seller.get_status_display }}</span>{% endif %}
+            </span>
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% include "staff_panel/partials/pagination.html" with page=shops %}
+{% else %}
+  <div class="rounded-3xl border border-line bg-white shadow-sm">
+    {% if q %}
+      {% include "staff_panel/partials/empty.html" with title="فروشگاهی با این مشخصات پیدا نشد." %}
+    {% else %}
+      {% include "staff_panel/partials/empty.html" with title="هنوز فروشگاه تأییدشده‌ای نیست." %}
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

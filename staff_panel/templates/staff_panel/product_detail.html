@@ -7,7 +7,10 @@
 
 {% block panel_content %}
 
-<a href="{% url 'staff:products' %}" class="cs-panel-back text-sm font-semibold text-muted transition hover:text-primary">← همه محصولات</a>
+<p class="cs-panel-back is-row text-sm font-semibold text-muted">
+  <a href="{% url 'staff:products' %}" class="transition hover:text-primary">← همه محصولات</a>
+  <a href="{% url 'staff:shop_products' product.seller_id %}" class="transition hover:text-primary">← محصولات {{ product.seller.shop_name|shop }}</a>
+</p>
 
 <div class="grid gap-6 lg:grid-cols-3">
 

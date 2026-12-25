@@ -13,6 +13,8 @@ urlpatterns = [
     path('sellers/<int:pk>/<slug:action>/', views.seller_action, name='seller_action'),
 
     path('products/', views.products, name='products'),
+    path('products/shops/', views.product_shops, name='product_shops'),
+    path('products/shops/<int:pk>/', views.shop_products, name='shop_products'),
     path('products/new/', views.product_create, name='product_create'),
     path('products/category-attributes/', views.product_category_attributes, name='product_category_attributes'),
     path('products/<int:pk>/', views.product_detail, name='product_detail'),

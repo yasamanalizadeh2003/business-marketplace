@@ -1739,6 +1739,9 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
    پنل مدیریت: دسته‌ها و ویژگی‌ها، و فرم تنوع محصول
    ========================================================== */
 
+/* محصولات بر اساس فروشگاه */
+.cs-shop-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
+
 .cs-catalog-grid {
   display: grid;
   gap: 1.5rem;
@@ -1891,6 +1894,7 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
 
 /* لینک «← همه سفارش‌ها» زیر عنوان صفحه‌های جزئیات */
 .cs-panel-back { display: block; margin-block: -0.5rem 1rem; width: fit-content; }
+.cs-panel-back.is-row { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; }
 
 /* ---- دکمه‌ی باز و بسته کردن ---- */
 

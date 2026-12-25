@@ -25,7 +25,7 @@
 
             <p class="flex items-center gap-1.5 text-white/90">
                 <span class="text-gold">◆</span>
-                <span>خرید مستقیم از تولیدکننده، بدون واسطه</span>
+                <span>خرید مستقیم از سازنده، بدون واسطه</span>
             </p>
 
         </div>
@@ -71,7 +71,7 @@
             <a
                 href="{% url 'home' %}#products"
                 class="border-b-2 py-2 text-sm font-semibold transition
-                {% if request.resolver_match.url_name == 'products' %}border-primary text-primary{% else %}border-transparent text-ink hover:text-primary{% endif %}"
+                {% if request.resolver_match.view_name == 'products' %}border-primary text-primary{% else %}border-transparent text-ink hover:text-primary{% endif %}"
             >
                 محصولات
             </a>

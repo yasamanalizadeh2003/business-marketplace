@@ -77,7 +77,7 @@
           {% if seller.status == 'APPROVED' %}
             <a href="{% url 'staff:product_create' %}?seller={{ seller.pk }}" class="text-xs font-bold text-primary hover:underline">+ افزودن محصول</a>
           {% endif %}
-          <a href="{% url 'staff:products' %}?status=all&q={{ seller.shop_name|urlencode }}" class="text-xs font-bold text-primary hover:underline">همه محصولات این فروشگاه</a>
+          <a href="{% url 'staff:shop_products' seller.pk %}" class="text-xs font-bold text-primary hover:underline">همه محصولات این فروشگاه</a>
         </div>
       </div>
       {% if recent_products %}

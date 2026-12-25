@@ -38,7 +38,9 @@
                 <p class="mt-1 text-xs text-muted"><span dir="ltr">{{ seller.user.phone_number }}</span></p>
               </td>
               <td class="px-4 py-3 text-muted">{{ seller.city.name }}</td>
-              <td class="px-4 py-3 text-muted">{{ seller.products_count }}</td>
+              <td class="px-4 py-3 text-muted">
+                {% if seller.products_count %}<a href="{% url 'staff:shop_products' seller.pk %}" class="font-bold text-primary hover:underline">{{ seller.products_count }} محصول</a>{% else %}—{% endif %}
+              </td>
               <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=seller.status text=seller.get_status_display %}</td>
               <td class="px-4 py-3 text-muted">{{ seller.requested_at|jdate|default:"—" }}</td>
             </tr>

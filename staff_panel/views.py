@@ -39,6 +39,7 @@ from products.models import (
     ProductVariant,
     VariantAttributeValue,
 )
+from products.search import search_text
 from products.services import VARIANT_SALE_FIELDS, save_variant, set_default_variant, set_variant_active
 from reviews.models import ProductReview, SellerReview
 from reviews.services import set_visibility
@@ -126,8 +127,8 @@ def _counts(queryset, field='status'):
     return dict(queryset.order_by().values(field).annotate(n=Count('id')).values_list(field, 'n'))
 
 
-def _page(request, queryset):
-    return Paginator(queryset, PER_PAGE).get_page(request.GET.get('page'))
+def _page(request, queryset, per_page=PER_PAGE):
+    return Paginator(queryset, per_page).get_page(request.GET.get('page'))
 
 
 def _keep_query(request):
@@ -187,6 +188,10 @@ SELLER_TABS = [
     ('all', 'همه'),
 ]
 
+SELLER_SEARCH = [
+    'shop_name', 'national_code', 'contact_phone', 'user__phone_number', 'user__first_name', 'user__last_name',
+]
+
 SELLER_DONE = {
     'approve': 'فروشنده تأیید شد و پنل فروشندگی‌اش فعال شد.',
     'reject': 'درخواست رد شد و دلیل آن برای فروشنده فرستاده شد.',
@@ -209,15 +214,7 @@ def sellers(request):
     if status != 'all':
         queryset = queryset.filter(status=status)
 
-    if q:
-        queryset = queryset.filter(
-            Q(shop_name__icontains=q)
-            | Q(national_code__icontains=q)
-            | Q(contact_phone__icontains=q)
-            | Q(user__phone_number__icontains=q)
-            | Q(user__first_name__icontains=q)
-            | Q(user__last_name__icontains=q)
-        )
+    queryset = search_text(queryset, q, SELLER_SEARCH)
 
     # صف بررسی از قدیمی‌ترین؛ بقیه از تازه‌ترین
     queryset = queryset.order_by('id' if status == 'PENDING' else '-id')
@@ -283,6 +280,11 @@ PRODUCT_TABS = [
     ('all', 'همه'),
 ]
 
+# در صفحه‌ی یک فروشگاه، اول همه‌ی محصولاتش دیده می‌شود
+SHOP_PRODUCT_TABS = [('all', 'همه'), *(tab for tab in PRODUCT_TABS if tab[0] != 'all')]
+
+SHOPS_PER_PAGE = 24
+
 PRODUCT_DONE = {
     'approve': 'محصول تأیید شد و به خریداران نمایش داده می‌شود.',
     'reject': 'محصول رد شد و دلیل آن برای فروشنده فرستاده شد.',
@@ -291,10 +293,11 @@ PRODUCT_DONE = {
 }
 
 
-@staff_required
-def products(request):
-    base = Product.objects.filter(is_deleted=False)
-    status, tabs = _tabs(request, PRODUCT_TABS, _counts(base), 'PENDING')
+def _product_list(request, base, tabs, default, search_fields):
+    """زبانه‌ی وضعیت، جست‌وجو و صفحه‌بندی؛ مشترک بین همه‌ی محصولات و محصولات یک فروشگاه."""
+
+    base = base.filter(is_deleted=False)
+    status, tabs = _tabs(request, tabs, _counts(base), default)
     q = request.GET.get('q', '').strip()
 
     queryset = _with_images(
@@ -304,20 +307,63 @@ def products(request):
     if status != 'all':
         queryset = queryset.filter(status=status)
 
-    if q:
-        queryset = queryset.filter(
-            Q(title__icontains=q) | Q(seller__shop_name__icontains=q) | Q(category__name__icontains=q)
-        )
+    queryset = search_text(queryset, q, search_fields)
 
+    # صف بررسی از قدیمی‌ترین؛ بقیه از تازه‌ترین
     queryset = queryset.order_by('id' if status == 'PENDING' else '-id')
 
-    return render(request, 'staff_panel/products.html', {
+    return {
         'products': _page(request, queryset),
         'tabs': tabs,
         'status': status,
         'q': q,
         'keep_query': _keep_query(request),
+    }
+
+
+@staff_required
+def products(request):
+    return render(request, 'staff_panel/products.html', _product_list(
+        request, Product.objects.all(), PRODUCT_TABS, 'PENDING', ['title', 'category__name', 'seller__shop_name'],
+    ))
+
+
+@staff_required
+def product_shops(request):
+    """محصولات بر اساس فروشگاه: فروشگاه‌ها با تعداد محصول؛ آن‌هایی که محصول منتظر بررسی دارند اول می‌آیند."""
+
+    q = request.GET.get('q', '').strip()
+    live = Q(products__is_deleted=False)
+
+    shops = (
+        SellerProfile.objects
+        .filter(is_deleted=False)
+        .select_related('user', 'city')
+        .annotate(
+            products_count=Count('products', filter=live),
+            pending_count=Count('products', filter=live & Q(products__status=Product.Status.PENDING)),
+        )
+        # درخواست فروشندگی تأییدنشده تا وقتی محصولی ندارد فقط در بخش «فروشندگان» است
+        .filter(Q(products_count__gt=0) | Q(status=SellerProfile.Status.APPROVED))
+        .order_by('-pending_count', '-products_count', 'shop_name', 'id')
+    )
+
+    return render(request, 'staff_panel/product_shops.html', {
+        'shops': _page(request, search_text(shops, q, SELLER_SEARCH), SHOPS_PER_PAGE),
+        'q': q,
+        'keep_query': _keep_query(request),
     })
+
+
+@staff_required
+def shop_products(request, pk):
+    seller = get_object_or_404(SellerProfile.objects.select_related('user', 'city'), pk=pk, is_deleted=False)
+
+    # نام خود فروشگاه جست‌وجو نمی‌شود؛ وگرنه کلمه‌ای از آن همه‌ی محصولات را برمی‌گرداند
+    context = _product_list(request, seller.products.all(), SHOP_PRODUCT_TABS, 'all', ['title', 'category__name'])
+    context['seller'] = seller
+
+    return render(request, 'staff_panel/shop_products.html', context)
 
 
 @staff_required
@@ -435,17 +481,12 @@ def orders(request):
         queryset = queryset.filter(payment_status=status)
 
     if q:
-        condition = (
-            Q(user__phone_number__icontains=q)
-            | Q(user__first_name__icontains=q)
-            | Q(user__last_name__icontains=q)
-            | Q(seller_orders__shop_name__icontains=q)
-        )
-
-        if q.isdigit():
-            condition |= Q(pk=int(q))
-
-        queryset = queryset.filter(condition).distinct()
+        queryset = search_text(
+            queryset,
+            q,
+            ['user__phone_number', 'user__first_name', 'user__last_name', 'seller_orders__shop_name'],
+            by_id=True,
+        ).distinct()
 
     return render(request, 'staff_panel/orders.html', {
         'orders': _page(request, queryset.order_by('-created_at', '-id')),
@@ -807,10 +848,7 @@ def users(request):
     if status != 'all':
         queryset = queryset.filter(filters[status])
 
-    if q:
-        queryset = queryset.filter(
-            Q(phone_number__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
-        )
+    queryset = search_text(queryset, q, ['phone_number', 'first_name', 'last_name'])
 
     return render(request, 'staff_panel/users.html', {
         'users': _page(request, queryset.order_by('-date_joined', '-id')),
@@ -939,10 +977,13 @@ def product_create(request):
         messages.success(request, f'محصول «{product.title}» برای {product.seller.shop_name} ثبت و تأیید شد.')
         return redirect('staff:product_detail', pk=product.pk)
 
+    # از صفحه‌ی یک فروشگاه آمده باشد، «انصراف» به همان صفحه برمی‌گردد
+    shop = SellerProfile.objects.filter(pk=_int(request.GET.get('seller')), is_deleted=False).first()
+
     context.update({
         'staff_mode': True,
         'seller_form': seller_form,
-        'cancel_url': reverse('staff:products'),
+        'cancel_url': reverse('staff:shop_products', args=[shop.pk]) if shop else reverse('staff:products'),
         'attributes_url': reverse('staff:product_category_attributes'),
     })
     return render(request, 'sellers/add_product.html', context)

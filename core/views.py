@@ -14,7 +14,7 @@ from django.db.models.functions import Coalesce
 
 from locations.models import City
 from products.models import Product, ProductImage, ProductVariant, Category
-from products.search import search_products
+from products.search import search_products, search_text
 from sellers.models import SellerProfile, ShippingMethod
 from cart.models import Cart, CartItem
 
@@ -229,13 +229,9 @@ def home(request):
 
     if q:
         if by == 'seller':
-            products = products.filter(
-                seller__shop_name__icontains=q
-            )
-
+            products = search_text(products, q, ['seller__shop_name'])
             matched_sellers = (
-                visible_sellers()
-                .filter(shop_name__icontains=q)
+                search_text(visible_sellers(), q, ['shop_name'])
                 .order_by('-products_count')[:6]
             )
         else:
