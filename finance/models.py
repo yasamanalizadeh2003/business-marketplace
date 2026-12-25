@@ -1,34 +1,8 @@
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
-
-def normalize_iban(value):
-    """شبا را یکدست می‌کند: بدون فاصله و خط تیره، با حروف بزرگ و رقم انگلیسی."""
-
-    digits = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
-    text = str(value or '').translate(digits).replace(' ', '').replace('-', '').upper()
-
-    if text and not text.startswith('IR'):
-        text = f'IR{text}'
-
-    return text
-
-
-def validate_iban(value):
-    """شبای ایران: IR و ۲۴ رقم، با رقم کنترل استاندارد (mod 97)."""
-
-    iban = normalize_iban(value)
-
-    if len(iban) != 26 or not iban[2:].isdigit():
-        raise ValidationError('شماره شبا باید IR و ۲۴ رقم باشد.')
-
-    rearranged = iban[4:] + iban[:4]
-    numeric = ''.join(str(int(ch, 36)) for ch in rearranged)
-
-    if int(numeric) % 97 != 1:
-        raise ValidationError('شماره شبا معتبر نیست؛ ارقام را دوباره بررسی کنید.')
+from core.banking import normalize_iban, validate_iban  # noqa: F401  (بقیه‌ی کد از همین‌جا می‌خواند)
 
 
 class SellerBankAccount(models.Model):

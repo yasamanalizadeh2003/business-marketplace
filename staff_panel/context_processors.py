@@ -21,6 +21,19 @@ class StaffCounts:
         return Dispute.objects.filter(status=Dispute.Status.OPEN, answered=False).count()
 
     @cached_property
+    def receipts(self):
+        # رسیدهای واریز به کارت که منتظر بررسی مدیرند
+        from orders.models import Payment
+        return Payment.objects.filter(status=Payment.Status.REVIEW).count()
+
+    @cached_property
+    def show_receipts(self):
+        """زبانه‌ی رسیدها فقط در سایتی دیده می‌شود که واریز به کارت دارد یا قبلاً داشته است."""
+        from orders.models import CardReceipt
+        from orders.payment_services import pays_by_card
+        return bool(self.receipts) or pays_by_card() or CardReceipt.objects.exists()
+
+    @cached_property
     def refunds(self):
         from disputes.models import Refund
         return Refund.objects.filter(status=Refund.Status.PENDING).count()
@@ -39,7 +52,7 @@ class StaffCounts:
 
     @property
     def finance(self):
-        return self.refunds + self.bank_accounts + self.payouts
+        return self.receipts + self.refunds + self.bank_accounts + self.payouts
 
 
 def staff_counts(request):

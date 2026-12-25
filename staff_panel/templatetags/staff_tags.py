@@ -10,6 +10,7 @@ TONES = {
     'OPEN': 'bg-amber-50 text-amber-700',
     'UNPAID': 'bg-amber-50 text-amber-700',
     'PENDING_PAYMENT': 'bg-amber-50 text-amber-700',
+    'REVIEW': 'bg-amber-50 text-amber-700',
     'APPROVED': 'bg-green-50 text-green-700',
     'VERIFIED': 'bg-green-50 text-green-700',
     'PAID': 'bg-green-50 text-green-700',
@@ -48,6 +49,7 @@ GATEWAY_LABELS = {
     'offline': 'پرداخت بیرون از سایت (ثبت مدیر)',
     'fake': 'درگاه آزمایشی',
     'zarinpal': 'زرین‌پال',
+    'card': 'واریز به کارت',
 }
 
 

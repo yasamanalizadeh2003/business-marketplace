@@ -47,6 +47,22 @@
   </section>
 {% endif %}
 
+{% if in_review %}
+  <!-- رسید واریز در حال بررسی -->
+  <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+    <h2 class="text-lg font-extrabold text-ink">رسیدهای در حال بررسی</h2>
+    <p class="mt-1 text-xs text-muted">بعد از تأیید واریز، سفارش برای فروشنده فرستاده می‌شود.</p>
+    <div class="mt-4 space-y-3">
+      {% for order in in_review %}
+        <a href="{% url 'orders:order_detail' order.pk %}" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream p-4 transition hover:text-primary">
+          <span class="font-bold text-ink">سفارش #{{ order.pk }}</span>
+          <span class="text-xs text-muted">{{ order.total_price|price }} تومان</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 <div class="grid gap-6 lg:grid-cols-2">
 
   <!-- سفارش‌های اخیر -->
@@ -69,7 +85,7 @@
             </div>
             <div class="shrink-0 text-left">
               <p class="text-sm font-bold text-primary">{{ order.total_price|price }} <span class="text-xs font-normal text-muted">تومان</span></p>
-              <p class="mt-1 text-xs text-muted">{{ order.get_payment_status_display }}</p>
+              <p class="mt-1 text-xs text-muted">{% if order.in_review %}در انتظار تأیید واریز{% else %}{{ order.get_payment_status_display }}{% endif %}</p>
             </div>
           </a>
         {% endfor %}

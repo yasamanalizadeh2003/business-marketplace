@@ -24,7 +24,7 @@
 
                         {% if req.status == 'ACCEPTED' %}
                             <p class="mt-3 text-xs font-bold text-primary">
-                                منتظر پرداخت شما تا {{ req.buyer_deadline|jdatetime }}
+                                {% if req.in_review %}رسید واریز شما در حال بررسی است{% else %}منتظر پرداخت شما تا {{ req.buyer_deadline|jdatetime }}{% endif %}
                             </p>
                         {% endif %}
                     </a>

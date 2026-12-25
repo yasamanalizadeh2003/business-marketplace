@@ -7,13 +7,16 @@
 
 import logging
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 
+from core.models import PlatformSetting
 from core.notifications import BUYER, SELLER, notify
-from orders.gateways import GatewayError, get_gateway
+from orders.gateways import NO_GATEWAY, GatewayError, get_gateway
 from orders.models import (
     InventoryReservation,
     Order,
@@ -36,6 +39,37 @@ PROCESSED_PAYMENT_STATUSES = (
 )
 
 
+def pays_by_card():
+    """آیا مدیر در تنظیمات پنل، واریز به کارت را به‌جای درگاه فعال کرده است؟"""
+
+    return PlatformSetting.objects.filter(
+        singleton_key=1,
+        payment_method=PlatformSetting.PaymentMethod.CARD,
+    ).exists()
+
+
+def with_review_flag(queryset, order='pk'):
+    """
+    in_review (رسید واریز منتظر بررسی است؟) را به همه‌ی ردیف‌ها یک‌جا اضافه می‌کند. برای
+    جدولی غیر از سفارش، order نام فیلد شناسه‌ی سفارش است؛ مثلاً 'order_id'.
+    """
+
+    return queryset.annotate(in_review=Exists(
+        Payment.objects.filter(order=OuterRef(order), status=Payment.Status.REVIEW)
+    ))
+
+
+def receipt_in_review(order):
+    """آیا رسید واریزِ این سفارش منتظر بررسی مدیر است؟"""
+
+    known = getattr(order, 'in_review', None)
+
+    if known is None:
+        return order.payments.filter(status=Payment.Status.REVIEW).exists()
+
+    return known
+
+
 def order_is_payable(order, now=None):
     now = now or timezone.now()
 
@@ -44,14 +78,34 @@ def order_is_payable(order, now=None):
         and order.payment_status == Order.PaymentStatus.UNPAID
         and order.payment_expires_at is not None
         and now < order.payment_expires_at
+        and not receipt_in_review(order)
     )
+
+
+NOT_PAYABLE = 'این سفارش قابل پرداخت نیست یا مهلت پرداخت آن تمام شده است.'
+IN_REVIEW = 'رسید واریز این سفارش ثبت شده و در حال بررسی است.'
 
 
 def start_payment(*, order_id, user, callback_url):
     """
-    ساخت رکورد پرداخت و گرفتن آدرس درگاه.
-    خروجی: آدرسی که کاربر باید به آن هدایت شود.
+    شروع پرداخت. خروجی: آدرسی که کاربر باید به آن هدایت شود؛ صفحه‌ی واریز به کارت،
+    یا آدرس درگاه (بعد از ساخت رکورد پرداخت).
     """
+
+    if pays_by_card():
+        order = Order.objects.get(pk=order_id, user=user)
+
+        if receipt_in_review(order):
+            raise ValidationError(IN_REVIEW)
+
+        if not order_is_payable(order):
+            raise ValidationError(NOT_PAYABLE)
+
+        return reverse('orders:card_payment', args=[order.pk])
+
+    if settings.PAYMENT_GATEWAY == NO_GATEWAY:
+        logger.error('PAYMENT_GATEWAY=none and card payment is not enabled in the staff settings')
+        raise ValidationError('پرداخت سایت هنوز راه‌اندازی نشده است. لطفاً به پشتیبانی چارسو خبر دهید.')
 
     gateway = get_gateway()
 
@@ -62,10 +116,11 @@ def start_payment(*, order_id, user, callback_url):
             .get(pk=order_id, user=user)
         )
 
+        if receipt_in_review(order):
+            raise ValidationError(IN_REVIEW)
+
         if not order_is_payable(order):
-            raise ValidationError(
-                'این سفارش قابل پرداخت نیست یا مهلت پرداخت آن تمام شده است.'
-            )
+            raise ValidationError(NOT_PAYABLE)
 
         payment = Payment.objects.create(
             order=order,
@@ -136,37 +191,47 @@ def process_callback(*, authority, status):
         payment.card_pan = result.card_pan
         payment.verified_at = now
 
-        if (
-            order.status == Order.Status.PENDING_PAYMENT
-            and order.payment_status == Order.PaymentStatus.UNPAID
-        ):
-            try:
-                with transaction.atomic():
-                    _finalize_paid_order(order, payment, now)
-            except ValidationError as exc:
-                logger.exception('Finalizing paid order #%s failed', order.pk)
-                payment.status = Payment.Status.REFUND_REQUIRED
-                payment.failure_reason = (
-                    'پول دریافت شد ولی ثبت نهایی سفارش انجام نشد: '
-                    + ' '.join(exc.messages)
-                )
-            else:
-                payment.status = Payment.Status.SUCCESS
-
-        elif order.payment_status == Order.PaymentStatus.PAID:
-            payment.status = Payment.Status.REFUND_REQUIRED
-            payment.failure_reason = 'این سفارش قبلاً با پرداخت دیگری تسویه شده بود.'
-
-        else:
-            payment.status = Payment.Status.LATE_SUCCESS
-            payment.failure_reason = 'پرداخت بعد از منقضی‌شدن سفارش انجام شد.'
-
-        payment.save()
-
-        if payment.status in Payment.NEEDS_REFUND_STATUSES:
-            _notify_refund_needed(order, payment)
+        settle_received_payment(order, payment, now)
 
     return payment
+
+
+def settle_received_payment(order, payment, now):
+    """
+    پول این پرداخت قطعاً رسیده است: سفارش نهایی می‌شود و اگر دیگر ممکن نباشد
+    (مهلت گذشته یا قبلاً پرداخت شده) مبلغ برای برگشت به خریدار ثبت می‌شود.
+    سفارش و پرداخت باید از قبل قفل شده باشند.
+    """
+
+    if (
+        order.status == Order.Status.PENDING_PAYMENT
+        and order.payment_status == Order.PaymentStatus.UNPAID
+    ):
+        try:
+            with transaction.atomic():
+                _finalize_paid_order(order, payment, now)
+        except ValidationError as exc:
+            logger.exception('Finalizing paid order #%s failed', order.pk)
+            payment.status = Payment.Status.REFUND_REQUIRED
+            payment.failure_reason = (
+                'پول دریافت شد ولی ثبت نهایی سفارش انجام نشد: '
+                + ' '.join(exc.messages)
+            )
+        else:
+            payment.status = Payment.Status.SUCCESS
+
+    elif order.payment_status == Order.PaymentStatus.PAID:
+        payment.status = Payment.Status.REFUND_REQUIRED
+        payment.failure_reason = 'این سفارش قبلاً با پرداخت دیگری تسویه شده بود.'
+
+    else:
+        payment.status = Payment.Status.LATE_SUCCESS
+        payment.failure_reason = 'پرداخت بعد از منقضی‌شدن سفارش انجام شد.'
+
+    payment.save()
+
+    if payment.status in Payment.NEEDS_REFUND_STATUSES:
+        _notify_refund_needed(order, payment)
 
 
 def _notify_refund_needed(order, payment):
@@ -174,7 +239,7 @@ def _notify_refund_needed(order, payment):
         order.user,
         f'پرداخت سفارش #{order.pk} برگشت داده می‌شود',
         'مبلغ پرداختی شما دریافت شد ولی سفارش قابل ثبت نهایی نبود. '
-        'این مبلغ توسط پشتیبانی چارسو به حساب شما برگردانده می‌شود.',
+        'پشتیبانی چارسو این مبلغ را به شما برمی‌گرداند.',
         reverse('orders:order_detail', args=[order.pk]),
         audience=BUYER,
     )

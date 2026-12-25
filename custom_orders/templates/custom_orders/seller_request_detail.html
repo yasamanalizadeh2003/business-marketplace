@@ -48,7 +48,7 @@
       <div class="mt-5 rounded-2xl bg-cream p-4 text-sm leading-7 text-ink">
         پذیرفته‌شده با {{ req.unit_price|price }} تومان هر عدد، تحویل {{ req.confirmed_delivery_date|jdate_weekday }}.
         {% if req.status == 'ACCEPTED' %}
-          منتظر پرداخت خریدار تا {{ req.buyer_deadline|jdatetime }}.
+          {% if req.in_review %}خریدار رسید واریز را فرستاده و چارسو در حال بررسی آن است.{% else %}منتظر پرداخت خریدار تا {{ req.buyer_deadline|jdatetime }}.{% endif %}
         {% elif seller_order %}
           <a href="{% url 'seller_order_detail' seller_order.pk %}" class="font-bold text-primary hover:underline">مدیریت سفارش #{{ req.order_id }}</a>
         {% endif %}

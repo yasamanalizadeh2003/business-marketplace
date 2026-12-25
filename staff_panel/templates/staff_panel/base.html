@@ -68,7 +68,7 @@
             {% if staff_counts.disputes %}<span class="rounded-full bg-gold-soft px-2 py-0.5 text-xs font-bold text-primary">{{ staff_counts.disputes }}</span>{% endif %}
           </a>
 
-          <a href="{% url 'staff:refunds' %}"
+          <a href="{% url 'staff:finance' %}"
              class="flex shrink-0 items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold transition {% if finance_tab %}bg-primary text-white shadow-md{% else %}text-ink hover:bg-cream hover:text-primary{% endif %}">
             <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3"/></svg>
             مالی و تسویه

@@ -10,7 +10,7 @@
 {% include "staff_panel/partials/finance_tabs.html" %}
 
 <p class="rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-7 text-muted">
-  مبلغ را از پنل درگاه یا بانک به خریدار برگردانید، بعد کد پیگیری را اینجا ثبت کنید تا به خریدار اطلاع داده شود.
+  مبلغ را به خریدار برگردانید (پول درگاه از پنل درگاه، پول واریز به کارت با کارت‌به‌کارت)، بعد کد پیگیری را اینجا ثبت کنید تا به خریدار اطلاع داده شود.
 </p>
 
 {% include "staff_panel/partials/tabs.html" %}
@@ -31,6 +31,14 @@
             خریدار: {{ refund.payment.order.user.get_full_name|default:refund.payment.order.user.phone_number }} (<span dir="ltr">{{ refund.payment.order.user.phone_number }}</span>) · ثبت {{ refund.created_at|jdatetime }}
           </p>
           {% if refund.description %}<p class="mt-2 text-sm leading-7 text-ink">{{ refund.description }}</p>{% endif %}
+          {% if refund.card_number %}
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink">
+              <span>به کارت <span dir="ltr" class="font-extrabold">{{ refund.card_number|bank_card }}</span> به نام {{ refund.card_owner }}</span>
+              {% if refund.status == 'PENDING' %}<button type="button" class="cs-copy" data-copy="{{ refund.card_number }}">کپی شماره کارت</button>{% endif %}
+            </div>
+          {% elif refund.needs_card %}
+            <p class="mt-3 text-sm font-bold text-amber-700">خریدار هنوز شماره کارتش را ننوشته است؛ درخواست آن برایش فرستاده شده.</p>
+          {% endif %}
           {% if refund.reference %}<p class="mt-2 text-xs text-muted">کد پیگیری: <span dir="ltr" class="font-bold text-ink">{{ refund.reference }}</span></p>{% endif %}
         </div>
         {% include "staff_panel/partials/badge.html" with code=refund.status text=refund.get_status_display %}
@@ -71,4 +79,5 @@
   </div>
 {% endif %}
 
+<script src="{% asset 'core/copy_button.js' %}" defer></script>
 {% endblock %}

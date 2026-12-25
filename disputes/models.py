@@ -226,6 +226,11 @@ class Refund(models.Model):
 
     reference = models.CharField(max_length=100, blank=True, verbose_name='کد پیگیری واریز')
 
+    # برای پولی که به کارت چارسو واریز شده بود؛ خریدار در صفحه‌ی سفارش می‌نویسد.
+    # بعد از انجام بازپرداخت فقط رقم‌های اول و آخر کارت نگه داشته می‌شود.
+    card_number = models.CharField(max_length=16, blank=True, verbose_name='کارت خریدار')
+    card_owner = models.CharField(max_length=100, blank=True, verbose_name='نام صاحب کارت')
+
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -262,3 +267,13 @@ class Refund(models.Model):
 
     def __str__(self):
         return f'بازپرداخت #{self.pk} - {self.amount:,} تومان'
+
+    @property
+    def needs_card(self):
+        """پول باید کارت‌به‌کارت برگردد (نه از پنل درگاه) و خریدار هنوز شماره کارتش را ننوشته است."""
+
+        return (
+            self.status == self.Status.PENDING
+            and self.payment.gateway in self.payment.RETURNED_BY_CARD
+            and not self.card_number
+        )

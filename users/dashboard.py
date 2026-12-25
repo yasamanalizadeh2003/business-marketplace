@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from custom_orders.models import CustomOrderRequest
 from orders.models import Order, SellerOrder
+from orders.payment_services import with_review_flag
 
 # سفارش‌هایی که فروشنده هنوز ارسالشان نکرده است
 IN_PROGRESS = (
@@ -39,15 +40,27 @@ def reviews_due(user):
     )
 
 
-def payable_orders(user, now=None):
-    now = now or timezone.now()
-
-    return Order.objects.filter(
+def _unpaid_orders(user):
+    return with_review_flag(Order.objects.filter(
         user=user,
         status=Order.Status.PENDING_PAYMENT,
         payment_status=Order.PaymentStatus.UNPAID,
+    ))
+
+
+def payable_orders(user, now=None):
+    now = now or timezone.now()
+
+    return _unpaid_orders(user).filter(
         payment_expires_at__gt=now,
+        in_review=False,
     ).order_by('payment_expires_at')
+
+
+def orders_in_review(user):
+    """پول را واریز کرده و رسید فرستاده؛ منتظر بررسی مدیر."""
+
+    return _unpaid_orders(user).filter(in_review=True).order_by('id')
 
 
 def dashboard_context(user):
@@ -64,6 +77,7 @@ def dashboard_context(user):
             'reviews_due': reviews_due(user).count(),
         },
         'payable': list(payable_orders(user)[:3]),
+        'in_review': list(orders_in_review(user)),
         'to_confirm': list(
             paid_seller_orders(user)
             .filter(
@@ -74,8 +88,7 @@ def dashboard_context(user):
             .order_by('-shipped_at', '-id')[:5]
         ),
         'recent_orders': list(
-            Order.objects
-            .filter(user=user)
+            with_review_flag(Order.objects.filter(user=user))
             .prefetch_related('seller_orders')
             .order_by('-created_at', '-id')[:5]
         ),

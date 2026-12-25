@@ -4,6 +4,7 @@
 - «shop»: نام فروشگاه با پیشوند «فروشگاه»
 - «fa»: عدد با رقم فارسی (مثلاً 24 → ۲۴)
 - «fa_count»: تعداد با رقم فارسی و جداکننده‌ی هزارگان (1284 → ۱٬۲۸۴)
+- «bank_card» و «bank_iban»: شماره کارت و شبا، چهار رقم چهار رقم (با dir="ltr" نشان داده شوند)
 - «asset»: آدرس CSS و JS خود چارسو که بعد از هر به‌روزرسانی، مرورگر نسخه‌ی تازه‌اش را می‌گیرد
 """
 
@@ -14,6 +15,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 
+from core.banking import group_card, group_iban
 from core.shop_names import shop_label
 
 register = template.Library()
@@ -36,6 +38,10 @@ def fa(value):
 @register.filter(name='fa_count')
 def fa_count(value):
     return f'{int(value or 0):,}'.replace(',', '٬').translate(FA_DIGITS)
+
+
+register.filter('bank_card', group_card)
+register.filter('bank_iban', group_iban)
 
 
 @register.simple_tag(name='asset')

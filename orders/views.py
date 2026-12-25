@@ -1,4 +1,5 @@
 
+import mimetypes
 from collections import defaultdict
 
 from django.conf import settings
@@ -7,20 +8,37 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from cart.models import Cart
+from core.ajax_forms import add_service_errors, ajax_errors, ajax_redirect, wants_ajax
+from orders.card_payments import (
+    CARD_GATEWAY,
+    LATE,
+    OPEN,
+    platform_card,
+    receipt_state,
+    submit_receipt,
+)
+from orders.forms import CardReceiptForm, RefundCardForm
 from orders.models import (
+    CardReceipt,
     Order,
     OrderItem,
     Payment,
     SellerOrder,
     SellerOrderStatusHistory,
 )
-from orders.payment_services import order_is_payable, process_callback, start_payment
+from orders.payment_services import (
+    order_is_payable,
+    pays_by_card,
+    process_callback,
+    start_payment,
+    with_review_flag,
+)
 from orders.stages import build_steps
 from orders.services import create_order
 from sellers.models import ShippingMethod
@@ -123,8 +141,8 @@ def checkout(request):
                 if str(chosen).isdigit() and any(m.pk == int(chosen) for m in seller_data['shipping_methods']):
                     seller_data['selected_method_id'] = int(chosen)
         else:
-            # سفارش ثبت شد؛ بدون صفحه‌ی میانی مستقیم به درگاه پرداخت می‌رویم.
-            return _go_to_gateway(request, order)
+            # سفارش ثبت شد؛ بدون صفحه‌ی میانی به درگاه پرداخت یا صفحه‌ی واریز به کارت می‌رویم.
+            return _go_to_payment(request, order)
 
     for seller_data in sellers_data:
         seller_data['shipping_cost'] = next(
@@ -146,11 +164,12 @@ def checkout(request):
         'shipping_total': shipping_total,
         'payable_total': total_price + shipping_total,
         'can_submit': all(seller_data['shipping_methods'] for seller_data in sellers_data),
+        'card_minutes': settings.CARD_PAYMENT_MINUTES,
     })
 
 
-def _go_to_gateway(request, order):
-    """شروع پرداخت سفارش و رفتن به درگاه؛ اگر درگاه در دسترس نبود، صفحه‌ی سفارش با امکان پرداخت دوباره."""
+def _go_to_payment(request, order):
+    """شروع پرداخت سفارش؛ اگر درگاه در دسترس نبود، صفحه‌ی سفارش با امکان پرداخت دوباره."""
 
     try:
         redirect_url = start_payment(
@@ -181,7 +200,7 @@ def checkout_success(request, order_id):
 
 def _order_queryset(user):
     return (
-        Order.objects
+        with_review_flag(Order.objects.all())
         .filter(user=user)
         .prefetch_related(
             Prefetch(
@@ -246,7 +265,51 @@ def order_detail(request, order_id):
         'is_payable': order_is_payable(order),
         'last_payment': last_payment,
         'needs_refund_statuses': Payment.NEEDS_REFUND_STATUSES,
+        'waiting_receipt': (
+            order.payments.select_related('receipt').filter(status=Payment.Status.REVIEW).first()
+            if order.in_review else None
+        ),
+        'forgotten_receipt': _may_have_forgotten_receipt(order),
+        **_refund_card_context(order),
     })
+
+
+def _may_have_forgotten_receipt(order):
+    """
+    شاید خریدار پول را به کارت واریز کرده و رسیدش جا مانده باشد: مهلت گذشته، یا مدیر
+    وسط کار به درگاه برگشته است. وقتی دکمه‌ی پرداخت همان صفحه را باز می‌کند، لینک جدا لازم نیست.
+    """
+
+    state = receipt_state(order)
+
+    if state not in (OPEN, LATE) or platform_card() is None:
+        return False
+
+    if pays_by_card():
+        return state == LATE
+
+    return order.payments.filter(gateway=CARD_GATEWAY).exists()
+
+
+def _refund_card_context(order):
+    """فرم کارت برگشت پول، اگر سفارش بازپرداختی دارد که باید کارت‌به‌کارت شود."""
+
+    from disputes.services import pending_card_refunds
+
+    refunds = list(pending_card_refunds(order))
+
+    if not refunds:
+        return {}
+
+    saved = next((refund for refund in refunds if refund.card_number), None)
+
+    return {
+        'refund_total': sum(refund.amount for refund in refunds),
+        'refund_card': saved,
+        'refund_form': RefundCardForm(initial={
+            'card_owner': saved.card_owner if saved else order.user.get_full_name(),
+        }),
+    }
 
 
 @login_required
@@ -267,6 +330,117 @@ def payment_start(request, order_id):
         return redirect('orders:order_detail', order_id=order_id)
 
     return redirect(redirect_url)
+
+
+# --------------------------------------------------
+# واریز به کارت
+# --------------------------------------------------
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def card_payment(request, order_id):
+    """
+    شماره کارت چارسو و فرم رسید. وقتی مهلت گذشته یا مدیر به درگاه برگشته، شماره کارت
+    نشان داده نمی‌شود و فقط فرم رسید می‌ماند، برای کسی که قبلاً واریز کرده است.
+    """
+
+    order = get_object_or_404(Order, pk=order_id, user=request.user)
+    detail_url = reverse('orders:order_detail', args=[order.pk])
+    card = platform_card()
+    state = receipt_state(order)
+
+    # رسید در حال بررسی، سفارش پرداخت‌شده یا سفارشی که خیلی از مهلتش گذشته: وضعیت در صفحه‌ی سفارش است
+    if card is None or state not in (OPEN, LATE):
+        return ajax_redirect(detail_url) if wants_ajax(request) else redirect(detail_url)
+
+    form = CardReceiptForm(request.POST or None, request.FILES or None)
+
+    if request.method == 'POST':
+        if form.is_valid():
+            try:
+                submit_receipt(order_id=order.pk, user=request.user, **form.cleaned_data)
+            except ValidationError as exc:
+                add_service_errors(form, exc)
+            else:
+                messages.success(
+                    request,
+                    'رسید شما ثبت شد. بعد از بررسی واریز، نتیجه را در همین صفحه و اعلان‌ها می‌بینید.',
+                )
+                return ajax_redirect(detail_url) if wants_ajax(request) else redirect(detail_url)
+
+        if wants_ajax(request):
+            return ajax_errors(form)
+
+    rejected = (
+        order.payments
+        .filter(gateway=CARD_GATEWAY, status=Payment.Status.FAILED)
+        .order_by('-id')
+        .first()
+    )
+
+    return render(request, 'orders/card_payment.html', {
+        'order': order,
+        'card': card,
+        'show_card': state == OPEN and card.payment_method == card.PaymentMethod.CARD,
+        'expired': state == LATE,
+        'order_closed': order.status != Order.Status.PENDING_PAYMENT,
+        'form': form,
+        'rejected': rejected,
+        'over_limit': order.total_price > settings.CARD_DAILY_LIMIT,
+        'daily_limit': settings.CARD_DAILY_LIMIT,
+        'amount_rial': order.total_price * 10,
+    }, status=400 if form.errors else 200)
+
+
+@login_required
+@require_GET
+def receipt_image(request, payment_id):
+    """تصویر رسید را فقط خود خریدار و مدیرها می‌بینند."""
+
+    receipt = get_object_or_404(
+        CardReceipt.objects.select_related('payment__order'),
+        payment_id=payment_id,
+    )
+
+    if receipt.payment.order.user_id != request.user.pk and not request.user.is_staff:
+        raise Http404
+
+    try:
+        handle = receipt.image.open('rb')
+    except FileNotFoundError:
+        raise Http404
+
+    content_type = mimetypes.guess_type(receipt.image.name)[0] or 'application/octet-stream'
+    response = FileResponse(handle, content_type=content_type)
+    response['Cache-Control'] = 'private, max-age=3600'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_required
+@require_POST
+def refund_card(request, order_id):
+    """کارتی که پول بازپرداخت این سفارش باید به آن واریز شود."""
+
+    from disputes.services import set_refund_card
+
+    order = get_object_or_404(Order, pk=order_id, user=request.user)
+    form = RefundCardForm(request.POST)
+
+    if form.is_valid():
+        try:
+            set_refund_card(order=order, **form.cleaned_data)
+        except ValidationError as exc:
+            add_service_errors(form, exc)
+        else:
+            messages.success(request, 'شماره کارت ثبت شد. بعد از واریز، کد پیگیری را به شما اطلاع می‌دهیم.')
+            return redirect(reverse('orders:order_detail', args=[order.pk]) + '#refund-card')
+
+    for errors in form.errors.values():
+        for error in errors:
+            messages.error(request, error)
+
+    return redirect(reverse('orders:order_detail', args=[order.pk]) + '#refund-card')
 
 
 @require_GET
@@ -291,7 +465,7 @@ def payment_callback(request):
         messages.warning(
             request,
             'مبلغ پرداخت شد ولی سفارش قابل ثبت نبود (مهلت تمام شده یا سفارش قبلاً پرداخت شده). '
-            'مبلغ به حساب شما برگردانده می‌شود.',
+            'مبلغ به شما برگردانده می‌شود.',
         )
     else:
         messages.error(

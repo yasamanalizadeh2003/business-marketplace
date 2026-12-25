@@ -265,7 +265,11 @@
                     </button>
 
                     <p class="mt-3 text-center text-xs leading-6 text-[#8A817A]">
-                        با زدن این دکمه سفارش ثبت می‌شود و مستقیم به درگاه پرداخت می‌روید. موجودی و ظرفیت محصولات تا ۱۵ دقیقه برای پرداخت رزرو می‌ماند.
+                        {% if payment_info.by_card %}
+                            پرداخت با واریز به کارت است: با زدن این دکمه سفارش ثبت می‌شود و شماره کارت چارسو را می‌بینید. موجودی و ظرفیت محصولات تا {{ card_minutes|fa }} دقیقه برای واریز و فرستادن رسید رزرو می‌ماند.
+                        {% else %}
+                            با زدن این دکمه سفارش ثبت می‌شود و مستقیم به درگاه پرداخت می‌روید. موجودی و ظرفیت محصولات تا ۱۵ دقیقه برای پرداخت رزرو می‌ماند.
+                        {% endif %}
                     </p>
                 </aside>
 
@@ -302,7 +306,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const button = form.querySelector('button[type="submit"]');
         if (button) {
             button.disabled = true;
-            button.textContent = 'در حال انتقال به درگاه پرداخت…';
+            button.textContent = '{% if payment_info.by_card %}در حال ثبت سفارش…{% else %}در حال انتقال به درگاه پرداخت…{% endif %}';
         }
     });
 });

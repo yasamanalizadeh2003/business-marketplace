@@ -36,7 +36,11 @@
                         تحویل: <span class="font-bold">{{ req.confirmed_delivery_date|jdate_weekday }}</span>
                     </p>
                     {% if req.seller_note %}<p class="mt-2">توضیح فروشنده: {{ req.seller_note }}</p>{% endif %}
-                    <p class="mt-2 text-xs text-muted">مهلت پرداخت: {{ req.buyer_deadline|jdatetime }}. بعد از آن، سفارش لغو و ظرفیت آزاد می‌شود.</p>
+                    {% if req.in_review %}
+                        <p class="mt-2 font-bold text-primary">رسید واریز شما ثبت شده و در حال بررسی است. بعد از تأیید، سفارش قطعی می‌شود.</p>
+                    {% else %}
+                        <p class="mt-2 text-xs text-muted">مهلت پرداخت: {{ req.buyer_deadline|jdatetime }}. بعد از آن، سفارش لغو و ظرفیت آزاد می‌شود.</p>
+                    {% endif %}
 
                     <div class="mt-4 flex flex-wrap gap-3">
                         {% if is_payable %}

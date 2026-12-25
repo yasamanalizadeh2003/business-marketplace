@@ -8,14 +8,32 @@ from django.utils import timezone
 
 from disputes.models import Dispute, Refund
 from finance.models import LedgerEntry, Payout, SellerBankAccount
-from orders.models import Order
+from orders.models import Order, Payment
+from orders.payment_services import pays_by_card
 from products.models import Product, ProductImage
 from sellers.models import SellerProfile
 from users.models import User
 
 
+def _receipt_task():
+    """رسیدهای واریز به کارت؛ خریدار منتظر است و کالایش رزرو مانده، پس اول از همه."""
+
+    waiting = Payment.objects.filter(status=Payment.Status.REVIEW).count()
+
+    if not waiting and not pays_by_card():
+        return []
+
+    return [{
+        'label': 'رسیدهای واریز منتظر بررسی',
+        'hint': 'دیدن پول در حساب بانکی و تأیید سفارش',
+        'count': waiting,
+        'url': reverse('staff:receipts'),
+        'icon': 'bank',
+    }]
+
+
 def pending_tasks():
-    return [
+    return _receipt_task() + [
         {
             'label': 'فروشندگان در انتظار تأیید',
             'hint': 'درخواست‌های فروشندگی تازه',

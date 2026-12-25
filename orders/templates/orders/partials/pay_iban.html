@@ -1,0 +1,6 @@
+{# شبای چارسو با دکمه‌ی کپی؛ card از orders.views.card_payment #}
+<div class="cs-pay-iban">
+    <span dir="ltr">{{ card.card_iban|bank_iban }}</span>
+    <button type="button" class="cs-copy" data-copy="{{ card.card_iban }}">کپی شبا</button>
+</div>
+<p class="cs-pay-small">به نام {{ card.card_owner }}</p>

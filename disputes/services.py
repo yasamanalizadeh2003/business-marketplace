@@ -15,6 +15,7 @@ from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
 
+from core.banking import mask_card, normalize_card, validate_card
 from core.notifications import BUYER, SELLER, notify, notify_staff
 from disputes.models import Dispute, DisputeMessage, Refund
 from orders.models import Order, Payment, SellerOrder, SellerOrderStatusHistory
@@ -89,7 +90,7 @@ def create_refund(
     if amount > limit:
         raise ValidationError(f'حداکثر مبلغ قابل بازپرداخت {limit:,} تومان است.')
 
-    refund = Refund.objects.create(
+    refund = Refund(
         payment=payment,
         seller_order=seller_order,
         dispute=dispute,
@@ -99,13 +100,32 @@ def create_refund(
         requested_by=requested_by,
     )
 
+    if payment.gateway in Payment.RETURNED_BY_CARD:
+        # خریدار شاید برای بازپرداخت دیگری از همین سفارش کارتش را نوشته باشد
+        known = pending_card_refunds(payment.order).exclude(card_number='').first()
+
+        if known:
+            refund.card_number = known.card_number
+            refund.card_owner = known.card_owner
+
+    refund.save()
+
     notify_staff(
         f'بازپرداخت #{refund.pk} باید انجام شود: {amount:,} تومان',
         f'{refund.get_reason_display()} — سفارش #{payment.order_id}',
         reverse('staff:refunds'),
     )
 
-    if notify_buyer:
+    if refund.needs_card:
+        notify(
+            payment.order.user,
+            f'برای برگشت {amount:,} تومان، شماره کارت خود را بنویسید',
+            f'این مبلغ از سفارش #{payment.order_id} به شما برگردانده می‌شود. '
+            'شماره کارتی را که پول باید به آن واریز شود در صفحه‌ی همان سفارش ثبت کنید.',
+            reverse('orders:order_detail', args=[payment.order_id]) + '#refund-card',
+            audience=BUYER,
+        )
+    elif notify_buyer:
         notify(
             payment.order.user,
             f'بازپرداخت {amount:,} تومان برای سفارش #{payment.order_id} ثبت شد',
@@ -136,6 +156,7 @@ def complete_refund(*, refund_id, by, reference, description=''):
 
     refund.status = Refund.Status.DONE
     refund.reference = reference[:100]
+    refund.card_number = mask_card(refund.card_number)  # شماره‌ی کامل دیگر لازم نیست
     refund.completed_by = by
     refund.completed_at = timezone.now()
 
@@ -192,6 +213,7 @@ def cancel_refund(*, refund_id, by, description=''):
         raise ValidationError('فقط بازپرداخت در انتظار را می‌توان لغو کرد.')
 
     refund.status = Refund.Status.CANCELLED
+    refund.card_number = mask_card(refund.card_number)
     refund.completed_by = by
     refund.completed_at = timezone.now()
 
@@ -200,6 +222,55 @@ def cancel_refund(*, refund_id, by, description=''):
 
     refund.save()
     return refund
+
+
+def pending_card_refunds(order):
+    """بازپرداخت‌های انجام‌نشده‌ی این سفارش که باید به کارت خریدار واریز شوند."""
+
+    return Refund.objects.filter(
+        payment__order=order,
+        payment__gateway__in=Payment.RETURNED_BY_CARD,
+        status=Refund.Status.PENDING,
+    ).order_by('id')
+
+
+@transaction.atomic
+def set_refund_card(*, order, card_number, card_owner):
+    """خریدار کارتی را که پول همه‌ی بازپرداخت‌های این سفارش باید به آن برگردد ثبت می‌کند."""
+
+    number = normalize_card(card_number)
+    owner = ' '.join((card_owner or '').split())[:100]
+    errors = {}
+
+    try:
+        validate_card(number)
+    except ValidationError as exc:
+        errors['card_number'] = exc.messages
+
+    if len(owner) < 3:
+        errors['card_owner'] = ['نام صاحب کارت را بنویسید.']
+
+    if errors:
+        raise ValidationError(errors)
+
+    refunds = list(pending_card_refunds(order).select_for_update(of=('self',)))
+
+    if not refunds:
+        raise ValidationError('این سفارش بازپرداختی ندارد که منتظر شماره کارت باشد.')
+
+    for refund in refunds:
+        refund.card_number = number
+        refund.card_owner = owner
+        refund.save(update_fields=['card_number', 'card_owner', 'updated_at'])
+
+    total = sum(refund.amount for refund in refunds)
+    notify_staff(
+        f'خریدار سفارش #{order.pk} شماره کارت بازپرداخت را ثبت کرد',
+        f'{total:,} تومان به نام {owner}. شماره کارت در صفحه‌ی بازپرداخت‌هاست.',
+        reverse('staff:refunds'),
+    )
+
+    return refunds
 
 
 def refund_for_rejected_order(seller_order, actor):

@@ -97,6 +97,9 @@
 
     <section class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
       <h2 class="text-lg font-extrabold text-ink">پرداخت‌ها</h2>
+      {% if waiting_receipt %}
+        <a href="{% url 'staff:receipts' %}#receipt-{{ waiting_receipt.pk }}" class="mt-3 block rounded-full bg-primary px-5 py-2.5 text-center text-sm font-bold text-white transition hover:bg-primary-dark">بررسی رسید واریز</a>
+      {% endif %}
       {% if payments %}
         <ul class="mt-4 space-y-3 text-sm">
           {% for payment in payments %}
@@ -106,7 +109,11 @@
                 {% include "staff_panel/partials/badge.html" with code=payment.status text=payment.get_status_display %}
               </div>
               <p class="mt-1 text-xs text-muted">{{ payment.gateway|gateway_label }} · {{ payment.created_at|jdatetime }}</p>
-              {% if payment.gateway_reference %}<p class="mt-1 text-xs text-muted">کد پیگیری درگاه: <span dir="ltr">{{ payment.gateway_reference }}</span></p>{% endif %}
+              {% if payment.gateway_reference %}<p class="mt-1 text-xs text-muted">کد پیگیری: <span dir="ltr">{{ payment.gateway_reference }}</span></p>{% endif %}
+              {% if payment.receipt %}
+                <p class="mt-1 text-xs text-muted">کارت خریدار: <span dir="ltr">**** {{ payment.receipt.payer_last4 }}</span> · <a href="{% url 'orders:receipt_image' payment.pk %}" target="_blank" class="font-bold text-primary hover:underline">تصویر رسید</a></p>
+                {% if payment.status == 'FAILED' %}<p class="mt-1 text-xs text-red-600">دلیل رد: {{ payment.failure_reason }}</p>{% endif %}
+              {% endif %}
             </li>
           {% endfor %}
         </ul>

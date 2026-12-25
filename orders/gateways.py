@@ -3,8 +3,10 @@
 
 - fake: درگاه آزمایشی داخلی؛ بدون اینترنت کار می‌کند و فقط وقتی DEBUG روشن است مجاز است.
 - zarinpal: درگاه زرین‌پال (API نسخه ۴)؛ با ZARINPAL_SANDBOX=True به محیط آزمایشی وصل می‌شود.
+- none: سایت درگاه ندارد و خریداران فقط با واریز به کارت پرداخت می‌کنند.
 
-انتخاب درگاه با تنظیم PAYMENT_GATEWAY در فایل .env انجام می‌شود.
+انتخاب درگاه با تنظیم PAYMENT_GATEWAY در فایل .env انجام می‌شود. اینکه خریداران با درگاه
+پرداخت کنند یا با واریز به کارت، در پنل مدیریت (تنظیمات) انتخاب می‌شود؛ orders/card_payments.py
 """
 
 import json
@@ -249,8 +251,27 @@ def post_json(url, payload, *, timeout=15):
     return data
 
 
+NO_GATEWAY = 'none'
+
+
+def gateway_ready():
+    """آیا سایت همین حالا یک درگاه قابل استفاده دارد؟"""
+
+    try:
+        get_gateway()
+    except ImproperlyConfigured:
+        return False
+
+    return True
+
+
 def get_gateway(name=None):
     name = name or settings.PAYMENT_GATEWAY
+
+    if name == NO_GATEWAY:
+        raise ImproperlyConfigured(
+            'سایت درگاه پرداخت ندارد (PAYMENT_GATEWAY=none در فایل .env).'
+        )
 
     if name == FakeGateway.name:
         if not settings.DEBUG:

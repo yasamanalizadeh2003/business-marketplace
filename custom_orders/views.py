@@ -24,7 +24,7 @@ from custom_orders.services import (
     reject_request,
     submit_request,
 )
-from orders.payment_services import order_is_payable
+from orders.payment_services import order_is_payable, with_review_flag
 from products.models import Product
 from sellers.decorators import seller_required
 
@@ -134,7 +134,7 @@ def request_create(request, product_id):
 @login_required
 def my_requests(request):
     requests_qs = (
-        CustomOrderRequest.objects
+        with_review_flag(CustomOrderRequest.objects.all(), 'order_id')
         .filter(buyer=request.user)
         .select_related('seller')
     )
@@ -149,7 +149,7 @@ def my_requests(request):
 @login_required
 def request_detail(request, pk):
     request_obj = get_object_or_404(
-        CustomOrderRequest.objects.select_related('seller', 'order', 'product'),
+        with_review_flag(CustomOrderRequest.objects.all(), 'order_id').select_related('seller', 'order', 'product'),
         pk=pk,
         buyer=request.user,
     )
@@ -159,7 +159,7 @@ def request_detail(request, pk):
         'images': request_obj.images.all(),
         'history': request_obj.status_history.select_related('changed_by'),
         'is_payable': bool(request_obj.order and order_is_payable(request_obj.order)),
-        'can_cancel': request_obj.status in CustomOrderRequest.OPEN_STATUSES,
+        'can_cancel': request_obj.status in CustomOrderRequest.OPEN_STATUSES and not request_obj.in_review,
     })
 
 
@@ -202,7 +202,7 @@ def seller_requests(request):
     }
 
     page_obj = Paginator(
-        base.filter(status__in=SELLER_FILTERS[current][1]).select_related('buyer', 'order'),
+        with_review_flag(base, 'order_id').filter(status__in=SELLER_FILTERS[current][1]).select_related('buyer', 'order'),
         20,
     ).get_page(request.GET.get('page'))
 
@@ -219,7 +219,7 @@ def seller_requests(request):
 
 def _seller_request(request, pk):
     return get_object_or_404(
-        CustomOrderRequest.objects.select_related('buyer', 'order', 'product', 'variant'),
+        with_review_flag(CustomOrderRequest.objects.all(), 'order_id').select_related('buyer', 'order', 'product', 'variant'),
         pk=pk,
         seller=request.seller,
     )

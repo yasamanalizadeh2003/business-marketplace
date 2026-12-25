@@ -1,7 +1,12 @@
 
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+
+from custom_orders.storage import PrivateStorage
 
 
 class Order(models.Model):
@@ -96,6 +101,8 @@ class Payment(models.Model):
     class Status(models.TextChoices):
         CREATED = 'CREATED', 'ایجاد شده'
         PENDING = 'PENDING', 'در انتظار پاسخ درگاه'
+        # واریز به کارت: خریدار رسید فرستاده و مدیر هنوز حساب بانکی را ندیده است
+        REVIEW = 'REVIEW', 'در انتظار تأیید رسید'
         SUCCESS = 'SUCCESS', 'موفق'
         FAILED = 'FAILED', 'ناموفق'
         LATE_SUCCESS = 'LATE_SUCCESS', 'پرداخت موفق پس از انقضا'
@@ -164,6 +171,13 @@ class Payment(models.Model):
         verbose_name='شماره کارت (ماسک‌شده)',
     )
 
+    # واریز به کارت (orders/card_payments.py)
+    CARD_GATEWAY = 'card'
+
+    # پول این‌ها از درگاه نیامده که از همان‌جا برگردد؛ بازپرداختشان به کارت خریدار واریز می‌شود.
+    # offline: سفارشی که مدیر با پرداخت بیرون از سایت ثبت کرده است
+    RETURNED_BY_CARD = (CARD_GATEWAY, 'offline')
+
     # پرداخت‌هایی که پول دریافت شده ولی سفارش قابل تحویل نیست
     NEEDS_REFUND_STATUSES = (
         Status.LATE_SUCCESS,
@@ -180,10 +194,74 @@ class Payment(models.Model):
                 condition=~Q(gateway_token=''),
                 name='unique_payment_gateway_token',
             ),
+            models.UniqueConstraint(
+                fields=['order'],
+                condition=Q(status='REVIEW'),
+                name='one_card_receipt_in_review_per_order',
+            ),
         ]
 
     def __str__(self):
         return f'پرداخت سفارش #{self.order_id} - {self.amount}'
+
+
+def card_receipt_path(instance, filename):
+    """نام فایل خریدار نگه داشته نمی‌شود؛ فقط پسوندش."""
+
+    return f'card_receipts/{instance.payment.order_id}/{uuid.uuid4().hex}{Path(filename).suffix.lower()[:10]}'
+
+
+class CardReceipt(models.Model):
+    """
+    رسید واریز به کارت. خریدار آن را بعد از واریز می‌فرستد و مدیر بعد از دیدن پول
+    در حساب بانکی تأیید یا رد می‌کند؛ نتیجه در وضعیت همان پرداخت ثبت می‌شود.
+    """
+
+    payment = models.OneToOneField(
+        Payment,
+        on_delete=models.PROTECT,
+        related_name='receipt',
+        verbose_name='پرداخت',
+    )
+
+    tracking_code = models.CharField(max_length=40, verbose_name='شماره پیگیری واریز')
+
+    payer_last4 = models.CharField(max_length=4, verbose_name='۴ رقم آخر کارت واریزکننده')
+
+    image = models.ImageField(
+        upload_to=card_receipt_path,
+        storage=PrivateStorage(),
+        verbose_name='تصویر رسید',
+    )
+
+    note = models.CharField(max_length=300, blank=True, verbose_name='توضیح خریدار')
+
+    # کارتی که آن زمان به خریدار نشان داده شده؛ شاید بعداً در تنظیمات عوض شود
+    to_card = models.CharField(max_length=16, blank=True, verbose_name='واریز به کارت')
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='زمان ارسال رسید')
+
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان بررسی')
+
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_card_receipts',
+        verbose_name='بررسی‌کننده',
+    )
+
+    class Meta:
+        verbose_name = 'رسید واریز به کارت'
+        verbose_name_plural = 'رسیدهای واریز به کارت'
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['tracking_code'], name='card_receipt_tracking_idx'),
+        ]
+
+    def __str__(self):
+        return f'رسید سفارش #{self.payment.order_id} - {self.tracking_code}'
 
 
 class PaymentGatewayLog(models.Model):

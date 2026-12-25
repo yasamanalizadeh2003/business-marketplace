@@ -110,6 +110,15 @@ class PaymentAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at', 'updated_at', 'verified_at', 'card_pan')
     inlines = [PaymentGatewayLogInline]
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+
+        # تأیید یا رد رسید سفارش و موجودی را هم تغییر می‌دهد؛ فقط از پنل مدیریت (مالی و تسویه)
+        if obj is not None and obj.gateway == Payment.CARD_GATEWAY:
+            return (*fields, 'status')
+
+        return fields
+
 
 @admin.register(SellerOrder)
 class SellerOrderAdmin(admin.ModelAdmin):

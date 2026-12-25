@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.forms import formset_factory
 
 from cart.models import CartItem
+from core.models import PlatformSetting
 from locations.models import City
 from products.forms import ProductVariantForm
 from products.models import Product, ProductAttribute, ProductVariant
@@ -44,6 +45,41 @@ def _city_field(**kwargs):
     )
     field.empty_label = 'انتخاب شهر'
     return field
+
+
+class PaymentMethodForm(forms.Form):
+    """روش پرداخت خریداران؛ درستی شماره‌ها در staff_panel.services.set_payment_method بررسی می‌شود."""
+
+    payment_method = forms.ChoiceField(
+        label='روش پرداخت خریداران',
+        choices=PlatformSetting.PaymentMethod.choices,
+        widget=forms.RadioSelect,
+        error_messages={'required': 'روش پرداخت را انتخاب کنید.'},
+    )
+    card_number = forms.CharField(
+        label='شماره کارت ۱۶ رقمی',
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(attrs={'inputmode': 'numeric', 'dir': 'ltr', 'autocomplete': 'off'}),
+    )
+    card_owner = forms.CharField(label='نام صاحب کارت', max_length=100, required=False)
+    card_bank = forms.CharField(
+        label='نام بانک (اختیاری)',
+        max_length=50,
+        required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'مثلاً: بانک ملت'}),
+    )
+    card_iban = forms.CharField(
+        label='شبای همین حساب (اختیاری)',
+        max_length=40,
+        required=False,
+        widget=forms.TextInput(attrs={'dir': 'ltr', 'autocomplete': 'off', 'placeholder': 'IR...'}),
+        help_text='برای سفارش‌هایی که از سقف روزانه‌ی کارت‌به‌کارت بیشترند.',
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _styled(self)
 
 
 class AccountFieldsForm(forms.Form):

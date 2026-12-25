@@ -3,9 +3,47 @@
 
 {% block head_title %}تنظیمات{% endblock %}
 {% block page_title %}تنظیمات چارسو{% endblock %}
-{% block page_subtitle %}کمیسیون و قانون‌های اصلی فروش.{% endblock %}
+{% block page_subtitle %}روش پرداخت، کمیسیون و قانون‌های اصلی فروش.{% endblock %}
 
 {% block panel_content %}
+
+<section id="payment" class="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6">
+  <h2 class="text-lg font-extrabold text-ink">روش پرداخت خریداران</h2>
+  <p class="mt-1 text-xs leading-6 text-muted">در هر دو روش پول به چارسو می‌رسد و سهم فروشنده از «مالی و تسویه» واریز می‌شود.</p>
+
+  <form method="post" class="mt-4 space-y-5" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="section" value="payment">
+    {% include "partials/form_errors.html" with form=payment_form %}
+
+    <div class="cs-methods">
+      <label class="cs-method">
+        <input type="radio" name="payment_method" value="GATEWAY" {% if payment_form.payment_method.value == 'GATEWAY' %}checked{% endif %}>
+        <span>
+          <b>درگاه پرداخت آنلاین</b>
+          خریدار {{ gateway_minutes|fa }} دقیقه فرصت پرداخت دارد و سفارش خودکار تأیید می‌شود.
+          {% if not gateway_ready %}<em>هنوز درگاهی در فایل ‎.env تنظیم نشده است.</em>{% endif %}
+        </span>
+      </label>
+      <label class="cs-method">
+        <input type="radio" name="payment_method" value="CARD" {% if payment_form.payment_method.value == 'CARD' %}checked{% endif %}>
+        <span>
+          <b>واریز به کارت</b>
+          خریدار {{ card_minutes|fa }} دقیقه فرصت دارد به کارت شما واریز کند و رسید بفرستد. هر واریز را خودتان در «مالی و تسویه» تأیید می‌کنید.
+        </span>
+      </label>
+    </div>
+
+    <div class="cs-card-fields grid gap-4 sm:grid-cols-2">
+      {% include "staff_panel/partials/field.html" with field=payment_form.card_number %}
+      {% include "staff_panel/partials/field.html" with field=payment_form.card_owner %}
+      {% include "staff_panel/partials/field.html" with field=payment_form.card_bank %}
+      {% include "staff_panel/partials/field.html" with field=payment_form.card_iban %}
+    </div>
+
+    <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">ذخیره روش پرداخت</button>
+  </form>
+</section>
 
 <div class="grid gap-6 lg:grid-cols-2">
 
@@ -35,6 +73,7 @@
       <div class="flex justify-between gap-3"><dt class="text-muted">مهلت درخواست پشتیبانی برای مشکل سفارش (بعد از ارسال)</dt><dd class="font-bold text-ink">{{ dispute_days }} روز</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">حداقل مبلغ تسویه</dt><dd class="font-bold text-ink">{{ payout_min|price }} تومان</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پاسخ فروشنده به سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_seller_hours }} ساعت</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پرداخت سفارش عادی</dt><dd class="font-bold text-ink">{% if setting.payment_method == 'CARD' %}{{ card_minutes }}{% else %}{{ gateway_minutes }}{% endif %} دقیقه</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">مهلت پرداخت سفارش اختصاصی</dt><dd class="font-bold text-ink">{{ custom_payment_hours }} ساعت</dd></div>
     </dl>
   </section>

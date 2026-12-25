@@ -1,4 +1,7 @@
-{% if order.status == 'PENDING_PAYMENT' and not payable %}
+{# in_review را orders.payment_services.with_review_flag به سفارش اضافه می‌کند #}
+{% if order.status == 'PENDING_PAYMENT' and order.in_review %}
+    <span class="rounded-full bg-gold-soft px-3 py-1 text-xs font-semibold text-primary">در انتظار تأیید واریز</span>
+{% elif order.status == 'PENDING_PAYMENT' and not payable %}
     <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">مهلت پرداخت تمام شد</span>
 {% elif order.status == 'PENDING_PAYMENT' %}
     <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{{ order.get_status_display }}</span>

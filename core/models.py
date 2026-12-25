@@ -2,8 +2,15 @@
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 
+from core.banking import validate_card, validate_iban
+
 
 class PlatformSetting(models.Model):
+
+    class PaymentMethod(models.TextChoices):
+        GATEWAY = 'GATEWAY', 'درگاه پرداخت آنلاین'
+        CARD = 'CARD', 'واریز به کارت'
+
     commission_rate = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -12,6 +19,33 @@ class PlatformSetting(models.Model):
             MaxValueValidator(100),
         ],
         verbose_name='درصد کمیسیون سراسری',
+    )
+
+    # پرداخت خریداران: درگاه آنلاین، یا واریز به کارت چارسو با تأیید مدیر
+    payment_method = models.CharField(
+        max_length=10,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.GATEWAY,
+        verbose_name='روش پرداخت خریداران',
+    )
+
+    card_number = models.CharField(
+        max_length=16,
+        blank=True,
+        validators=[validate_card],
+        verbose_name='شماره کارت چارسو',
+    )
+
+    card_owner = models.CharField(max_length=100, blank=True, verbose_name='نام صاحب کارت')
+
+    card_bank = models.CharField(max_length=50, blank=True, verbose_name='نام بانک')
+
+    # کارت‌به‌کارت سقف روزانه دارد؛ مبلغ بیشتر را خریدار به این شبا انتقال می‌دهد
+    card_iban = models.CharField(
+        max_length=26,
+        blank=True,
+        validators=[validate_iban],
+        verbose_name='شبای چارسو',
     )
 
     singleton_key = models.PositiveSmallIntegerField(
@@ -32,6 +66,14 @@ class PlatformSetting(models.Model):
             models.CheckConstraint(
                 condition=models.Q(singleton_key=1),
                 name='platform_setting_singleton_key_one',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(payment_method='CARD')
+                    | (~models.Q(card_number='') & ~models.Q(card_owner=''))
+                ),
+                name='card_payment_needs_a_card',
+                violation_error_message='برای واریز به کارت، شماره کارت و نام صاحب کارت لازم است.',
             ),
         ]
 

@@ -53,6 +53,16 @@ class NotificationCounts:
         ).count()
 
 
+class PaymentInfo:
+    """روش پرداخت فعال سایت؛ فقط وقتی قالب از آن استفاده کند از دیتابیس خوانده می‌شود."""
+
+    @cached_property
+    def by_card(self):
+        from orders.payment_services import pays_by_card
+
+        return pays_by_card()
+
+
 def notifications(request):
     user = getattr(request, 'user', None)
 
@@ -60,6 +70,10 @@ def notifications(request):
         return {}
 
     return {'notification_counts': NotificationCounts(user)}
+
+
+def payment(request):
+    return {'payment_info': PaymentInfo()}
 
 
 def site(request):

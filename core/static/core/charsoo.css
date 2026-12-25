@@ -2407,3 +2407,164 @@ input[type="file"].cs-picker-full { opacity: 0.5; pointer-events: none; }
   .cs-state-grid.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .cs-request-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* ==========================================================
+   واریز به کارت (صفحه‌ی خریدار) و دکمه‌ی کپی
+   ========================================================== */
+
+.cs-pay { display: grid; gap: 1.25rem; margin-top: 1rem; }
+.cs-pay.is-late { max-width: 40rem; }
+
+.cs-pay-box {
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 2px rgba(43, 38, 34, 0.05);
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+.cs-pay-title { align-items: center; color: var(--cs-ink); display: flex; font-size: 1.125rem; font-weight: 800; gap: 0.6rem; }
+
+.cs-pay-title span {
+  background: var(--cs-primary);
+  border-radius: 9999px;
+  color: #fff;
+  display: grid;
+  font-size: 0.875rem;
+  height: 1.75rem;
+  place-items: center;
+  width: 1.75rem;
+}
+
+.cs-pay-lead { color: var(--cs-muted); font-size: 0.875rem; line-height: 1.9; margin-top: 0.5rem; }
+.cs-pay-lead b { color: var(--cs-ink); }
+
+.cs-paycard {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(232, 189, 98, 0.32), transparent 55%),
+    linear-gradient(135deg, #9A2941, var(--cs-primary) 45%, #4A0712);
+  border-radius: 1.25rem;
+  box-shadow: 0 14px 30px -12px rgba(121, 15, 41, 0.6);
+  color: #fff;
+  container-type: inline-size;
+  margin-top: 1rem;
+  max-width: 26rem;
+  padding: 1.25rem;
+}
+
+.cs-paycard-top { display: flex; font-size: 0.875rem; font-weight: 700; justify-content: space-between; }
+.cs-paycard-top span:last-child { color: var(--cs-gold); }
+
+.cs-paycard-number {
+  font-size: min(1.6rem, 9cqi);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin: 1.6rem 0 1.4rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cs-paycard-bottom { align-items: center; display: flex; flex-wrap: wrap; font-size: 0.8125rem; gap: 0.6rem; justify-content: space-between; }
+.cs-paycard-bottom b { font-size: 0.9375rem; font-weight: 800; }
+
+.cs-copy {
+  background: #fff;
+  border: 1px solid var(--cs-sand);
+  border-radius: 9999px;
+  color: var(--cs-primary);
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+  transition: background-color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+}
+
+.cs-copy:hover { background: var(--cs-cream); border-color: var(--cs-primary); }
+
+.cs-pay-amount { margin-top: 1.1rem; }
+
+.cs-pay-amount > div {
+  align-items: center;
+  border-bottom: 1px solid var(--cs-line);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0.35rem 1rem;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.4rem 0;
+}
+
+.cs-pay-amount dt { color: var(--cs-muted); }
+.cs-pay-amount dd { align-items: center; color: var(--cs-ink); display: flex; font-weight: 600; gap: 0.4rem; }
+.cs-pay-amount dd b { font-size: 1.05rem; font-weight: 800; }
+.cs-pay-amount > div:first-child dd b { color: var(--cs-primary); }
+.cs-pay-amount dd .cs-copy { margin-inline-start: 0.35rem; }
+
+.cs-pay-note { background: #FDF6E7; border-radius: 1rem; color: var(--cs-ink); font-size: 0.8125rem; line-height: 1.9; margin-top: 1rem; padding: 0.85rem 1rem; }
+.cs-pay-more { margin-top: 1rem; }
+.cs-pay-more p { color: var(--cs-muted); font-size: 0.8125rem; margin-top: 0.4rem; }
+.cs-pay-small { color: var(--cs-muted); font-size: 0.75rem; }
+
+.cs-pay-iban { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; margin: 0.5rem 0; }
+.cs-pay-iban span { color: var(--cs-ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; font-weight: 800; }
+
+.cs-pay-tips { color: var(--cs-muted); font-size: 0.8125rem; line-height: 1.9; list-style: disc; margin-top: 1rem; padding-inline-start: 1.1rem; }
+
+@media (min-width: 640px) { .cs-pay-box { padding: 1.5rem; } }
+@media (min-width: 1024px) { .cs-pay:not(.is-late) { align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* پنل مدیریت: رسیدهای واریز و انتخاب روش پرداخت */
+.cs-receipt { display: grid; gap: 1.1rem; }
+
+.cs-receipt-image {
+  background: var(--cs-cream);
+  border: 1px solid var(--cs-line);
+  border-radius: 1rem;
+  display: block;
+  height: 11rem;
+  overflow: hidden;
+}
+
+.cs-receipt-image img { height: 100%; object-fit: contain; width: 100%; }
+.cs-receipt-image:hover { border-color: var(--cs-primary); }
+
+.cs-receipt-facts { display: grid; font-size: 0.875rem; gap: 0.6rem 1.5rem; margin-top: 0.85rem; }
+.cs-receipt-facts > div { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; justify-content: space-between; }
+.cs-receipt-facts dt { color: var(--cs-muted); }
+.cs-receipt-facts dd { color: var(--cs-ink); font-weight: 700; }
+
+.cs-receipt-actions { align-items: start; border-top: 1px solid var(--cs-line); display: grid; gap: 0.75rem; margin-top: 1rem; padding-top: 1rem; }
+
+.cs-methods { display: grid; gap: 0.75rem; }
+
+.cs-method {
+  border: 1px solid var(--cs-line);
+  border-radius: 1rem;
+  cursor: pointer;
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+
+.cs-method:hover { border-color: var(--cs-primary); }
+.cs-method:has(:checked) { background: #FFFCF8; border-color: var(--cs-primary); box-shadow: 0 0 0 3px rgba(154, 41, 65, 0.08); }
+.cs-method input { flex-shrink: 0; height: 1.1rem; margin-top: 0.2rem; width: 1.1rem; }
+.cs-method span { color: var(--cs-muted); font-size: 0.8125rem; line-height: 1.8; }
+.cs-method b { color: var(--cs-ink); display: block; font-size: 0.9375rem; font-weight: 800; }
+.cs-method em { color: #B45309; display: block; font-style: normal; font-weight: 700; }
+
+/* مشخصات کارت فقط برای «واریز به کارت» لازم است */
+form:has([name="payment_method"][value="GATEWAY"]:checked) .cs-card-fields { display: none; }
+
+@media (min-width: 640px) {
+  .cs-receipt { grid-template-columns: 11rem minmax(0, 1fr); }
+  .cs-receipt-actions,
+  .cs-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) { .cs-receipt-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -40,7 +40,13 @@
               </td>
               <td class="px-4 py-3 text-muted">{{ order.sellers_count }}</td>
               <td class="px-4 py-3 font-bold text-primary">{{ order.total_price|price }} <span class="text-xs font-normal text-muted">تومان</span></td>
-              <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.payment_status text=order.get_payment_status_display %}</td>
+              <td class="px-4 py-3">
+                {% if order.in_review %}
+                  {% include "staff_panel/partials/badge.html" with code="REVIEW" text="رسید منتظر بررسی" %}
+                {% else %}
+                  {% include "staff_panel/partials/badge.html" with code=order.payment_status text=order.get_payment_status_display %}
+                {% endif %}
+              </td>
               <td class="px-4 py-3">{% include "staff_panel/partials/badge.html" with code=order.state text=order.state|order_state %}</td>
             </tr>
           {% endfor %}

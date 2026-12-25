@@ -8,7 +8,9 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from core.banking import mask_card, normalize_card, normalize_iban, validate_card, validate_iban
 from core.models import PlatformSetting
+from core.notifications import notify_staff
 from products.models import Product
 from sellers.models import SellerProfile
 from users.models import User
@@ -136,6 +138,89 @@ def set_commission_rate(*, rate, by):
     )
     setting.commission_rate = value
     setting.save()
+    return setting
+
+
+def _clean_card(card_number, card_owner, card_bank, card_iban):
+    """مشخصات کارتی که خریداران به آن واریز می‌کنند، یا ValidationError برای هر فیلد."""
+
+    number = normalize_card(card_number)
+    iban = normalize_iban(card_iban)
+    owner = ' '.join((card_owner or '').split())
+    errors = {}
+
+    if number:
+        try:
+            validate_card(number)
+        except ValidationError as exc:
+            errors['card_number'] = exc.messages
+    else:
+        errors['card_number'] = ['شماره کارتی را که خریداران به آن واریز کنند بنویسید.']
+
+    if not owner:
+        errors['card_owner'] = ['نام صاحب کارت را بنویسید؛ خریدار آن را در برنامه‌ی بانک می‌بیند.']
+
+    if iban:
+        try:
+            validate_iban(iban)
+        except ValidationError as exc:
+            errors['card_iban'] = exc.messages
+
+    if errors:
+        raise ValidationError(errors)
+
+    return {
+        'card_number': number,
+        'card_owner': owner[:100],
+        'card_bank': ' '.join((card_bank or '').split())[:50],
+        'card_iban': iban,
+    }
+
+
+@transaction.atomic
+def set_payment_method(*, by, method, card_number='', card_owner='', card_bank='', card_iban=''):
+    """
+    خریداران با درگاه آنلاین پرداخت کنند یا با واریز به کارت چارسو. با برگشتن به درگاه،
+    مشخصات کارت دست نمی‌خورد تا روشن کردن دوباره‌اش ساده باشد.
+    """
+
+    from django.urls import reverse
+
+    from orders.gateways import gateway_ready
+
+    M = PlatformSetting.PaymentMethod
+
+    if method not in M.values:
+        raise ValidationError({'payment_method': ['روش پرداخت را انتخاب کنید.']})
+
+    if method == M.GATEWAY and not gateway_ready():
+        raise ValidationError({'payment_method': [
+            'سایت هنوز درگاه پرداخت ندارد؛ اول آن را در فایل .env تنظیم کنید (راهنما: DEPLOY.md، بخش پرداخت).'
+        ]})
+
+    card = _clean_card(card_number, card_owner, card_bank, card_iban) if method == M.CARD else {}
+    setting = PlatformSetting.objects.select_for_update().filter(singleton_key=1).first()
+
+    if setting is None:
+        raise ValidationError('اول درصد کمیسیون را ذخیره کنید.')
+
+    destination = (setting.card_number, setting.card_iban)
+    setting.payment_method = method
+
+    for field, value in card.items():
+        setattr(setting, field, value)
+
+    setting.save()
+
+    # پول خریداران به این شماره می‌رود؛ اگر کسی پنهانی عوضش کند، بقیه‌ی مدیرها باید ببینند
+    if (setting.card_number, setting.card_iban) != destination:
+        notify_staff(
+            'شماره کارت یا شبای واریز خریداران عوض شد',
+            f'توسط {by.get_full_name() or by.phone_number}. کارت تازه: {mask_card(setting.card_number)} '
+            f'به نام {setting.card_owner}. اگر از این تغییر خبر ندارید، همین حالا بررسی کنید.',
+            reverse('staff:settings'),
+        )
+
     return setting
 
 

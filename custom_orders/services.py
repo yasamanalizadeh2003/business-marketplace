@@ -684,11 +684,13 @@ def handle_order_closed(order, final_status, actor=None):
         return False
 
     if final_status == Order.Status.EXPIRED:
+        from orders.services import late_deposit_hint
+
         _set_status(request_obj, S.EXPIRED, actor, 'مهلت پرداخت خریدار تمام شد.')
         _notify_buyer(
             request_obj,
             f'مهلت پرداخت درخواست اختصاصی «{request_obj.product_title}» تمام شد',
-            'سفارش لغو شد. در صورت تمایل می‌توانید درخواست تازه‌ای ثبت کنید.',
+            'سفارش لغو شد. در صورت تمایل می‌توانید درخواست تازه‌ای ثبت کنید.' + late_deposit_hint(order),
         )
         _notify_seller(
             request_obj,

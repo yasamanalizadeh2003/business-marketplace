@@ -5,9 +5,10 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from django.urls import reverse
@@ -24,6 +25,7 @@ from orders.models import (
     InventoryReservation,
     ProductionReservation,
 )
+from orders.payment_services import pays_by_card
 from products.models import (
     Product,
     ProductVariant,
@@ -139,11 +141,14 @@ def build_order(
     customer_note='',
     *,
     created_by=None,
-    payment_minutes=PAYMENT_TIMEOUT_MINUTES,
+    payment_minutes=None,
 ):
     """
     ساخت سفارش «در انتظار پرداخت» و رزرو موجودی یا ظرفیت پیش‌سفارش.
     باید داخل تراکنش صدا زده شود؛ address باید قفل‌شده و متعلق به user باشد.
+
+    payment_minutes اگر داده نشود از روش پرداخت سایت می‌آید: رفتن به بانک و فرستادن
+    رسید بیشتر از پرداخت در درگاه وقت می‌برد.
     """
 
     if not lines:
@@ -164,6 +169,13 @@ def build_order(
         )
 
     commission_rate = setting.commission_rate
+
+    if payment_minutes is None:
+        payment_minutes = (
+            settings.CARD_PAYMENT_MINUTES
+            if setting.payment_method == PlatformSetting.PaymentMethod.CARD
+            else PAYMENT_TIMEOUT_MINUTES
+        )
 
     variant_ids = {line.variant_id for line in lines}
 
@@ -524,17 +536,45 @@ def _error_text(exc):
 
 
 def _expirable_orders(now):
-    in_flight_payment = Payment.objects.filter(
-        order=OuterRef('pk'),
-        status=Payment.Status.PENDING,
-        created_at__gt=now - timedelta(minutes=PAYMENT_GATEWAY_GRACE_MINUTES),
+    # رسید واریزِ بررسی‌نشده زمان نمی‌شناسد: شاید پول رسیده باشد، پس تا تصمیم مدیر
+    # سفارش و کالایش نگه داشته می‌شود.
+    busy_payment = Payment.objects.filter(order=OuterRef('pk')).filter(
+        Q(status=Payment.Status.REVIEW)
+        | Q(
+            status=Payment.Status.PENDING,
+            created_at__gt=now - timedelta(minutes=PAYMENT_GATEWAY_GRACE_MINUTES),
+        )
     )
 
     return Order.objects.filter(
         status=Order.Status.PENDING_PAYMENT,
         payment_status=Order.PaymentStatus.UNPAID,
         payment_expires_at__lte=now,
-    ).exclude(Exists(in_flight_payment))
+    ).exclude(Exists(busy_payment))
+
+
+def extend_payment_deadline(order, until):
+    """
+    مهلت پرداخت سفارشِ پرداخت‌نشده را عقب می‌برد (هیچ‌وقت کوتاه‌تر نمی‌کند).
+    سفارش باید از قبل قفل شده باشد.
+    """
+
+    from custom_orders.models import CustomOrderRequest
+
+    if order.payment_expires_at and order.payment_expires_at >= until:
+        return
+
+    order.payment_expires_at = until
+    order.save(update_fields=['payment_expires_at', 'updated_at'])
+
+    active = {'order_item__seller_order__order': order, 'status': 'ACTIVE'}
+    InventoryReservation.objects.filter(**active).update(expires_at=until)
+    ProductionReservation.objects.filter(**active).update(expires_at=until)
+
+    CustomOrderRequest.objects.filter(
+        order=order,
+        status=CustomOrderRequest.Status.ACCEPTED,
+    ).update(buyer_deadline=until)
 
 
 def _close_unpaid_order(order, now, *, final_status, note, reason, actor=None):
@@ -652,6 +692,15 @@ def _close_unpaid_order(order, now, *, final_status, note, reason, actor=None):
     return handle_order_closed(order, final_status, actor=actor)
 
 
+def late_deposit_hint(order):
+    """با واریز به کارت شاید پول رفته و فقط رسیدش جا مانده باشد؛ خریدار باید راهش را بداند."""
+
+    if not pays_by_card():
+        return ''
+
+    return f' اگر پول را به کارت چارسو واریز کرده‌اید، رسیدش را از صفحه‌ی سفارش #{order.pk} بفرستید.'
+
+
 def _expire_order(order_id, now):
     """
     انقضای یک سفارش و آزادسازی رزروهای فعال آن.
@@ -681,7 +730,8 @@ def _expire_order(order_id, now):
         notify(
             order.user,
             f'مهلت پرداخت سفارش #{order.pk} تمام شد',
-            'این سفارش لغو شد و کالاهای آن آزاد شدند. در صورت تمایل دوباره سفارش دهید.',
+            'این سفارش لغو شد و کالاهای آن آزاد شدند. در صورت تمایل دوباره سفارش دهید.'
+            + late_deposit_hint(order),
             reverse('orders:order_detail', args=[order.pk]),
             audience=BUYER,
         )
@@ -712,6 +762,11 @@ def cancel_unpaid_order(*, order_id, user, note='لغو توسط خریدار'):
         or order.payment_status != Order.PaymentStatus.UNPAID
     ):
         raise ValidationError('فقط سفارش پرداخت‌نشده قابل لغو است.')
+
+    if order.payments.filter(status=Payment.Status.REVIEW).exists():
+        raise ValidationError(
+            'رسید واریز این سفارش در حال بررسی است و تا اعلام نتیجه لغو نمی‌شود.'
+        )
 
     in_flight = order.payments.filter(
         status=Payment.Status.PENDING,

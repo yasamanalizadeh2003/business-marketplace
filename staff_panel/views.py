@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from core.banking import group_card
 from core.models import PlatformSetting
 from disputes.models import Dispute, Refund
 from disputes.services import cancel_refund, complete_refund
@@ -27,7 +28,11 @@ from finance.services import (
     seller_balances,
     verify_bank_account,
 )
-from orders.models import Order, SellerOrder
+from orders.card_payments import CARD_GATEWAY, approve_receipt, reject_receipt, repeated_tracking_codes
+from orders.gateways import gateway_ready
+from orders.models import Order, Payment, SellerOrder
+from orders.payment_services import with_review_flag
+from orders.services import PAYMENT_TIMEOUT_MINUTES
 from products.forms import VariantAttributeForm
 from products.models import (
     AttributeOption,
@@ -44,6 +49,7 @@ from products.services import VARIANT_SALE_FIELDS, save_variant, set_default_var
 from reviews.models import ProductReview, SellerReview
 from reviews.services import set_visibility
 from sellers.models import SellerProfile
+from staff_panel.context_processors import StaffCounts
 from staff_panel.dashboard import dashboard_context
 from staff_panel.decorators import staff_required
 from staff_panel.catalog import (
@@ -58,6 +64,7 @@ from staff_panel.catalog import (
 from staff_panel.forms import (
     AttachAttributeForm,
     AttributeForm,
+    PaymentMethodForm,
     ProductSellerForm,
     StaffOrderForm,
     StaffOrderItemFormSet,
@@ -84,6 +91,7 @@ from staff_panel.services import (
     create_order_for_customer,
     create_seller_by_staff,
     set_commission_rate,
+    set_payment_method,
     set_user_active,
 )
 from users.models import User
@@ -475,7 +483,9 @@ def orders(request):
         keep=('state', 'range'),
     )
 
-    queryset = base.select_related('user').annotate(sellers_count=Count('seller_orders', distinct=True))
+    queryset = with_review_flag(base).select_related('user').annotate(
+        sellers_count=Count('seller_orders', distinct=True),
+    )
 
     if status != 'all':
         queryset = queryset.filter(payment_status=status)
@@ -524,13 +534,14 @@ def order_detail(request, pk):
 
     return render(request, 'staff_panel/order_detail.html', {
         'order': order,
+        'waiting_receipt': order.payments.filter(status=Payment.Status.REVIEW).first(),
         'seller_orders': (
             order.seller_orders
             .select_related('seller')
             .prefetch_related('items')
             .order_by('id')
         ),
-        'payments': order.payments.order_by('-created_at', '-id'),
+        'payments': order.payments.select_related('receipt').order_by('-created_at', '-id'),
         'refunds': Refund.objects.filter(payment__order=order).select_related('seller_order').order_by('-created_at'),
         'disputes': Dispute.objects.filter(seller_order__order=order).select_related('seller_order'),
     })
@@ -588,6 +599,97 @@ def disputes(request):
 REFUND_TABS = [('PENDING', 'انجام‌نشده'), ('DONE', 'انجام‌شده'), ('CANCELLED', 'لغوشده'), ('all', 'همه')]
 ACCOUNT_TABS = [('PENDING', 'در انتظار تأیید'), ('VERIFIED', 'تأییدشده'), ('REJECTED', 'ردشده'), ('all', 'همه')]
 PAYOUT_TABS = [('PENDING', 'در انتظار واریز'), ('PAID', 'واریزشده'), ('CANCELLED', 'لغوشده'), ('all', 'همه')]
+
+
+@staff_required
+def finance(request):
+    """«مالی و تسویه» در منو؛ رسیدهای واریز اگر سایت واریز به کارت دارد، وگرنه بازپرداخت‌ها."""
+
+    return redirect('staff:receipts' if StaffCounts().show_receipts else 'staff:refunds')
+
+
+RECEIPT_TABS = [
+    ('REVIEW', 'منتظر بررسی'),
+    ('approved', 'تأییدشده'),
+    ('FAILED', 'ردشده'),
+    ('all', 'همه'),
+]
+
+# پولی که رسیده است؛ چه سفارش قطعی شده باشد، چه مبلغ برگشت خورده یا باید برگردد
+APPROVED_RECEIPTS = (
+    Payment.Status.SUCCESS,
+    *Payment.NEEDS_REFUND_STATUSES,
+    Payment.Status.REFUNDED,
+)
+
+
+@staff_required
+def receipts(request):
+    """رسیدهای واریز به کارت: دیدن پول در حساب بانکی، بعد تأیید یا رد."""
+
+    base = Payment.objects.filter(gateway=CARD_GATEWAY, receipt__isnull=False)
+    counts = _counts(base)
+    counts['approved'] = sum(counts.get(status, 0) for status in APPROVED_RECEIPTS)
+    status, tabs = _tabs(request, RECEIPT_TABS, counts, 'REVIEW')
+    queryset = base.select_related('order__user', 'receipt__reviewed_by')
+
+    if status == 'approved':
+        queryset = queryset.filter(status__in=APPROVED_RECEIPTS)
+    elif status != 'all':
+        queryset = queryset.filter(status=status)
+
+    page = _page(request, queryset.order_by('id' if status == 'REVIEW' else '-id'))
+    repeated = repeated_tracking_codes(page.object_list)
+
+    for payment in page:
+        payment.amount_rial = payment.amount * 10  # گردش حساب بانکی به ریال است
+        payment.repeated_in = repeated[payment.pk]
+        payment.order_open = (
+            payment.order.status == Order.Status.PENDING_PAYMENT
+            and payment.order.payment_status == Order.PaymentStatus.UNPAID
+        )
+
+    return render(request, 'staff_panel/receipts.html', {
+        'receipts': page,
+        'tabs': tabs,
+        'status': status,
+        'keep_query': _keep_query(request),
+        'finance_tab': 'receipts',
+        'retry_hours': settings.CARD_RETRY_HOURS,
+    })
+
+
+@staff_required
+@require_POST
+def receipt_action(request, pk, action):
+    try:
+        if action == 'approve':
+            payment = approve_receipt(payment_id=pk, by=request.user)
+
+            if payment.status == Payment.Status.SUCCESS:
+                messages.success(request, f'واریز تأیید شد و سفارش #{payment.order_id} برای فروشنده فرستاده شد.')
+            else:
+                messages.warning(
+                    request,
+                    f'واریز تأیید شد، ولی سفارش #{payment.order_id} دیگر قابل انجام نبود؛ '
+                    'مبلغ در «بازپرداخت به خریدار» ثبت شد.',
+                )
+        elif action == 'reject':
+            payment = reject_receipt(
+                payment_id=pk,
+                by=request.user,
+                reason=request.POST.get('reason', ''),
+                close_order=request.POST.get('close_order') == 'on',
+            )
+            messages.success(request, f'رسید سفارش #{payment.order_id} رد شد و دلیل آن برای خریدار فرستاده شد.')
+        else:
+            raise Http404
+    except Payment.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        _report(request, exc)
+
+    return _back(request, 'staff:receipts')
 
 
 @staff_required
@@ -901,8 +1003,29 @@ def settings_page(request):
     setting = PlatformSetting.objects.filter(singleton_key=1).first()
     error = ''
     value = setting.commission_rate if setting else ''
+    payment_form = PaymentMethodForm(initial={
+        'payment_method': setting.payment_method if setting else PlatformSetting.PaymentMethod.GATEWAY,
+        'card_number': group_card(setting.card_number) if setting else '',
+        'card_owner': setting.card_owner if setting else '',
+        'card_bank': setting.card_bank if setting else '',
+        'card_iban': setting.card_iban if setting else '',
+    })
 
-    if request.method == 'POST':
+    if request.method == 'POST' and request.POST.get('section') == 'payment':
+        payment_form = PaymentMethodForm(request.POST)
+
+        if payment_form.is_valid():
+            data = payment_form.cleaned_data
+
+            try:
+                set_payment_method(by=request.user, method=data.pop('payment_method'), **data)
+            except ValidationError as exc:
+                _form_service_errors(payment_form, exc)
+            else:
+                messages.success(request, 'روش پرداخت ذخیره شد و از همین حالا برای خریداران اعمال می‌شود.')
+                return redirect(reverse('staff:settings') + '#payment')
+
+    elif request.method == 'POST':
         value = request.POST.get('commission_rate', '')
 
         try:
@@ -917,12 +1040,16 @@ def settings_page(request):
         'setting': setting,
         'value': value,
         'error': error,
+        'payment_form': payment_form,
+        'gateway_ready': gateway_ready(),
+        'card_minutes': settings.CARD_PAYMENT_MINUTES,
+        'gateway_minutes': PAYMENT_TIMEOUT_MINUTES,
         'holding_days': holding_days(),
         'payout_min': payout_min_amount(),
         'dispute_days': getattr(settings, 'DISPUTE_WINDOW_DAYS', 14),
         'custom_seller_hours': getattr(settings, 'CUSTOM_ORDER_SELLER_RESPONSE_HOURS', 24),
         'custom_payment_hours': getattr(settings, 'CUSTOM_ORDER_PAYMENT_HOURS', 24),
-    }, status=400 if error else 200)
+    }, status=400 if error or payment_form.errors else 200)
 
 
 # --------------------------------------------------

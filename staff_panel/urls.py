@@ -44,6 +44,9 @@ urlpatterns = [
 
     path('disputes/', views.disputes, name='disputes'),
 
+    path('finance/', views.finance, name='finance'),
+    path('finance/receipts/', views.receipts, name='receipts'),
+    path('finance/receipts/<int:pk>/<slug:action>/', views.receipt_action, name='receipt_action'),
     path('finance/refunds/', views.refunds, name='refunds'),
     path('finance/refunds/<int:pk>/<slug:action>/', views.refund_action, name='refund_action'),
     path('finance/bank-accounts/', views.bank_accounts, name='bank_accounts'),

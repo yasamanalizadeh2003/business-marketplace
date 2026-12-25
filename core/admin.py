@@ -5,8 +5,13 @@ from .models import Notification, PlatformSetting
 
 @admin.register(PlatformSetting)
 class PlatformSettingAdmin(admin.ModelAdmin):
-    list_display = ('commission_rate', 'updated_at')
-    readonly_fields = ('singleton_key', 'updated_at')
+    list_display = ('commission_rate', 'payment_method', 'updated_at')
+    # روش پرداخت و کارت فقط از پنل مدیریت (تنظیمات) عوض می‌شوند: آنجا شماره‌ها بررسی
+    # می‌شوند و تغییر کارت به همه‌ی مدیرها خبر داده می‌شود.
+    readonly_fields = (
+        'payment_method', 'card_number', 'card_owner', 'card_bank', 'card_iban',
+        'singleton_key', 'updated_at',
+    )
 
     def has_add_permission(self, request):
         return not PlatformSetting.objects.exists()

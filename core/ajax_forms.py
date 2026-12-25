@@ -12,6 +12,16 @@ def wants_ajax(request):
     return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
 
+def add_service_errors(form, exc):
+    """خطای سرویس (ValidationError) را به فیلد مربوط یا خطای کلی فرم وصل می‌کند."""
+
+    if hasattr(exc, 'error_dict'):
+        for field_name, errors in exc.message_dict.items():
+            form.add_error(field_name if field_name in form.fields else None, errors)
+    else:
+        form.add_error(None, exc.messages)
+
+
 def ajax_errors(form, status=400):
     errors = {name: [str(message) for message in messages] for name, messages in form.errors.items() if name != '__all__'}
     return JsonResponse({

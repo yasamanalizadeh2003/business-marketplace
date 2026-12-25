@@ -88,6 +88,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.notifications',
                 'core.context_processors.site',
+                'core.context_processors.payment',
                 'staff_panel.context_processors.staff_counts',
                 'users.context_processors.buyer_panel',
                 'cart.context_processors.cart_badge',
@@ -226,11 +227,17 @@ MEDIA_ROOT = env_path('DJANGO_MEDIA_ROOT', BASE_DIR / 'media')
 PRIVATE_MEDIA_ROOT = env_path('DJANGO_PRIVATE_MEDIA_ROOT', BASE_DIR / 'private_media')
 
 # پرداخت
-# PAYMENT_GATEWAY: fake (درگاه آزمایشی داخلی، فقط با DEBUG=True) یا zarinpal
+# PAYMENT_GATEWAY: fake (درگاه آزمایشی داخلی، فقط با DEBUG=True)، zarinpal، یا none (بدون درگاه؛ فقط واریز به کارت)
 PAYMENT_GATEWAY = env_str('PAYMENT_GATEWAY', 'fake' if DEBUG else 'zarinpal')
 ZARINPAL_MERCHANT_ID = env_str('ZARINPAL_MERCHANT_ID')
 # پیش‌فرض: در حالت توسعه sandbox و در حالت واقعی درگاه اصلی
 ZARINPAL_SANDBOX = env_bool('ZARINPAL_SANDBOX', DEBUG)
+
+# واریز به کارت: روش پرداخت و شماره کارت در پنل مدیریت (تنظیمات) انتخاب می‌شود
+CARD_PAYMENT_MINUTES = 60          # مهلت واریز و ثبت رسید بعد از ثبت سفارش
+CARD_RETRY_HOURS = 24              # فرصت دوباره‌ی خریدار وقتی مدیر رسید را تأیید نمی‌کند
+CARD_LATE_RECEIPT_DAYS = 7         # تا چند روز بعد از منقضی شدن سفارش می‌شود رسیدِ جامانده را فرستاد
+CARD_DAILY_LIMIT = 15_000_000      # سقف روزانه‌ی کارت‌به‌کارت از هر کارت (تومان)؛ فقط برای راهنمایی خریدار، سال ۱۴۰۵
 
 # سفارش اختصاصی
 CUSTOM_ORDER_SELLER_RESPONSE_HOURS = 24   # مهلت پاسخ فروشنده به درخواست
